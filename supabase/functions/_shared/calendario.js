@@ -37,7 +37,7 @@ export function citasPedido(ev, entradas = [], enlace = "") {
   if (hayGenerales) citas.push({ titulo: ev?.nombre || "Evento", inicio: ini, fin, lugar, detalles: texto(null) });
   // Entradas de día: misma hora de inicio que el evento, ese día; dura lo que la primera noche (como mucho 12 h)
   const horaIni = /T(\d{2}:\d{2})/.exec(String(ev?.inicio || ""))?.[1] || "20:00";
-  const duracion = Math.min(12 * HORA, Math.max(2 * HORA, (ev?.fin && !dias.length ? fin - ini : 8 * HORA)));
+  const duracion = Math.min(12 * HORA, Math.max(2 * HORA, (ev?.fin ? fin - ini : 8 * HORA)));
   for (const d of dias) {
     const i = madridAUtc(`${d}T${horaIni}`);
     citas.push({ titulo: `${ev?.nombre || "Evento"} · ${new Date(d + "T12:00").toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" })}`,
