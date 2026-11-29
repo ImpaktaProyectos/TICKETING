@@ -79,8 +79,14 @@ Deno.serve(async (req) => {
       case "checkout.session.async_payment_succeeded": {
         // Recuperación de entradas: la hace la función «pagos» (busca y reenvía al correo de la compra)
         if (o?.metadata?.tixfast === "recuperacion") {
-          if (o.payment_status === "paid" && o.metadata.recuperacion) await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/pagos`, { method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ accion: "recuperar_confirmar", acceso: o.metadata.recuperacion }) });
+          if (o.payment_status === "paid" && o.metadata.recuperacion) {
+            const anon = Deno.env.get("SUPABASE_ANON_KEY") || "";
+            const r = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/pagos`, { method: "POST",
+              headers: { "Content-Type": "application/json", Authorization: `Bearer ${anon}`, apikey: anon },
+              body: JSON.stringify({ accion: "recuperar_confirmar", acceso: o.metadata.recuperacion }) });
+            // Si falla, devolvemos error para que Stripe reintente el aviso y no se quede cobrado sin reenviar
+            if (!r.ok) throw new Error(`recuperación: pagos respondió ${r.status}`);
+          }
           break;
         }
         const pedido = o?.metadata?.pedido;
