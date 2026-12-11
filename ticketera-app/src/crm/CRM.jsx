@@ -6,7 +6,7 @@ import * as crm from "./crmdb";
 import { money, r2, hoy, fechaCorta, parseImporte, isInvite, useIsMobile, Dot, C, Icon, Avatar, Head, Tile, TEMAS, useTema } from "./ui";
 import { Gastos, totalesGastos } from "./Gastos";
 import { Liquidacion, calcularLiquidacion } from "./Liquidacion";
-import { GRUPOS_VISTA, grupoVista, catInfo, fuenteAuto, setCategorias, TICKETERA_CAT } from "./categorias";
+import { GRUPOS_VISTA, grupoVistaIngreso, fuenteAuto, setCategorias, TICKETERA_CAT } from "./categorias";
 import { fiscalEvento } from "./fiscal";
 import { Dashboard } from "./Dashboard";
 import { Ingresos, IngresoForm, esExterno } from "./Ingresos";
@@ -20,6 +20,8 @@ import { useReservados, resCfg } from "../reservados";
 import { DineroSocios } from "./DineroSocios";
 import { CambioSocios } from "./CambioSocios";
 import { aplicarCaja } from "../gastosPrevistos";
+import { Cajas } from "./Cajas";
+import { movsComoGastosCaja } from "./cajasCalc";
 import { NuevoEvento } from "../NuevoEvento";
 import { estadoFecha, ordenarEventos } from "../eventos";
 import { useAcceso, puede } from "../cuenta";
@@ -28,7 +30,7 @@ import { Escaparate } from "../Escaparate";
 
 // Pestañas que son funciones de pago (si el plan no las incluye, se ve el aviso en su lugar)
 // Entradas (la ticketera) es siempre gratuita; Ajustes también se puede abrir siempre.
-const FUNC_TAB = { dashboard: "crm", ingresos: "crm", gastos: "crm", rentabilidad: "crm", liquidacion: "crm", socios: "crm", facturacion: "facturacion", stock: "stock", prevision: "prevision" };
+const FUNC_TAB = { dashboard: "crm", ingresos: "crm", cajas: "crm", gastos: "crm", rentabilidad: "crm", liquidacion: "crm", socios: "crm", facturacion: "facturacion", stock: "stock", prevision: "prevision" };
 const Facturacion = lazy(() => import("./fac/Facturacion"));   // módulo aparte: no toca los números de los eventos
 const RRPP = lazy(() => import("./RRPP"));                      // relaciones públicas: enlaces, efectivo, comisión y liquidación
 
@@ -37,7 +39,7 @@ const COLORES = ["#ff5a3c", "#a855f7", "#3b82f6", "#22d3a6", "#ffb400", "#ec4899
 // Menú del CRM agrupado (opción A). Las pestañas y lo que hacen no cambian.
 const NAV_GRUPOS = [
   ["Resumen", [["dashboard", "chart", "Panel"]]],
-  ["Dinero", [["ingresos", "wallet", "Ingresos"], ["gastos", "receipt", "Gastos"], ["entradas", "ticket", "Entradas"], ["rentabilidad", "trend", "Rentabilidad"], ["liquidacion", "scale", "Liquidación"]]],
+  ["Dinero", [["ingresos", "wallet", "Ingresos"], ["gastos", "receipt", "Gastos"], ["cajas", "cash", "Cajas"], ["entradas", "ticket", "Entradas"], ["rentabilidad", "trend", "Rentabilidad"], ["liquidacion", "scale", "Liquidación"]]],
   ["Planificar", [["prevision", "trend", "Previsión"], ["stock", "box", "Stock"]]],
   ["Equipo", [["socios", "users", "Socios"], ["rrpp", "megaphone", "RRPP"]]],
   ["Empresa", [["facturacion", "file", "Facturación"]]],
@@ -49,10 +51,10 @@ const CRM_CSS = `
 .crm-raiz input::-webkit-date-and-time-value,#crm-capas input::-webkit-date-and-time-value{text-align:left}
 .crm-raiz main,#crm-capas [data-scroll]{overscroll-behavior:contain;overflow-x:hidden}
 `;
-const NAV_MOVIL = NAV_TODO.filter(n => ["dashboard", "ingresos", "gastos", "entradas"].includes(n[0]));
+const NAV_MOVIL = NAV_TODO.filter(n => ["dashboard", "ingresos", "gastos", "cajas"].includes(n[0]));
 const NAV_MAS = NAV_TODO.filter(n => !NAV_MOVIL.includes(n));
 
-export default function CRM({ events, sales, gastosCaja = [], ev, onSelectEvent, onExit, flash, onEventoCreado }) {
+export default function CRM({ events, sales, gastosCaja: gastosCajaTPV = [], closures = [], ev, onSelectEvent, onExit, flash, onEventoCreado, onCrearPuntoTPV }) {
   const [nuevoEv, setNuevoEv] = useState(false);
   const isMobile = useIsMobile();
   const acc = useAcceso();
@@ -74,10 +76,18 @@ export default function CRM({ events, sales, gastosCaja = [], ev, onSelectEvent,
     catch (e) { setError(navigator.onLine ? "No se han podido cargar los datos del CRM." : "El CRM necesita conexión a internet."); }
   };
   useEffect(() => { setData(null); if (ev?.id) cargar(); }, [ev?.id]);
+  // ---- Cajas sin tickets (de toda la cuenta: el Panel de varios eventos también cuenta sus gastos) ----
+  // undefined = cargando · null = la base de datos aún no tiene las cajas (el resto del CRM sigue igual)
+  const [cajasData, setCajasData] = useState(undefined);
+  const cargarCajas = async () => { try { setCajasData(await crm.loadCajasCuenta()); } catch { setCajasData(v => v || { cajas: [], movs: [] }); } };
+  useEffect(() => { cargarCajas(); }, [ev?.id]);
+  // Lo que sale de las cajas sin tickets cuenta igual que lo que sale de las cajas del TPV
+  // (en «Caja de las barras», o dentro del gasto del CRM que salda; las retiradas no son gasto)
+  const gastosCaja = useMemo(() => cajasData?.movs?.length ? [...gastosCajaTPV, ...movsComoGastosCaja(cajasData.movs, cajasData.cajas)] : gastosCajaTPV, [gastosCajaTPV, cajasData]);
   const run = async (fn, okMsg) => {
     if (busy) return false;
     setBusy(true);
-    try { await fn(); if (okMsg) flash(okMsg); await cargar(); return true; }
+    try { await fn(); if (okMsg) flash(okMsg); await Promise.all([cargar(), cargarCajas()]); return true; }
     catch (e) { const m = String(e?.message || ""); flash(m.startsWith("TIXFAST: ") ? m.slice(9) : e?.mostrar ? e.message : navigator.onLine ? "No se ha podido guardar" : "Sin conexión: no se ha guardado", "warn"); return false; }
     finally { setBusy(false); }
   };
@@ -138,15 +148,16 @@ export default function CRM({ events, sales, gastosCaja = [], ev, onSelectEvent,
   const T = useMemo(() => {
     const porGrupo = Object.fromEntries(GRUPOS_VISTA.map(g => [g.k, 0]));
     barras.forEach(b => { porGrupo.tpv += b.total; });
-    ingresos.forEach(i => { const g = grupoVista(catInfo(i.categoria).g); porGrupo[g] += i.importe; });
+    ingresos.forEach(i => { porGrupo[grupoVistaIngreso(i)] += i.importe; });
     const tpv = r2(barras.reduce((t, b) => t + b.total, 0));
     const ticketera = r2(ingresos.filter(esExterno).reduce((t, i) => t + i.importe, 0));
-    const manual = r2(ingresos.filter(i => !esExterno(i)).reduce((t, i) => t + i.importe, 0));
+    const manual = r2(ingresos.filter(i => !esExterno(i) && i.origen !== "caja").reduce((t, i) => t + i.importe, 0));
+    const cajas = r2(ingresos.filter(i => i.origen === "caja").reduce((t, i) => t + i.importe, 0));   // cajas sin tickets cerradas
     const pendiente = r2(ingresos.filter(i => i.estado === "pendiente").reduce((t, i) => t + i.importe, 0));
     const enSocios = {};
     ingresos.filter(i => i.cobradoPor && !i.entregado && i.estado === "cobrado").forEach(i => { enSocios[i.cobradoPor] = r2((enSocios[i.cobradoPor] || 0) + i.importe); });
     Object.keys(porGrupo).forEach(k => { porGrupo[k] = r2(porGrupo[k]); });
-    return { porGrupo, tpv, ticketera, manual, pendiente, total: r2(tpv + ticketera + manual), enSocios };
+    return { porGrupo, tpv, ticketera, manual, cajas, pendiente, total: r2(tpv + ticketera + manual + cajas), enSocios };
   }, [barras, ingresos, data?.ajustes]);
   // Comisiones e IVA (según Ajustes) → entran como gastos automáticos
   // Gastos del CRM con lo ya pagado desde la caja del TPV (importe real y «pagado»)
@@ -238,7 +249,7 @@ export default function CRM({ events, sales, gastosCaja = [], ev, onSelectEvent,
               conexion={data.conexion} vinculo={vinculo} sincronizando={sincronizando}
               onSync={() => sincronizar(ev.id)} onImportar={() => setImportar(true)} onAjustes={() => abrirAjustes("conexiones")}
               onNuevo={() => setEditIng({})} onEditar={(i) => setEditIng(i)} onVentaEntradas={(i) => setEditVenta(i)} ajustes={data.ajustes} flash={flash} onIrFacturacion={() => setTab("facturacion")}
-              onPuntosVenta={() => { try { localStorage.setItem("tixfast_entradas_modo", "pv"); } catch {} setTab("entradas"); }}
+              onIrCajas={() => irA("cajas")} onPuntosVenta={() => { try { localStorage.setItem("tixfast_entradas_modo", "pv"); } catch {} setTab("entradas"); }}
               onFuente={(pid, f) => run(() => crm.setFuentePunto(pid, f), "Tipo de ingreso actualizado")}
               onEntregar={(socioId) => run(() => crm.setEntregado(ingresos.filter(i => i.cobradoPor === socioId && !i.entregado && i.estado === "cobrado").map(i => i.id), true), "Marcado como entregado")} />
           )}
@@ -250,6 +261,11 @@ export default function CRM({ events, sales, gastosCaja = [], ev, onSelectEvent,
               onVerFoto={async (path) => { const w = window.open("", "_blank"); try { const { verFotoGasto } = await import("../fotosGasto"); const u = await verFotoGasto(path); if (w) w.location.href = u; else window.location.assign(u); } catch (e) { w?.close(); flash(e?.mostrar ? e.message : "No se ha podido abrir", "warn"); } }}
               onDelete={(x) => run(() => crm.deleteGasto(x.id), "Gasto borrado")}
               onCopiar={(desde) => run(async () => { const nn = await crm.copiarPresupuesto(desde.id, ev.id); if (!nn) throw new Error("vacío"); }, `Presupuesto de ${desde.name} copiado`)} />
+          )}
+          {data && tab === "cajas" && (
+            <Cajas ev={ev} sales={sales} closures={closures} esInvitacion={isInvite} socios={socios} gastosCRM={data.gastos || []} gastosCajaTodos={gastosCaja}
+              cajasData={cajasData === undefined ? { cajas: [], movs: [] } : cajasData} ingresos={ingresos} flash={flash}
+              onRecargar={() => Promise.all([cargar(), cargarCajas()])} onCrearPuntoTPV={onCrearPuntoTPV} onIrTPV={onExit} onIrIngresos={() => irA("ingresos")} onIrGastos={() => irA("gastos")} />
           )}
           {data && tab === "entradas" && (
             <Entradas ajustes={data.ajustes} onIrFacturacion={() => setTab("facturacion")} onTicketera={() => abrirAjustes("conexiones")} ev={ev} events={events} onSelectEvent={onSelectEvent} flash={flash} ingresos={ingresos} barras={barras} onVentaEntradas={(i) => setEditVenta(i)} onEditarIngreso={(i) => setEditIng(i)} />

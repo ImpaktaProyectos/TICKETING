@@ -68,7 +68,7 @@ const fechaHora = (v) => { if (!v) return ""; const d = new Date(v); if (isNaN(d
 // Movimientos de caja: "gasto" = dinero que sale del cajón · "entrada" = cambio que se añade
 const isEntrada = (g) => g && g.tipo === "entrada";
 const sumMov = (arr, tipo) => round2((arr || []).filter(g => !g.voided && (tipo === "entrada" ? isEntrada(g) : !isEntrada(g))).reduce((t, g) => t + g.importe, 0));
-const APP_VERSION = "2026.12.11a";   // súbela al publicar cambios para verificar la actualización
+const APP_VERSION = "2026.12.11b";   // súbela al publicar cambios para verificar la actualización
 globalThis.TIXFAST_VERSION = APP_VERSION;
 
 // Detecta pantalla pequeña (móvil) para adaptar el layout
@@ -1226,7 +1226,8 @@ export default function App() {
       {/* ===== CRM (solo admin) ===== */}
       {inCRM && (
         <Suspense fallback={<div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", color: "var(--muted)" }}>Abriendo el CRM…</div>}>
-          <CRM onEventoCreado={eventoCreado} events={state.events} sales={state.sales} gastosCaja={state.gastos || []} ev={ev} onSelectEvent={(id) => dispatch({ type: "SELECT_EVENT", id })} onExit={() => setAppMode("tpv")} flash={flash} />
+          <CRM onEventoCreado={eventoCreado} events={state.events} sales={state.sales} gastosCaja={state.gastos || []} closures={state.closures || []} ev={ev}
+            onCrearPuntoTPV={(nombre) => { const avB = avisoNuevaBarra(accApp, ev); if (avB) { flash(avB, "warn"); return false; } dispatch({ type: "ADD_PUNTO", eventId: ev.id, punto: { id: uid(), name: String(nombre).trim().slice(0, 60), archivado: false, products: [] } }); flash(`Punto de venta «${String(nombre).trim()}» creado en el TPV. Ponle los productos desde el TPV.`); return true; }} onSelectEvent={(id) => dispatch({ type: "SELECT_EVENT", id })} onExit={() => setAppMode("tpv")} flash={flash} />
         </Suspense>
       )}
 

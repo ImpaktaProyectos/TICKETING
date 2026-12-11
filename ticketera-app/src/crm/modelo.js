@@ -1,7 +1,7 @@
 // Modelo compartido del CRM: grupos y categorías de ingreso, y resumen económico de un evento
 import { r2, isInvite } from "./ui";
 import { totalesGastos } from "./Gastos";
-import { GRUPOS_VISTA, grupoVista, catInfo } from "./categorias";
+import { GRUPOS_VISTA, grupoVistaIngreso } from "./categorias";
 import { fiscalEvento } from "./fiscal";
 import { aplicarCaja } from "../gastosPrevistos";
 export { GRUPOS, GRUPOS_VISTA, grupoInfo, CATS_ING as CATS, catInfo, catsIngreso, fuenteAuto } from "./categorias";
@@ -14,7 +14,7 @@ export function resumenEvento(ev, sales, gastosCaja, ingresosEv, gastosEv, fuent
   const ventasTpv = r2(ss.reduce((a, s) => a + s.price, 0));
   const tpv = r2(ventasTpv + (Number(senales) || 0));
   porGrupo.tpv = tpv;
-  ingresosEv.forEach(i => { const g = grupoVista(catInfo(i.categoria).g); porGrupo[g] += i.importe; });
+  ingresosEv.forEach(i => { porGrupo[grupoVistaIngreso(i)] += i.importe; });
   Object.keys(porGrupo).forEach(k => { porGrupo[k] = r2(porGrupo[k]); });
   const manual = r2(ingresosEv.reduce((a, i) => a + i.importe, 0));
   const ingresos = r2(tpv + manual);

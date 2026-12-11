@@ -12,15 +12,16 @@ const FUENTES_PUNTO = [["barra", "Barra"], ["entradas", "Entradas"], ["merch", "
 const haceTxt = (iso) => { if (!iso) return "nunca"; const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000); return m < 1 ? "ahora mismo" : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : new Date(iso).toLocaleDateString("es-ES", { day: "2-digit", month: "short" }); };
 export const esExterno = (i) => i.origen === "api" || i.origen === "csv" || i.origen === "tixfast" || i.origen === "pv";   // tixfast = venta online propia
 
-export function Ingresos({ ev, T, F, barras, ingresos: todos, socios, socioById, conexion, vinculo, sincronizando, onNuevo, onEditar, onFuente, onEntregar, onSync, onImportar, onAjustes, onVentaEntradas, ajustes, flash, onIrFacturacion, onPuntosVenta }) {
+export function Ingresos({ ev, T, F, barras, ingresos: todos, socios, socioById, conexion, vinculo, sincronizando, onNuevo, onEditar, onFuente, onEntregar, onSync, onImportar, onAjustes, onVentaEntradas, ajustes, flash, onIrFacturacion, onPuntosVenta, onIrCajas }) {
   const isMobile = useIsMobile();
   const [filtro, setFiltro] = useState("todos");
   const [cat, setCat] = useState("");
   const externos = todos.filter(esExterno);
-  const ingresos = todos.filter(i => !esExterno(i) && catInfo(i.categoria).g !== "entradas");   // lo de entradas va en su propio bloque
+  const deCajas = todos.filter(i => i.origen === "caja");   // los escriben las Cajas al cerrarse: se cambian allí
+  const ingresos = todos.filter(i => !esExterno(i) && i.origen !== "caja" && catInfo(i.categoria).g !== "entradas");   // lo de entradas va en su propio bloque
   const cats = Array.from(new Set(ingresos.map(i => i.categoria)));
   const lista = ingresos.filter(i => (filtro === "todos" ? true : filtro === "socios" ? (i.cobradoPor && !i.entregado) : i.estado === "pendiente") && (!cat || i.categoria === cat));
-  const grupos = GRUPOS_VISTA.map(g => ({ ...g, v: T.porGrupo[g.k] || 0 }));
+  const grupos = GRUPOS_VISTA.map(g => ({ ...g, v: T.porGrupo[g.k] || 0 })).filter(g => g.k !== "cajas" || g.v > 0);   // «Barras sin tickets» solo si hay
   const conValor = grupos.filter(g => g.v > 0);
   const enSocios = Object.entries(T.enSocios).filter(([, v]) => v > 0);
   const nPend = ingresos.filter(i => i.estado === "pendiente").length;
@@ -35,7 +36,7 @@ export function Ingresos({ ev, T, F, barras, ingresos: todos, socios, socioById,
         <div style={{ display: "flex", height: 12, borderRadius: 8, overflow: "hidden", background: "var(--surface2)", marginBottom: 14 }}>
           {conValor.map(g => <div key={g.k} title={`${g.t}: ${money(g.v)}`} style={{ width: `${g.v / Math.max(T.total, 0.01) * 100}%`, background: g.c }} />)}
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "repeat(5,minmax(0,1fr))", gap: 8 }}>
+        <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : `repeat(${grupos.length},minmax(0,1fr))`, gap: 8 }}>
           {grupos.map(g => (
             <div key={g.k} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 10px", borderRadius: 12, background: "var(--surface2)", border: "1px solid var(--line)", opacity: g.v > 0 ? 1 : .5, minWidth: 0 }}>
               <Tile n={g.i} c={g.c} s={32} />
@@ -48,6 +49,7 @@ export function Ingresos({ ev, T, F, barras, ingresos: todos, socios, socioById,
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
           <Stat i="pos" t="TPV en directo" v={money(T.tpv)} />
+          {T.cajas > 0 && <Stat i="cash" t="Cajas sin tickets" v={money(T.cajas)} />}
           <Stat i="edit" t="Apuntado a mano" v={money(T.manual)} />
           {T.pendiente > 0 && <Stat i="clock" t="Pendiente de cobrar" v={money(T.pendiente)} c="var(--amber)" />}
           {F?.comisionTotal > 0 && <Stat i="percent" t="Comisiones" v={"−" + money(F.comisionTotal)} c="var(--rose)" />}
@@ -118,6 +120,21 @@ export function Ingresos({ ev, T, F, barras, ingresos: todos, socios, socioById,
             <b style={{ minWidth: 96, textAlign: "right", fontSize: 16, flexShrink: 0 }}>{money(b.total)}</b>
           </div>); })}
       </Seccion>
+
+      {/* ===== Barras sin tickets: lo cerrado en Cajas (solo lectura aquí) ===== */}
+      {deCajas.length > 0 && (
+        <Seccion id="ing-cajas" i="cash" c="#f97316" t="Barras sin tickets" sub="Entran solas al cerrar cada caja. Se cambian desde Cajas." total={money(deCajas.reduce((t, i) => t + i.importe, 0))}
+          acciones={onIrCajas && <button onClick={onIrCajas} style={{ ...C.btnGhost, ...(isMobile ? { width: "100%" } : {}) }}><Icon n="cash" s={16} />Ir a Cajas</button>}>
+          {deCajas.map(i => (
+            <div key={i.id} style={C.row}>
+              <span style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+                <Tile n={i.metodo === "tarjeta" ? "card" : "cash"} c="#f97316" s={34} />
+                <span style={{ minWidth: 0 }}><b style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{i.concepto}</b><span style={{ fontSize: 12, color: "var(--muted)", display: "inline-flex", alignItems: "center", gap: 4 }}><Icon n="lock" s={11} w={2.2} />Desde Cajas</span></span>
+              </span>
+              <b style={{ fontSize: 16, flexShrink: 0 }}>{money(i.importe)}</b>
+            </div>))}
+        </Seccion>
+      )}
 
       {/* ===== Otros ingresos (agrupados por categoría, cada una plegable) ===== */}
       <Seccion id="ing-otros" i="edit" t="Otros ingresos" sub="Patrocinios, merch, guardarropa, subvenciones…"

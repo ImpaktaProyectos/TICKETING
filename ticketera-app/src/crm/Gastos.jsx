@@ -24,7 +24,8 @@ const cleanNum = (t, max = 12) => t.replace(/[^\d.,]/g, "").slice(0, max);
 export function totalesGastos(ev, gastosIn, gastosCaja, auto = []) {
   const gastos = aplicarCaja(gastosIn, gastosCaja, ev.id);
   const ids = new Set(gastos.map(g => g.id));
-  const caja = (gastosCaja || []).filter(g => g.eventId === ev.id && !g.voided && !isEntrada(g) && !(g.crmGastoId && ids.has(g.crmGastoId))).map(g => ({ ...g, categoria: CAJA_CAT }));
+  // Las retiradas de efectivo (categoría «retirada») no son gasto: el dinero sigue siendo del evento
+  const caja = (gastosCaja || []).filter(g => g.eventId === ev.id && !g.voided && !isEntrada(g) && g.categoria !== "retirada" && !(g.crmGastoId && ids.has(g.crmGastoId))).map(g => ({ ...g, categoria: CAJA_CAT }));
   const cajaTotal = r2(caja.reduce((t, g) => t + g.importe, 0));
   const previsto = r2(gastos.reduce((t, g) => t + (g.previsto || 0), 0));
   const real = r2(gastos.reduce((t, g) => t + (g.real || 0), 0) + cajaTotal);
@@ -87,7 +88,7 @@ export function Gastos({ ev, events, gastos, G, F, socios, socioById, ingresosTo
         <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : `repeat(${G.cajaTotal > 0 ? 3 : 2},minmax(0,1fr))`, gap: 8, marginTop: 16 }}>
           <Mini l="Gastado real" v={money(G.real)} sub={G.previsto ? `${Math.round(G.real / G.previsto * 100)} % del previsto` : null} c={G.previsto && G.real > G.previsto ? "var(--red)" : undefined} />
           <Mini l="Pendiente de pagar" v={money(G.pendiente)} c={G.pendiente ? "var(--amber)" : undefined} />
-          {G.cajaTotal > 0 && <Mini l="Sacado de caja (TPV)" v={money(G.cajaTotal)} />}
+          {G.cajaTotal > 0 && <Mini l="Sacado de las cajas" v={money(G.cajaTotal)} />}
         </div>
         {(ivaOn || F?.comisionTotal > 0) && (
           <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "repeat(4,minmax(0,1fr))", gap: 8, marginTop: 8 }}>
@@ -117,8 +118,8 @@ export function Gastos({ ev, events, gastos, G, F, socios, socioById, ingresosTo
           {k === CAJA_CAT && G.caja.map(g => (
             <div key={g.id} style={{ ...C.listBtn, cursor: "default" }}>
               <Tile n="cash" c="#ffb400" s={34} />
-              <span style={{ flex: 1, minWidth: 0 }}><b style={{ display: "block" }}>{g.concepto || "Gasto de caja"}</b><span style={{ fontSize: 12, color: "var(--muted)" }}>{ev.puntos.find(p => p.id === g.puntoId)?.name || "Barra"} · registrado en el TPV</span></span>
-              <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4 }}><b style={{ fontSize: 15.5 }}>{money(g.importe)}</b><Badge><Icon n="lock" s={11} w={2.2} />Desde el TPV</Badge></span>
+              <span style={{ flex: 1, minWidth: 0 }}><b style={{ display: "block" }}>{g.concepto || "Gasto de caja"}</b><span style={{ fontSize: 12, color: "var(--muted)" }}>{g.cajaNombre || ev.puntos.find(p => p.id === g.puntoId)?.name || "Barra"} · {g.origen === "cajas" ? `apuntado en Cajas${g.por ? ` por ${g.por}` : ""}` : "registrado en el TPV"}</span></span>
+              <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4 }}><b style={{ fontSize: 15.5 }}>{money(g.importe)}</b><Badge><Icon n="lock" s={11} w={2.2} />{g.origen === "cajas" ? "Desde Cajas" : "Desde el TPV"}</Badge></span>
             </div>))}
           {(k === COMIS_CAT || k === IVA_CAT) && G.auto.filter(a => a.categoria === k).map((a, ix) => <Auto key={ix} a={a} onAjustes={onAjustes} />)}
           {items.map(g => g.tipo === "artista"
@@ -342,7 +343,7 @@ function GastoForm({ tipo, gasto, padre, socios, usadas, hijos, busy, ivaOn, onC
       {gasto.cajaPagado != null && <div style={{ ...C.card, padding: 12, marginBottom: 12, borderColor: "color-mix(in srgb, var(--green) 45%, var(--line))", fontSize: 13.5, lineHeight: 1.45 }}>
         <b style={{ color: "var(--green)" }}>Pagado desde la caja del TPV: {money(gasto.cajaPagado)}</b>
         {gasto.previsto != null && Math.abs(gasto.cajaPagado - gasto.previsto) >= 0.01 && <span> · previsto {money(gasto.previsto)} ({gasto.cajaPagado > gasto.previsto ? "+" : "−"}{money(Math.abs(gasto.cajaPagado - gasto.previsto))})</span>}
-        <div style={{ color: "var(--muted)", fontSize: 12.5, marginTop: 3 }}>{(gasto.cajaPagos || []).map(x => `${new Date(x.ts).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })} · ${money(x.importe)}${x.por ? ` · ${x.por}` : ""}`).join(" | ")}. El importe pagado lo manda la caja: si hubo un error, anula ese pago en el TPV (Informes) y vuelve a como estaba.</div>
+        <div style={{ color: "var(--muted)", fontSize: 12.5, marginTop: 3 }}>{(gasto.cajaPagos || []).map(x => `${new Date(x.ts).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })} · ${money(x.importe)}${x.por ? ` · ${x.por}` : ""}`).join(" | ")}. El importe pagado lo manda la caja: si hubo un error, anula ese pago en la caja (en el TPV, Informes; en el CRM, Cajas) y vuelve a como estaba.</div>
       </div>}
       {tipo === "personal" && <Field l="Tipo"><Seg full valor={f.categoria} onChange={(k) => set({ categoria: k })} opciones={[{ k: "Personal", t: "Personal", i: "users" }, { k: "Técnicos", t: "Técnicos", i: "wrench" }]} /></Field>}
       {esHijo && <Field l="¿Qué es?"><IconGrid cols={isMobile ? 3 : 5} items={HIJOS} valor={f.concepto} onChange={(k) => set({ concepto: k })} /></Field>}

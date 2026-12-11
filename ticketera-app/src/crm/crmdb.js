@@ -710,3 +710,67 @@ export async function esperaListar(eventoId) {
 }
 export async function esperaAvisado(ids, avisado = true) { ok(await supabase.from("ticket_web_espera").update({ avisado_en: avisado ? new Date().toISOString() : null }).in("id", ids)); }
 export async function esperaBorrar(id) { ok(await supabase.from("ticket_web_espera").delete().eq("id", id)); }
+
+/* ---------- Cajas sin tickets (el camarero cobra directamente: efectivo y/o datáfono) ---------- */
+// Cerrar y reabrir lo hace la base de datos en UNA operación (ticket_crm_caja_cerrar / _reabrir):
+// guarda lo contado y deja los ingresos en el CRM sin duplicar nunca. Aquí solo se llama.
+const cajaFrom = (c) => ({
+  id: c.id, eventoId: c.evento_id, nombre: c.nombre, cobro: c.cobro, fondo: n(c.fondo),
+  efectivo: c.efectivo != null ? n(c.efectivo) : null, datafono: c.datafono != null ? n(c.datafono) : null, facturado: c.facturado != null ? n(c.facturado) : null,
+  nota: c.nota || "", estado: c.estado, cerradaEn: c.cerrada_en || null, cerradaPor: c.cerrada_por || "", orden: c.orden || 0, creadoEn: c.creado_en,
+});
+const movCajaFrom = (m) => ({
+  id: m.id, cajaId: m.caja_id, eventoId: m.evento_id, tipo: m.tipo, importe: n(m.importe), concepto: m.concepto || "", categoria: m.categoria || "",
+  crmGastoId: m.crm_gasto_id || null, creadoEn: m.creado_en, creadoPor: m.creado_por || "", anulado: !!m.anulado, anuladoEn: m.anulado_en || null, anuladoPor: m.anulado_por || "",
+});
+// Los avisos de la base de datos (caja cerrada, efectivo que no cuadra…) se enseñan tal cual
+const okCaja = (r) => {
+  if (r.error) {
+    const m = String(r.error.message || "");
+    if (r.error.code === "P0001") throw Object.assign(new Error(m), { mostrar: true });
+    if (/ticket_crm_caja|does not exist|schema cache/i.test(m)) throw Object.assign(new Error("Falta activar las cajas en la base de datos"), { mostrar: true, sinTablas: true });
+    throw r.error;
+  }
+  return r.data;
+};
+// Todas las cajas de la cuenta (son pocas): así el Panel de varios eventos también cuenta sus gastos.
+// Si la base de datos aún no tiene las cajas, devuelve null (el resto del CRM sigue funcionando igual).
+export async function loadCajasCuenta() {
+  const [c, m] = await Promise.all([
+    supabase.from("ticket_crm_cajas").select("*").order("orden", { ascending: true }).order("creado_en", { ascending: true }),
+    supabase.from("ticket_crm_caja_movs").select("*").order("creado_en", { ascending: true }),
+  ]);
+  if (c.error || m.error) return null;
+  return { cajas: c.data.map(cajaFrom), movs: m.data.map(movCajaFrom) };
+}
+export async function saveCaja({ id, eventoId, nombre, cobro, fondo, orden }) {
+  const row = { nombre: String(nombre || "").trim().slice(0, 60) };
+  if (!row.nombre) throw Object.assign(new Error("Ponle nombre a la caja"), { mostrar: true });
+  if (fondo !== undefined) row.fondo = Math.round(Math.max(0, Number(fondo) || 0) * 100) / 100;
+  if (id) return cajaFrom(okCaja(await supabase.from("ticket_crm_cajas").update({ ...row, actualizado_en: new Date().toISOString() }).eq("id", id).select().single()));
+  return cajaFrom(okCaja(await supabase.from("ticket_crm_cajas").insert({ ...row, evento_id: eventoId, cobro: ["mixto", "datafono", "efectivo"].includes(cobro) ? cobro : "mixto", orden: orden || 0 }).select().single()));
+}
+export async function deleteCaja(id) { okCaja(await supabase.from("ticket_crm_cajas").delete().eq("id", id)); }
+// El id lo pone la app: si el móvil reintenta (mala cobertura en la sala), nunca se apunta dos veces
+export async function apuntarMovCaja({ id, cajaId, eventoId, tipo, importe, concepto, categoria, crmGastoId, por }) {
+  const imp = Math.round(Number(importe) * 100) / 100;
+  if (!(imp > 0)) throw Object.assign(new Error("Pon el importe"), { mostrar: true });
+  const row = { id, caja_id: cajaId, evento_id: eventoId, tipo: tipo === "retirada" ? "retirada" : "gasto", importe: imp,
+    concepto: String(concepto || "").trim().slice(0, 120), categoria: String(categoria || "").slice(0, 40),
+    crm_gasto_id: tipo === "retirada" ? null : crmGastoId || null, creado_por: String(por || "").trim().slice(0, 60) || null };
+  const r = await supabase.from("ticket_crm_caja_movs").insert(row).select().single();
+  if (r.error && r.error.code === "23505") return movCajaFrom(okCaja(await supabase.from("ticket_crm_caja_movs").select("*").eq("id", id).single()));   // ya estaba
+  return movCajaFrom(okCaja(r));
+}
+export async function anularMovCaja(id, por) {
+  okCaja(await supabase.from("ticket_crm_caja_movs").update({ anulado: true, anulado_en: new Date().toISOString(), anulado_por: String(por || "").trim().slice(0, 60) || null }).eq("id", id));
+}
+export async function vincularMovCaja(id, crmGastoId) {
+  const d = okCaja(await supabase.from("ticket_crm_caja_movs").update({ crm_gasto_id: crmGastoId || null }).eq("id", id).select("crm_gasto_id").single());
+  if (crmGastoId && !d?.crm_gasto_id) throw Object.assign(new Error("Ese gasto del CRM no es de este evento"), { mostrar: true });
+}
+export async function cerrarCaja(id, { efectivo, datafono, facturado, por }) {
+  const v = (x) => (x == null || x === "" ? null : Math.round(Number(x) * 100) / 100);
+  return okCaja(await supabase.rpc("ticket_crm_caja_cerrar", { p_caja: id, p_efectivo: v(efectivo), p_datafono: v(datafono), p_facturado: v(facturado), p_por: por || null }));
+}
+export async function reabrirCaja(id) { okCaja(await supabase.rpc("ticket_crm_caja_reabrir", { p_caja: id })); }

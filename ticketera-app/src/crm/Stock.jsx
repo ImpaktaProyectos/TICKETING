@@ -576,7 +576,7 @@ function RecetaSheet({ p, cfg, articulos, busy, onClose, onSave, onQuitar }) {
 }
 
 /* ===================== RECUENTO FINAL ===================== */
-function Recuento({ ev, d, S, busy, run, isMobile, ir, sala }) {
+function Recuento({ ev, d, S, busy, run, isMobile, ir, sala, guardarSala, Cn }) {
   const [abierto, setAbierto] = useState(null); // artículo que se está contando
   const [fam, setFam] = useState("");
   const [extra, setExtra] = useState(false);
@@ -590,6 +590,17 @@ function Recuento({ ev, d, S, busy, run, isMobile, ir, sala }) {
   const fams = FAMILIAS.filter(f => lista.some(a => a.familia === f.k));
   const siguiente = (desde) => { const orden = visibles.filter(a => !lineaDe[a.id] && a.id !== desde.id); return orden[0] || null; };
   const sellado = c?.estado === "sellado";
+  // Al sellar con «La pone la sala», lo consumido pasa solo a Gastos (o se actualiza si ya estaba).
+  // Si falta algo (precio, artículo sin contar) o hay albaranes con el gasto del pedido entero, se lleva a «Lo consumido» para decidir.
+  const sellar = async () => {
+    const ok = await run(() => crm.sellarConteo(c.id, QUIEN), "Recuento sellado");
+    if (!ok || !sala || !Cn) return ok;
+    const conGasto = d.documentos.filter(x => x.estado !== "anulado" && (x.gastos || []).length > 0);
+    if (!Cn.completo || conGasto.length) { ir("consumido"); return ok; }
+    const aPagar = sala.conIva !== false ? Cn.conIva : Cn.base;
+    await run(() => pasarBebidaAGastos({ ev, sala, Cn, guardarSala }), `Recuento sellado · ${money(aPagar)} de bebida en Gastos`);
+    return ok;
+  };
 
   if (!c) return (
     <section style={{ ...C.hero, padding: isMobile ? 18 : 26 }}>
@@ -632,7 +643,7 @@ function Recuento({ ev, d, S, busy, run, isMobile, ir, sala }) {
 
     {!sellado && (
       <div style={{ position: "sticky", bottom: 0, paddingTop: 12, paddingBottom: 4, background: "linear-gradient(transparent, var(--bg) 30%)" }}>
-        <button disabled={busy} onClick={() => faltan.length ? setConfirmSellar(true) : run(() => crm.sellarConteo(c.id, QUIEN), "Recuento sellado")} style={{ ...C.btnPrimary, width: "100%", minHeight: 54, fontSize: 16, background: faltan.length ? "var(--surface2)" : "var(--green)", color: faltan.length ? "var(--text)" : "#04241b", border: faltan.length ? "1px solid var(--line)" : "none" }}><Icon n="lock" s={18} />{faltan.length ? `Sellar recuento (faltan ${faltan.length})` : "Sellar recuento"}</button>
+        <button disabled={busy} onClick={() => faltan.length ? setConfirmSellar(true) : sellar()} style={{ ...C.btnPrimary, width: "100%", minHeight: 54, fontSize: 16, background: faltan.length ? "var(--surface2)" : "var(--green)", color: faltan.length ? "var(--text)" : "#04241b", border: faltan.length ? "1px solid var(--line)" : "none" }}><Icon n="lock" s={18} />{faltan.length ? `Sellar recuento (faltan ${faltan.length})` : "Sellar recuento"}</button>
       </div>
     )}
 
@@ -647,7 +658,7 @@ function Recuento({ ev, d, S, busy, run, isMobile, ir, sala }) {
     )}
     {confirmSellar && (
       <Sheet title="¿Sellar con artículos sin contar?" onClose={() => setConfirmSellar(false)}
-        footer={<div style={{ display: "flex", gap: 8 }}><button onClick={() => setConfirmSellar(false)} style={{ ...C.btnGhost, flex: 1 }}>Seguir contando</button><button disabled={busy} onClick={async () => { const ok = await run(() => crm.sellarConteo(c.id, QUIEN), "Recuento sellado"); if (ok) setConfirmSellar(false); }} style={{ ...C.btnPrimary, flex: 1 }}>Sellar igualmente</button></div>}>
+        footer={<div style={{ display: "flex", gap: 8 }}><button onClick={() => setConfirmSellar(false)} style={{ ...C.btnGhost, flex: 1 }}>Seguir contando</button><button disabled={busy} onClick={async () => { const ok = await sellar(); if (ok) setConfirmSellar(false); }} style={{ ...C.btnPrimary, flex: 1 }}>Sellar igualmente</button></div>}>
         <div style={{ fontSize: 14, lineHeight: 1.5 }}>Faltan <b>{faltan.length}</b>: {faltan.map(a => a.nombre).join(", ")}.</div>
         <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 8 }}>Se quedarán como «sin contar» (no como cero) y la fiabilidad del resultado bajará. Si de verdad no queda nada, ábrelos y pulsa «No queda nada».</div>
       </Sheet>
@@ -686,6 +697,36 @@ function ContarSheet({ a, linea, busy, onClose, onSave, onQuitar }) {
 
 /* ===================== LO CONSUMIDO (la bebida la pone la sala) ===================== */
 // Producto a producto: lo que entró − lo devuelto − lo que queda = consumido × su precio = a pagar. Con un toque pasa a Gastos.
+// Lo consumido pasa a Gastos («Barra y producto», un gasto por tipo de IVA). Si ya estaba, se actualiza (nunca se duplica).
+// conGasto + quitarAlbaran: los albaranes que crearon un gasto por el pedido entero se quitan (contarían dos veces).
+async function pasarBebidaAGastos({ ev, sala, Cn, conGasto = [], quitarAlbaran = false, guardarSala }) {
+  const conIva = sala.conIva !== false;
+  const aPagar = conIva ? Cn.conIva : Cn.base;
+  const actuales = Object.fromEntries((await crm.loadGastosEvento(ev.id)).map(g => [g.id, g]));
+  const antes = sala.gastos || {};
+  const grupos = (conIva ? Cn.ivas : [{ pct: 0, base: Cn.base, cuota: 0 }]).filter(v => v.base !== 0);
+  const nuevos = {};
+  for (const v of grupos) {
+    const ex = actuales[antes[v.pct]];
+    const g = await crm.saveGasto({
+      ...(ex || {}), id: ex?.id, eventoId: ev.id, tipo: ex?.tipo || "normal", categoria: ex?.categoria || "Barra y producto",
+      concepto: ex?.concepto || `Bebida consumida${grupos.length > 1 ? ` (IVA ${v.pct} %)` : ""}`, proveedor: ex?.proveedor || "",
+      previsto: ex?.previsto ?? null, real: r2(v.base + (conIva ? v.cuota : 0)), estado: ex?.estado === "pagado" ? "pagado" : "confirmado",
+      fecha: ex?.fecha || new Date().toISOString().slice(0, 10), iva: conIva ? v.pct : 0, factura: conIva,
+      nota: "Desde Stock: lo consumido (stock inicial y reposiciones − lo que queda).",
+    });
+    nuevos[v.pct] = g.id;
+  }
+  const vivos = new Set(Object.values(nuevos));
+  for (const id of Object.values(antes)) if (!vivos.has(id) && actuales[id]) await crm.deleteGasto(id);
+  if (quitarAlbaran) for (const x of conGasto) {
+    for (const id of x.gastos) if (actuales[id] && !vivos.has(id)) await crm.deleteGasto(id);
+    await crm.actualizarDocumento(x.id, { gastos: [] });
+  }
+  await guardarSala({ on: true, gastos: nuevos, pasado: aPagar });
+  return aPagar;
+}
+
 function Consumido({ ev, d, busy, run, isMobile, ir, sala, guardarSala, Cn, onRecargarCRM }) {
   const [precio, setPrecio] = useState(null);     // artículo al que se le pone precio
   const [quitarAlbaran, setQuitarAlbaran] = useState(true);
@@ -697,30 +738,7 @@ function Consumido({ ev, d, busy, run, isMobile, ir, sala, guardarSala, Cn, onRe
   // Albaranes de este evento que ya crearon un gasto por el pedido entero: con lo consumido contarían dos veces
   const conGasto = d.documentos.filter(x => x.estado !== "anulado" && (x.gastos || []).length > 0);
   const listo = sellado && Cn.completo;
-  const pasar = () => run(async () => {
-    const actuales = Object.fromEntries((await crm.loadGastosEvento(ev.id)).map(g => [g.id, g]));
-    const antes = sala.gastos || {};
-    const grupos = (conIva ? Cn.ivas : [{ pct: 0, base: Cn.base, cuota: 0 }]).filter(v => v.base !== 0);
-    const nuevos = {};
-    for (const v of grupos) {
-      const ex = actuales[antes[v.pct]];
-      const g = await crm.saveGasto({
-        ...(ex || {}), id: ex?.id, eventoId: ev.id, tipo: ex?.tipo || "normal", categoria: ex?.categoria || "Barra y producto",
-        concepto: ex?.concepto || `Bebida consumida${grupos.length > 1 ? ` (IVA ${v.pct} %)` : ""}`, proveedor: ex?.proveedor || "",
-        previsto: ex?.previsto ?? null, real: r2(v.base + (conIva ? v.cuota : 0)), estado: ex?.estado === "pagado" ? "pagado" : "confirmado",
-        fecha: ex?.fecha || new Date().toISOString().slice(0, 10), iva: conIva ? v.pct : 0, factura: conIva,
-        nota: "Desde Stock: lo consumido (stock inicial y reposiciones − lo que queda).",
-      });
-      nuevos[v.pct] = g.id;
-    }
-    const vivos = new Set(Object.values(nuevos));
-    for (const id of Object.values(antes)) if (!vivos.has(id) && actuales[id]) await crm.deleteGasto(id);
-    if (quitarAlbaran) for (const x of conGasto) {
-      for (const id of x.gastos) if (actuales[id] && !vivos.has(id)) await crm.deleteGasto(id);
-      await crm.actualizarDocumento(x.id, { gastos: [] });
-    }
-    await guardarSala({ on: true, gastos: nuevos, pasado: aPagar });
-  }, `${money(aPagar)} en Gastos como «Barra y producto»`);
+  const pasar = () => run(() => pasarBebidaAGastos({ ev, sala, Cn, conGasto, quitarAlbaran, guardarSala }), `${money(aPagar)} en Gastos como «Barra y producto»`);
 
   const cant = (a, v) => `${num(v)} ${uniTxt(a.unidad, v)}`;
   // Precio con sus decimales si no es exacto al céntimo (12,375 €), para que la cuenta se pueda comprobar con la calculadora

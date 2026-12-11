@@ -13,8 +13,11 @@ export const grupoInfo = (k) => GRUPOS.find(g => g.k === k) || GRUPOS[4];
 // Cómo se ENSEÑAN los ingresos: todo lo del TPV junto (barras, taquilla, reservados y sus señales) y aparte
 // lo apuntado o sincronizado (entradas de ticketeras, merch, patrocinios, otros). El tipo de cada punto del TPV
 // («barra», «entradas»…) solo decide el IVA, no dónde se enseña.
-export const GRUPOS_VISTA = [{ k: "tpv", t: "TPV", i: "pos", c: "#ff5a3c" }, ...GRUPOS.filter(g => g.k !== "barra")];
-export const grupoVista = (g) => (g === "barra" || !GRUPOS_VISTA.some(x => x.k === g) ? "otros" : g);   // para lo apuntado a mano
+// «Barras sin tickets»: lo que entra al cerrar las cajas donde el camarero cobra directamente (módulo Cajas).
+export const GRUPOS_VISTA = [{ k: "tpv", t: "TPV", i: "pos", c: "#ff5a3c" }, { k: "cajas", t: "Barras sin tickets", i: "cash", c: "#f97316" }, ...GRUPOS.filter(g => g.k !== "barra")];
+export const grupoVista = (g) => (g === "barra" || g === "cajas" || !GRUPOS_VISTA.some(x => x.k === g) ? "otros" : g);   // para lo apuntado a mano
+// Dónde se enseña un ingreso: los de las cajas sin tickets van juntos; el resto, por su categoría
+export const grupoVistaIngreso = (i) => (i.origen === "caja" ? "cajas" : grupoVista(catInfo(i.categoria).g));
 
 export const TICKETERA_CAT = "Ticketera online";
 export const OTRAS_CAT = "Otras ticketeras";   // ventas de entradas apuntadas a mano (con nº de entradas y canal)
@@ -25,6 +28,7 @@ export const CATS_ING = [
   { k: "Merchandising", g: "merch", i: "shirt" },
   { k: "Patrocinio", g: "patrocinio", i: "award" },
   { k: "Subvención", g: "otros", i: "building" },
+  { k: "Barras sin tickets", g: "barra", i: "glass", oculta: true },   // la escriben las Cajas al cerrarse (IVA de barra)
   { k: "Guardarropa", g: "otros", i: "hanger" },
   { k: "Otros", g: "otros", i: "sparkle" },
 ];
