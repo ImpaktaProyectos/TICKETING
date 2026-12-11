@@ -126,4 +126,45 @@ ok("valor del almacén a precio de compra, con el IVA de cada familia", () => {
   assert.deepEqual(v, { base: 57, iva: 10.65, total: 67.65 });   // 45 × 21 % + 12 × 10 %
 });
 
+// ---------- Lo consumido, artículo a artículo (la bebida la pone la sala) ----------
+{
+  const lar = { id: "lar", nombre: "Larios 70 cl", familia: "destilado", unidad: "botella", ml: 700, coste: 12, porCaja: 1 };
+  const neg = { id: "neg", nombre: "Negrita 70 cl", familia: "destilado", unidad: "botella", ml: 700, coste: 7.9, porCaja: 1 };
+  const coca = { id: "coca", nombre: "Coca-Cola 20 cl", familia: "refresco", unidad: "botella", ml: 200, coste: 0.6, porCaja: 24 };
+  const env = { id: "env", nombre: "Envase", familia: "envase", coste: 4, porCaja: 1 };
+  const L = (articuloId, total) => ({ articuloId, total });
+  const C = (o) => S.consumoPorArticulo(o);
+
+  ok("consumido: Larios 30 + 10 − 15,5 = 24,5 × 12 € = 294 €", () => {
+    const r = C({ articulos: [lar], movimientos: [M("1", "entrada", "lar", 30, { costeUnidad: 12 }), M("2", "entrada", "lar", 10, { costeUnidad: 12 })], lineas: [L("lar", 15.5)] });
+    assert.equal(r.filas[0].consumo, 24.5); assert.equal(r.filas[0].total, 294); assert.equal(r.base, 294);
+    assert.deepEqual(r.ivas, [{ pct: 21, base: 294, cuota: 61.74 }]); assert.equal(r.conIva, 355.74); assert.ok(r.completo);
+  });
+  ok("consumido: cada artículo con su precio, no la media de la familia (10 Negrita = 79 €)", () => {
+    const r = C({ articulos: [lar, neg], movimientos: [M("1", "entrada", "lar", 10, { costeUnidad: 12 }), M("2", "entrada", "neg", 10, { costeUnidad: 7.9 })], lineas: [L("lar", 10), L("neg", 0)] });
+    assert.equal(r.base, 79);
+  });
+  ok("consumido: devuelto antes del recuento se resta; después, no (no se cuenta dos veces)", () => {
+    const r = C({ articulos: [lar], movimientos: [M("1", "entrada", "lar", 40, { costeUnidad: 12 }), M("2", "devolucion", "lar", 5), M("3", "devolucion", "lar", 10, { trasRecuento: true })], lineas: [L("lar", 10.5)] });
+    assert.equal(r.filas[0].consumo, 24.5); assert.equal(r.base, 294);
+  });
+  ok("consumido: dos albaranes a distinto precio → precio medio ponderado", () => {
+    const r = C({ articulos: [lar], movimientos: [M("1", "entrada", "lar", 30, { costeUnidad: 12 }), M("2", "entrada", "lar", 10, { costeUnidad: 13.5 })], lineas: [L("lar", 15.5)] });
+    assert.equal(r.filas[0].precio, 12.375); assert.deepEqual(r.filas[0].precios, [12, 13.5]); assert.equal(r.base, 303.19);
+  });
+  ok("consumido: sin contar, sin precio o contado de más → avisa y no se da por terminado", () => {
+    const r = C({ articulos: [lar, { ...neg, coste: null }, coca], movimientos: [M("1", "entrada", "lar", 10, { costeUnidad: 12 }), M("2", "entrada", "neg", 5), M("3", "entrada", "coca", 24)], lineas: [L("neg", 1), L("coca", 30)] });
+    assert.equal(r.sinContar.length, 1); assert.equal(r.sinPrecio.length, 1); assert.equal(r.negativos.length, 1);
+    assert.equal(r.base, 0); assert.ok(!r.completo);
+  });
+  ok("consumido: IVA por tipo (10 % refrescos, 21 % alcohol) o el de la factura; envases fuera", () => {
+    const r = C({ articulos: [lar, coca, env], movimientos: [M("1", "entrada", "lar", 2, { costeUnidad: 12 }), M("2", "entrada", "coca", 48, { costeUnidad: 0.6 }), M("3", "entrada", "env", 2)], lineas: [L("lar", 0), L("coca", 24)], ivaDe: { lar: 21 } });
+    assert.equal(r.filas.length, 2); assert.deepEqual(r.ivas, [{ pct: 21, base: 24, cuota: 5.04 }, { pct: 10, base: 14.4, cuota: 1.44 }]); assert.equal(r.conIva, 44.88);
+  });
+  ok("consumido: un albarán sin precio usa el del catálogo", () => {
+    const r = C({ articulos: [lar], movimientos: [M("1", "entrada", "lar", 10)], lineas: [L("lar", 4)] });
+    assert.equal(r.filas[0].precio, 12); assert.equal(r.base, 72);
+  });
+}
+
 console.log(`\n${n} pruebas de stock correctas`);

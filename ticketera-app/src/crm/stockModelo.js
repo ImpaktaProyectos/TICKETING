@@ -475,6 +475,44 @@ export function cantAbierta(a, u) {
   return `${enteras(ent)} + ${f}`;
 }
 
+// ---- Lo consumido, artículo a artículo (eventos en los que la bebida la pone la sala y se paga lo consumido) ----
+// Consumo = lo que entró (stock inicial + reposiciones + traído del almacén) − lo devuelto antes del recuento − lo que queda.
+// Lo devuelto DESPUÉS del recuento no se resta: ya estaba dentro de lo que quedaba (así no se cuenta dos veces).
+// Precio = precio medio de sus entradas (el de cada albarán; si un albarán no trae precio, el del catálogo). Sin IVA.
+// Cada artículo se valora con SU precio (nunca con la media de la familia). Los envases retornables no entran.
+// ivaDe: { articuloId: % } sacado de las facturas; si no, el IVA habitual de la familia.
+export function consumoPorArticulo({ articulos = [], movimientos = [], lineas = [], ivaDe = {} }) {
+  const anulados = new Set(movimientos.filter(m => m.tipo === "anulacion").map(m => m.anulaId));
+  const validos = movimientos.filter(m => m.tipo !== "anulacion" && !anulados.has(m.id));
+  const contado = Object.fromEntries(lineas.map(l => [l.articuloId, Number(l.total) || 0]));
+  const filas = articulos.filter(a => !famInfo(a.familia).noAudita).map(a => {
+    const ms = validos.filter(m => m.articuloId === a.id);
+    const ent = ms.filter(m => m.tipo === "entrada" || m.tipo === "traspaso_entrada");
+    const entro = r2(ent.reduce((t, m) => t + m.cantidad, 0));
+    const devuelto = r2(ms.filter(m => (m.tipo === "devolucion" || m.tipo === "traspaso_salida") && !m.trasRecuento).reduce((t, m) => t + m.cantidad, 0));
+    const final = contado[a.id] !== undefined ? contado[a.id] : null;
+    if (!(entro > 0) && final == null) return null;
+    // Precio medio de las entradas, cada una con su precio (o el del catálogo si no lo trae)
+    const conPrecio = ent.map(m => ({ q: m.cantidad, p: m.costeUnidad ?? a.coste ?? null }));
+    const sinPrecio = entro > 0 && conPrecio.some(x => x.p == null);
+    const precio = entro > 0 && !sinPrecio ? Math.round(conPrecio.reduce((t, x) => t + x.q * x.p, 0) / entro * 10000) / 10000 : (entro > 0 ? null : (a.coste ?? null));
+    const precios = [...new Set(conPrecio.filter(x => x.p != null).map(x => Math.round(x.p * 10000) / 10000))];
+    const consumo = final == null ? null : r2(entro - devuelto - final);
+    const negativo = consumo != null && consumo < -0.001;
+    const total = consumo != null && !negativo && precio != null ? r2(consumo * precio) : null;
+    const iva = Number.isFinite(Number(ivaDe[a.id])) ? Number(ivaDe[a.id]) : (IVA_FAMILIA[a.familia] ?? 21);
+    return { a, entro, devuelto, final, consumo, precio, precios, total, iva, sinContar: final == null, sinPrecio: precio == null, negativo };
+  }).filter(Boolean).sort((x, y) => (y.total || 0) - (x.total || 0) || x.a.nombre.localeCompare(y.a.nombre));
+  const sinContar = filas.filter(f => f.sinContar), sinPrecio = filas.filter(f => !f.sinContar && f.sinPrecio), negativos = filas.filter(f => f.negativo);
+  const ok = filas.filter(f => f.total != null);
+  const porIva = {};
+  ok.forEach(f => { porIva[f.iva] = r2((porIva[f.iva] || 0) + f.total); });
+  const ivas = Object.entries(porIva).map(([pct, base]) => ({ pct: Number(pct), base, cuota: r2(base * Number(pct) / 100) })).sort((x, y) => y.pct - x.pct);
+  const base = r2(ok.reduce((t, f) => t + f.total, 0));
+  const cuota = r2(ivas.reduce((t, v) => t + v.cuota, 0));
+  return { filas, base, ivas, cuota, conIva: r2(base + cuota), sinContar, sinPrecio, negativos, completo: filas.length > 0 && !sinContar.length && !sinPrecio.length && !negativos.length };
+}
+
 // IVA habitual de venta de cada familia (para valorar lo que se lleva un socio con IVA)
 export const IVA_FAMILIA = { destilado: 21, cerveza: 21, refresco: 10, agua: 10, energetica: 10, vaso: 21, envase: 21, otros: 21 };
 // Valor de lo que hay (o se lleva alguien) del almacén, a precio de compra

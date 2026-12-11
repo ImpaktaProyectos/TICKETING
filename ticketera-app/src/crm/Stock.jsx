@@ -5,7 +5,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import * as crm from "./crmdb";
 import { money, r2, parseImporte, fechaCorta, useIsMobile, C, Icon, Tile, Badge, Seg, Head, Sheet, Field, IconGrid, MoneyInput } from "./ui";
 import { Vacio, Switch } from "./Ingresos";
-import { repartoSobrante, FAMILIAS, famInfo, UNIDADES, uniTxt, TIPOS_MOV, tipoInfo, stockCfg, num, medidaTxt, cantTxt, factor, formato, materialDe, FORMATOS_TIPICOS, sugerirReceta, recetaTxt, calcularStock, CATALOGO_MONTEAGUDO, cuentasPedido, mezclaDe, normalizarMezcla, recomendarMezcla, botellasPorMezcla, costeMlMezcla, propuestaDevolucion } from "./stockModelo";
+import { repartoSobrante, FAMILIAS, famInfo, UNIDADES, uniTxt, TIPOS_MOV, tipoInfo, stockCfg, num, medidaTxt, cantTxt, factor, formato, materialDe, FORMATOS_TIPICOS, sugerirReceta, recetaTxt, calcularStock, CATALOGO_MONTEAGUDO, cuentasPedido, mezclaDe, normalizarMezcla, recomendarMezcla, botellasPorMezcla, costeMlMezcla, propuestaDevolucion, consumoPorArticulo } from "./stockModelo";
 import { SubirFactura, Documentos, Sobrante, Almacen, TraerAlmacen, useAlmacen, CuentasPedido } from "./StockDocs";
 
 const QUIEN = "Admin";
@@ -38,12 +38,23 @@ export function Stock({ ev, events = [], sales, ajustes, onGuardarAjustes, onRec
   const cfg = stockCfg(ajustes);
   const S = useMemo(() => d ? calcularStock({ ev, sales, articulos: d.articulos, movimientos: d.movimientos, recetas: d.recetas, conteo: d.conteo, lineas: d.lineas, cfg }) : null, [d, ev, sales, ajustes]);
   const { alm, cargar: recargarAlm } = useAlmacen(d);
+  // «La pone la sala»: la bebida la aporta la discoteca o el proveedor y se paga solo lo consumido (se elige por evento)
+  const salaCfg = cfg.sala?.[ev.id] || null;
+  const sala = salaCfg?.on ? salaCfg : null;
+  const guardarSala = (v) => onGuardarAjustes({ ...ajustes, stock: { ...cfg, sala: { ...(cfg.sala || {}), [ev.id]: { ...(salaCfg || {}), ...v } } } });
+  const Cn = useMemo(() => {
+    if (!d || !sala) return null;
+    // IVA de cada artículo según sus facturas o albaranes de este evento (si no, el habitual de su familia)
+    const ivaDe = {};
+    d.documentos.filter(x => x.estado !== "anulado").forEach(x => (x.lineas || []).forEach(l => { if (l.articuloId && l.iva != null && ivaDe[l.articuloId] == null) ivaDe[l.articuloId] = Number(l.iva); }));
+    return consumoPorArticulo({ articulos: d.articulos, movimientos: d.movimientos, lineas: d.lineas, ivaDe });
+  }, [d, sala]);
 
   if (error) return <div style={{ ...C.panel, borderColor: "var(--amber)", color: "var(--amber)", fontWeight: 700, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}><span style={{ display: "flex", alignItems: "center", gap: 8 }}><Icon n="alert" s={18} />{error}</span><button onClick={cargar} style={C.ghost}>Reintentar</button></div>;
   if (!d || !S) return <div style={{ color: "var(--muted)", padding: 30, textAlign: "center" }}>Cargando stock…</div>;
 
-  const props = { ev, events, d, S, cfg, busy, run, isMobile, ir: setVista, ajustes, onGuardarAjustes, alm, recargarAlm, onRecargarCRM };
-  const titulo = { entradas: ["Entradas y salidas", "plus"], recetas: ["Recetas", "glass"], recuento: ["Recuento final", "clipboard"], catalogo: ["Catálogo", "box"], sobrante: ["Qué hacer con lo que sobra", "truck"], almacen: ["Almacén general", "box"] }[vista];
+  const props = { ev, events, d, S, cfg, busy, run, isMobile, ir: setVista, ajustes, onGuardarAjustes, alm, recargarAlm, onRecargarCRM, sala, guardarSala, Cn };
+  const titulo = { entradas: ["Entradas y salidas", "plus"], recetas: ["Recetas", "glass"], recuento: ["Recuento final", "clipboard"], catalogo: ["Catálogo", "box"], sobrante: ["Qué hacer con lo que sobra", "truck"], almacen: ["Almacén general", "box"], consumido: ["Lo consumido", "receipt"] }[vista];
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       {vista !== "resumen" && (
@@ -59,19 +70,21 @@ export function Stock({ ev, events = [], sales, ajustes, onGuardarAjustes, onRec
       {vista === "catalogo" && <Catalogo {...props} />}
       {vista === "sobrante" && <Sobrante {...props} />}
       {vista === "almacen" && <Almacen {...props} />}
+      {vista === "consumido" && <Consumido {...props} />}
     </div>
   );
 }
 
 /* ===================== RESUMEN ===================== */
-function Resumen({ ev, d, S, isMobile, ir, alm }) {
+function Resumen({ ev, d, S, isMobile, ir, alm, sala, guardarSala, Cn, busy, run }) {
   const F = S.fiabilidad;
   const activos = d.articulos.filter(a => a.activo);
   const enRecuento = S.enJuego.filter(f => (f.entrada - f.devolucion) > 0);
   const contados = d.lineas.length;
   const prodVendidos = S.productos.filter(p => p.vendidas + p.invitaciones > 0);
   const prodOk = prodVendidos.filter(p => p.estado === "confirmada" || p.estado === "nogasta").length;
-  const pasos = [
+  const hayVentas = prodVendidos.length > 0;
+  let pasos = [
     { k: "catalogo", i: "box", t: "Catálogo", sub: activos.length ? `${activos.length} artículos` : "Sin artículos", hecho: activos.length > 0 },
     { k: "entradas", i: "plus", t: "Entradas", sub: S.nMovs ? `${S.nMovs} apuntes · ${money(S.valorEntrada)}` : "Apunta lo que llega", hecho: S.nMovs > 0 },
     { k: "recetas", i: "glass", t: "Recetas", sub: prodVendidos.length ? `${prodOk} de ${prodVendidos.length} confirmadas` : `${S.productos.length} productos del TPV`, hecho: prodVendidos.length > 0 ? prodOk === prodVendidos.length : S.productos.length > 0 && S.productos.every(p => p.estado === "confirmada" || p.estado === "nogasta") },
@@ -79,14 +92,30 @@ function Resumen({ ev, d, S, isMobile, ir, alm }) {
     (() => { const pend = F.sellado ? repartoSobrante({ articulos: d.articulos, lineas: d.lineas, movimientos: d.movimientos }).filter(p => p.pendiente > 0).length : null;
       return { k: "sobrante", i: "truck", t: "Lo que sobra", sub: !F.sellado ? "Después del recuento" : pend ? `${pend} por devolver o guardar` : "Todo decidido", hecho: F.sellado && pend === 0 }; })(),
   ];
+  // La pone la sala: stock inicial → recuento → lo consumido (lo que sobra se queda en la sala; recetas solo si se vendió con el TPV)
+  const aPagar = Cn ? (sala.conIva === false ? Cn.base : Cn.conIva) : 0;
+  const enGastos = !!(sala && F.sellado && sala.pasado != null && Math.abs(sala.pasado - aPagar) < 0.005);
+  if (sala) pasos = [pasos[0], { ...pasos[1], t: "Stock inicial", sub: S.nMovs ? `${S.nMovs} apuntes · ${money(S.valorEntrada)}` : "Albarán y reposiciones" }, ...(hayVentas ? [pasos[2]] : []), pasos[3],
+    { k: "consumido", i: "receipt", t: "Lo consumido", sub: !d.conteo ? "Después del recuento" : enGastos ? `En Gastos · ${money(aPagar)}` : `${money(aPagar)} a pagar`, hecho: enGastos }];
   const siguiente = pasos.find(p => !p.hecho)?.k;
   const sellado = F.sellado;
   const fams = S.familias.filter(f => !f.noAudita);
   const envases = S.familias.find(f => f.noAudita);
   const nv = NIVEL[F.nivel];
   return (<>
+    <section style={{ ...C.panel, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", padding: 12 }}>
+      <span style={{ minWidth: 0 }}><b style={{ display: "block", fontSize: 14 }}>¿Quién pone la bebida en este evento?</b>{sala && <span style={{ fontSize: 12, color: "var(--muted)" }}>Se paga solo lo consumido</span>}</span>
+      <div style={{ flex: "1 1 240px", minWidth: 0, maxWidth: 460 }}><Seg full size="sm" valor={sala ? "sala" : "yo"} onChange={(k) => { if (!busy && (k === "sala") !== !!sala) run(() => guardarSala({ on: k === "sala" }), k === "sala" ? "Se pagará solo lo consumido" : "La bebida la compras tú"); }}
+        opciones={[{ k: "yo", t: "La compro yo" }, { k: "sala", t: "La pone la sala" }]} /></div>
+    </section>
     <section style={{ ...C.hero, padding: isMobile ? 16 : 22 }}>
-      {sellado ? (<>
+      {sala && d.conteo && Cn ? (<>
+        <div style={C.label}>Bebida a pagar a la sala · {ev.name}</div>
+        <div style={{ fontSize: isMobile ? 38 : 50, fontWeight: 900, letterSpacing: "-.02em", lineHeight: 1.05, marginTop: 4 }}>{money(aPagar)}</div>
+        <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 6 }}>{sala.conIva === false ? "Sin IVA" : "IVA incluido"} · stock inicial y reposiciones − lo que queda, producto a producto.</div>
+        {!Cn.completo && <div style={{ fontSize: 13, color: "var(--amber)", fontWeight: 700, marginTop: 6 }}>{[Cn.sinContar.length && `${Cn.sinContar.length} sin contar`, Cn.sinPrecio.length && `${Cn.sinPrecio.length} sin precio`, Cn.negativos.length && `${Cn.negativos.length} contados de más`].filter(Boolean).join(" · ")}: aún no es el total definitivo.</div>}
+        <button onClick={() => ir("consumido")} style={{ ...C.btnPrimary, marginTop: 12, minHeight: 48 }}><Icon n="receipt" s={16} />Ver lo consumido</button>
+      </>) : sellado ? (<>
         <div style={C.label}>Resultado del stock · {ev.name}</div>
         {S.incompletas.length > 0 && S.faltaCoste <= 0.5
           ? <><div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: isMobile ? 30 : 40, fontWeight: 900, lineHeight: 1.1, marginTop: 4, color: "var(--amber)" }}><Icon n="clipboard" s={isMobile ? 28 : 36} w={2.4} />Falta terminar el recuento</div><div style={{ fontSize: 13, color: "var(--muted)", marginTop: 6 }}>Hay artículos sin contar en {S.incompletas.map(f => f.corto.toLowerCase()).join(", ")}. Sin ellos no se puede saber si cuadra.</div></>
@@ -97,7 +126,7 @@ function Resumen({ ev, d, S, isMobile, ir, alm }) {
         <div style={C.label}>Stock de {ev.name}</div>
         {S.nMovs > 0 || S.valorEntrada > 0 ? (<>
           <div style={{ fontSize: isMobile ? 38 : 50, fontWeight: 900, letterSpacing: "-.02em", lineHeight: 1.05, marginTop: 4 }}>{money(S.valorEntrada)}</div>
-          <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 6 }}>en mercancía a precio de coste, sin IVA. Al cerrar, haz el recuento final para ver si cuadra con lo vendido.</div>
+          <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 6 }}>en mercancía a precio de coste, sin IVA. {sala ? "Al cerrar, cuenta lo que queda y verás lo consumido de cada producto." : "Al cerrar, haz el recuento final para ver si cuadra con lo vendido."}</div>
         </>) : (<>
           {/* Sin nada apuntado: en vez de un «0,00 €» enorme, el primer paso */}
           <div style={{ fontSize: isMobile ? 26 : 32, fontWeight: 900, letterSpacing: "-.01em", lineHeight: 1.15, marginTop: 4 }}>{activos.length ? "Apunta la primera entrada de mercancía" : "Empieza por el catálogo"}</div>
@@ -106,12 +135,12 @@ function Resumen({ ev, d, S, isMobile, ir, alm }) {
       </>)}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
         {(S.nMovs > 0 || sellado) && <Badge c={nv.c}><Icon n="shield" s={12} w={2.2} />{nv.t}</Badge>}
-        {sellado && S.consumidoCoste > 0 && <Badge>Consumido {money(S.consumidoCoste)} a coste</Badge>}
+        {sellado && !sala && S.consumidoCoste > 0 && <Badge>Consumido {money(S.consumidoCoste)} a coste</Badge>}
         {sellado && S.sobraCoste < -0.5 && <Badge c="#3b82f6">Sale de más {money(Math.abs(S.sobraCoste))}</Badge>}
       </div>
     </section>
 
-    <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "repeat(5,minmax(0,1fr))", gap: 8 }}>
+    <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : `repeat(${pasos.length},minmax(0,1fr))`, gap: 8 }}>
       {pasos.map((p, i) => { const sig = p.k === siguiente; return (
         <button key={p.k} onClick={() => ir(p.k)} style={{ textAlign: "left", cursor: "pointer", padding: 14, borderRadius: 16, minWidth: 0, color: "var(--text)",
           border: `2px solid ${sig ? "var(--accent)" : "var(--line)"}`, background: sig ? "color-mix(in srgb, var(--accent) 10%, var(--surface))" : "var(--surface)" }}>
@@ -125,7 +154,7 @@ function Resumen({ ev, d, S, isMobile, ir, alm }) {
     </div>
 
     {fams.length === 0 && <section style={C.panel}><Vacio i="box" t="Aún no hay nada en el stock de este evento." sub={activos.length ? "Apunta las entradas de mercancía de la factura o el albarán." : "Empieza cargando el catálogo."} /></section>}
-    {fams.length > 0 && (
+    {fams.length > 0 && (!sala || hayVentas) && (
       <section style={C.panel}>
         <Head i="chart" t={sellado || d.conteo ? "¿Cuadra con lo vendido?" : "Cómo va el evento"} sub={sellado || d.conteo ? "Consumido de verdad frente a lo que explica el TPV, por familia." : "Lo que entró, lo vendido según el TPV y lo que debería quedar."} />
         <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 10 }}>
@@ -134,7 +163,7 @@ function Resumen({ ev, d, S, isMobile, ir, alm }) {
       </section>
     )}
 
-    {sellado && <CuentasPedido c={cuentasPedido({ articulos: d.articulos, movimientos: d.movimientos })} titulo={pasos[4].hecho ? "Cuentas del pedido" : "Cuentas del pedido (falta decidir lo que sobra)"} />}
+    {sellado && !sala && <CuentasPedido c={cuentasPedido({ articulos: d.articulos, movimientos: d.movimientos })} titulo={pasos[4].hecho ? "Cuentas del pedido" : "Cuentas del pedido (falta decidir lo que sobra)"} />}
     {(S.nMovs > 0) && (
       <section style={C.panel}>
         <Head i="shield" c={nv.c} t={nv.t} sub="Cuánto te puedes fiar del resultado." />
@@ -206,7 +235,7 @@ function FamiliaCard({ f, conRecuento }) {
 }
 
 /* ===================== ENTRADAS Y SALIDAS ===================== */
-function Entradas({ ev, d, S, busy, run, isMobile, ir, alm, recargarAlm, onRecargarCRM }) {
+function Entradas({ ev, d, S, busy, run, isMobile, ir, alm, recargarAlm, onRecargarCRM, sala }) {
   const [form, setForm] = useState(null);
   const [subir, setSubir] = useState(false);
   const [traer, setTraer] = useState(false);
@@ -260,7 +289,7 @@ function Entradas({ ev, d, S, busy, run, isMobile, ir, alm, recargarAlm, onRecar
           </span>
         </div>); })}
     </section>
-    {subir && <SubirFactura ev={ev} d={d} busy={busy} run={run} onClose={() => setSubir(false)} onAplicada={(conGasto) => { if (conGasto) onRecargarCRM?.(); }} />}
+    {subir && <SubirFactura ev={ev} d={d} busy={busy} run={run} pagoConsumo={!!sala} onClose={() => setSubir(false)} onAplicada={(conGasto) => { if (conGasto) onRecargarCRM?.(); }} />}
     {traer && <TraerAlmacen ev={ev} d={d} alm={alm} busy={busy} run={run} onClose={() => setTraer(false)} onHecho={recargarAlm} />}
     {form && <MovForm tipo0={form.tipo} articulos={activos} busy={busy} onClose={() => setForm(null)}
       onSave={async (x, otro, artNuevo) => { const ok = await run(async () => { await crm.addMovimiento({ ...x, eventoId: ev.id, creadoPor: QUIEN }); if (artNuevo) await crm.saveArticulo(artNuevo); }, `${tipoInfo(x.tipo).t} apuntada${artNuevo ? " y precio del catálogo actualizado" : ""}`); if (ok && !otro) setForm(null); return ok; }} />}
@@ -547,7 +576,7 @@ function RecetaSheet({ p, cfg, articulos, busy, onClose, onSave, onQuitar }) {
 }
 
 /* ===================== RECUENTO FINAL ===================== */
-function Recuento({ ev, d, S, busy, run, isMobile, ir }) {
+function Recuento({ ev, d, S, busy, run, isMobile, ir, sala }) {
   const [abierto, setAbierto] = useState(null); // artículo que se está contando
   const [fam, setFam] = useState("");
   const [extra, setExtra] = useState(false);
@@ -579,7 +608,7 @@ function Recuento({ ev, d, S, busy, run, isMobile, ir }) {
         <span style={{ display: "flex", alignItems: "center", gap: 10 }}><Tile n={sellado ? "lock" : "clipboard"} c={sellado ? "var(--green)" : "var(--accent)"} s={38} />
           <span><b style={{ display: "block", fontSize: 16 }}>{sellado ? "Recuento sellado" : `Contados ${lista.length - faltan.length} de ${lista.length}`}</b><span style={{ fontSize: 12.5, color: "var(--muted)" }}>{sellado ? `El ${new Date(c.selladoEn).toLocaleString("es-ES", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}` : faltan.length ? `Faltan ${faltan.length}` : "¡Todo contado! Ya puedes sellar."}</span></span></span>
         {sellado
-          ? <span style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><button onClick={() => ir("resumen")} style={C.btnPrimary}><Icon n="chart" s={16} />Ver resultado</button><button onClick={() => ir("sobrante")} style={C.btnGhost}><Icon n="truck" s={16} />Lo que sobra</button><button disabled={busy} onClick={() => run(() => crm.reabrirConteo(c.id), "Recuento reabierto")} style={C.btnGhost}>Reabrir</button></span>
+          ? <span style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{sala ? <button onClick={() => ir("consumido")} style={C.btnPrimary}><Icon n="receipt" s={16} />Ver lo consumido</button> : <><button onClick={() => ir("resumen")} style={C.btnPrimary}><Icon n="chart" s={16} />Ver resultado</button><button onClick={() => ir("sobrante")} style={C.btnGhost}><Icon n="truck" s={16} />Lo que sobra</button></>}<button disabled={busy} onClick={() => run(() => crm.reabrirConteo(c.id), "Recuento reabierto")} style={C.btnGhost}>Reabrir</button></span>
           : <b style={{ fontSize: 20, color: faltan.length ? "var(--text)" : "var(--green)" }}>{pct} %</b>}
       </div>
       {!sellado && <div style={{ height: 10, borderRadius: 6, background: "var(--surface2)", overflow: "hidden", marginTop: 12 }}><div style={{ width: `${pct}%`, height: "100%", background: faltan.length ? "var(--accent)" : "var(--green)", transition: "width .2s" }} /></div>}
@@ -651,6 +680,123 @@ function ContarSheet({ a, linea, busy, onClose, onSave, onQuitar }) {
         <span style={{ fontSize: 13, color: "var(--muted)", fontWeight: 700 }}>Queda </span><b style={{ fontSize: 26 }}>{num(total)} {uniTxt(a.unidad, total)}</b>
       </div>
       {onQuitar && <button disabled={busy} onClick={onQuitar} style={{ ...C.btnSm, marginTop: 12, color: "var(--muted)" }}>Dejar como sin contar</button>}
+    </Sheet>
+  );
+}
+
+/* ===================== LO CONSUMIDO (la bebida la pone la sala) ===================== */
+// Producto a producto: lo que entró − lo devuelto − lo que queda = consumido × su precio = a pagar. Con un toque pasa a Gastos.
+function Consumido({ ev, d, busy, run, isMobile, ir, sala, guardarSala, Cn, onRecargarCRM }) {
+  const [precio, setPrecio] = useState(null);     // artículo al que se le pone precio
+  const [quitarAlbaran, setQuitarAlbaran] = useState(true);
+  if (!sala || !Cn) return <section style={C.panel}><Vacio i="receipt" t="Solo para eventos en los que la bebida la pone la sala." sub="Elígelo arriba, en el resumen del stock." /></section>;
+  const conIva = sala.conIva !== false;
+  const aPagar = conIva ? Cn.conIva : Cn.base;
+  const sellado = d.conteo?.estado === "sellado";
+  const enGastos = sellado && sala.pasado != null && Math.abs(sala.pasado - aPagar) < 0.005;
+  // Albaranes de este evento que ya crearon un gasto por el pedido entero: con lo consumido contarían dos veces
+  const conGasto = d.documentos.filter(x => x.estado !== "anulado" && (x.gastos || []).length > 0);
+  const listo = sellado && Cn.completo;
+  const pasar = () => run(async () => {
+    const actuales = Object.fromEntries((await crm.loadGastosEvento(ev.id)).map(g => [g.id, g]));
+    const antes = sala.gastos || {};
+    const grupos = (conIva ? Cn.ivas : [{ pct: 0, base: Cn.base, cuota: 0 }]).filter(v => v.base !== 0);
+    const nuevos = {};
+    for (const v of grupos) {
+      const ex = actuales[antes[v.pct]];
+      const g = await crm.saveGasto({
+        ...(ex || {}), id: ex?.id, eventoId: ev.id, tipo: ex?.tipo || "normal", categoria: ex?.categoria || "Barra y producto",
+        concepto: ex?.concepto || `Bebida consumida${grupos.length > 1 ? ` (IVA ${v.pct} %)` : ""}`, proveedor: ex?.proveedor || "",
+        previsto: ex?.previsto ?? null, real: r2(v.base + (conIva ? v.cuota : 0)), estado: ex?.estado === "pagado" ? "pagado" : "confirmado",
+        fecha: ex?.fecha || new Date().toISOString().slice(0, 10), iva: conIva ? v.pct : 0, factura: conIva,
+        nota: "Desde Stock: lo consumido (stock inicial y reposiciones − lo que queda).",
+      });
+      nuevos[v.pct] = g.id;
+    }
+    const vivos = new Set(Object.values(nuevos));
+    for (const id of Object.values(antes)) if (!vivos.has(id) && actuales[id]) await crm.deleteGasto(id);
+    if (quitarAlbaran) for (const x of conGasto) {
+      for (const id of x.gastos) if (actuales[id] && !vivos.has(id)) await crm.deleteGasto(id);
+      await crm.actualizarDocumento(x.id, { gastos: [] });
+    }
+    await guardarSala({ on: true, gastos: nuevos, pasado: aPagar });
+  }, `${money(aPagar)} en Gastos como «Barra y producto»`);
+
+  const cant = (a, v) => `${num(v)} ${uniTxt(a.unidad, v)}`;
+  // Precio con sus decimales si no es exacto al céntimo (12,375 €), para que la cuenta se pueda comprobar con la calculadora
+  const pTxt = (p) => Math.abs(p * 100 - Math.round(p * 100)) > 1e-6 ? `${p.toLocaleString("es-ES", { maximumFractionDigits: 4 })} €` : money(p);
+  return (<>
+    <section style={{ ...C.hero, padding: isMobile ? 16 : 22 }}>
+      <div style={C.label}>A pagar a la sala por la bebida</div>
+      <div style={{ fontSize: isMobile ? 40 : 52, fontWeight: 900, letterSpacing: "-.02em", lineHeight: 1.05, marginTop: 4 }}>{money(aPagar)}</div>
+      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "repeat(3,minmax(0,1fr))", gap: 8, marginTop: 12 }}>
+        <Dato l="Sin IVA" v={money(Cn.base)} />
+        {conIva && <Dato l={Cn.ivas.length > 1 ? `IVA (${Cn.ivas.map(v => `${v.pct} %`).join(" + ")})` : `IVA ${Cn.ivas[0]?.pct ?? ""} %`} v={money(Cn.cuota)} />}
+        <Dato l={conIva ? "Total con IVA" : "Total"} v={money(aPagar)} />
+      </div>
+      <label style={{ ...C.toggleRow, marginTop: 12 }}><span><b style={{ display: "block" }}>La sala me cobra el IVA</b><span style={{ fontSize: 12, color: "var(--muted)", fontWeight: 600 }}>{conIva ? "Con factura: 10 % refrescos y agua, 21 % alcohol (o el de su albarán)" : "Sin IVA: se paga el precio tal cual"}</span></span><Switch on={conIva} onClick={() => !busy && run(() => guardarSala({ conIva: !conIva }))} /></label>
+    </section>
+
+    {(Cn.sinContar.length > 0 || Cn.sinPrecio.length > 0 || Cn.negativos.length > 0 || !sellado) && (
+      <section style={{ ...C.panel, borderColor: "var(--amber)" }}>
+        <Head i="alert" c="var(--amber)" t="Antes de pasarlo a Gastos" sub="Cuando esté todo, el total es el definitivo." />
+        {Cn.sinContar.length > 0 && <Check ok={false} t={`Sin contar: ${Cn.sinContar.map(f => f.a.nombre).join(", ")}`} accion={["Contar", () => ir("recuento")]} />}
+        {Cn.negativos.length > 0 && <Check ok={false} t={`Quedan más de los que entraron: ${Cn.negativos.map(f => f.a.nombre).join(", ")}. Revisa el recuento o apunta la entrada que falta.`} accion={["Revisar", () => ir("recuento")]} />}
+        {Cn.sinPrecio.length > 0 && <Check ok={false} t={`Sin precio: ${Cn.sinPrecio.map(f => f.a.nombre).join(", ")}`} accion={["Poner precio", () => setPrecio(Cn.sinPrecio[0].a)]} />}
+        {!sellado && <Check ok={false} t="Recuento sin sellar" accion={["Ir al recuento", () => ir("recuento")]} />}
+      </section>
+    )}
+
+    <section style={C.panel}>
+      <Head i="receipt" t="Producto a producto" sub="Entró − devuelto − queda = consumido · × precio sin IVA = a pagar" />
+      {Cn.filas.length === 0 && <Vacio i="plus" t="Aún no hay stock inicial." sub="Sube el albarán o apunta lo que te deja la sala en «Stock inicial»." />}
+      {Cn.filas.map(f => { const fam = famInfo(f.a.familia); return (
+        <div key={f.a.id} style={{ ...C.row, alignItems: "flex-start", gap: 10, flexWrap: "wrap" }}>
+          <span style={{ display: "flex", gap: 10, minWidth: 0, flex: "1 1 220px" }}>
+            <Tile n={fam.i} c={fam.c} s={36} />
+            <span style={{ minWidth: 0 }}>
+              <b style={{ display: "block", fontSize: 14.5 }}>{f.a.nombre}</b>
+              <span style={{ display: "block", fontSize: 12.5, color: "var(--muted)" }}>Entró {num(f.entro)}{f.devuelto ? ` · devuelto ${num(f.devuelto)}` : ""} · queda {f.final == null ? "sin contar" : num(f.final)}</span>
+              {f.precios.length > 1 && <span style={{ display: "block", fontSize: 12, color: "var(--muted)" }}>Precio medio de sus albaranes ({f.precios.map(pTxt).join(" y ")})</span>}
+            </span>
+          </span>
+          <span style={{ textAlign: "right", flexShrink: 0, marginLeft: "auto" }}>
+            {f.sinContar ? <Badge c="var(--amber)">Sin contar</Badge>
+              : f.negativo ? <Badge c="var(--red)">Revisa el recuento</Badge>
+              : <b style={{ display: "block", fontSize: 14.5 }}>{cant(f.a, f.consumo)}</b>}
+            {f.sinPrecio
+              ? <button onClick={() => setPrecio(f.a)} style={{ ...C.btnSm, marginTop: 4 }}>Poner precio</button>
+              : <span style={{ display: "block", fontSize: 12.5, color: "var(--muted)", marginTop: 2 }}>× {pTxt(f.precio)}{f.total != null ? <> = <b style={{ color: "var(--text)", fontSize: 14 }}>{money(f.total)}</b></> : ""}</span>}
+          </span>
+        </div>); })}
+      {Cn.filas.length > 0 && <div style={{ display: "flex", justifyContent: "space-between", padding: "12px 0 0", borderTop: "2px solid var(--text)", marginTop: 4, fontWeight: 900, fontSize: 16 }}><span>Total sin IVA</span><span>{money(Cn.base)}</span></div>}
+    </section>
+
+    <section style={C.panel}>
+      <Head i="wallet" t="Pasar a Gastos" sub="Se crea (o se actualiza) el gasto «Bebida consumida» en Barra y producto. Los ingresos y las cajas siguen como siempre." />
+      {conGasto.length > 0 && !enGastos && (
+        <label style={{ ...C.toggleRow, marginBottom: 10 }}><span><b style={{ display: "block", color: "var(--amber)" }}>Quitar el gasto del pedido entero</b><span style={{ fontSize: 12, color: "var(--muted)", fontWeight: 600 }}>Al subir {conGasto.map(x => x.numero || "el albarán").join(", ")} se creó un gasto por todo lo que entró. Si no se quita, la bebida contaría dos veces.</span></span><Switch on={quitarAlbaran} onClick={() => setQuitarAlbaran(v => !v)} /></label>
+      )}
+      {enGastos
+        ? <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--green)", fontWeight: 800 }}><Icon n="check" s={18} w={2.6} />Ya está en Gastos: {money(sala.pasado)}</div>
+        : <button disabled={!listo || busy || !(aPagar > 0)} onClick={pasar} style={{ ...C.btnPrimary, width: "100%", minHeight: 54, fontSize: 16, opacity: listo && !busy && aPagar > 0 ? 1 : .45 }}>
+            <Icon n="wallet" s={18} />{busy ? "Guardando…" : sala.pasado != null ? `Actualizar en Gastos: ${money(aPagar)}` : `Pasar ${money(aPagar)} a Gastos`}</button>}
+      {!listo && !enGastos && <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 8, textAlign: "center" }}>Se activa con el recuento sellado y todo contado y con precio.</div>}
+    </section>
+
+    {precio && <PrecioSheet a={precio} busy={busy} onClose={() => setPrecio(null)}
+      onSave={async (coste) => { const ok = await run(() => crm.saveArticulo({ ...precio, coste }), "Precio guardado"); if (ok) setPrecio(null); }} />}
+  </>);
+}
+function PrecioSheet({ a, busy, onClose, onSave }) {
+  const [v, setV] = useState(a.coste != null ? String(a.coste).replace(".", ",") : "");
+  const c = parseImporte(v);
+  const ok = v !== "" && c >= 0;
+  return (
+    <Sheet title={`Precio de ${a.nombre}`} onClose={onClose}
+      footer={<button disabled={!ok || busy} onClick={() => onSave(c)} style={{ ...C.btnPrimary, width: "100%", minHeight: 52, fontSize: 16, opacity: ok && !busy ? 1 : .45 }}>{busy ? "Guardando…" : "Guardar precio"}</button>}>
+      <Field l={`Precio por ${uniTxt(a.unidad, 1)}, sin IVA`}><MoneyInput value={v} onChange={setV} autoFocus /></Field>
+      <div style={{ fontSize: 12.5, color: "var(--muted)" }}>Es el precio que te cobra la sala o el proveedor por cada {uniTxt(a.unidad, 1)}. Se guarda en el catálogo para los próximos eventos.</div>
     </Sheet>
   );
 }

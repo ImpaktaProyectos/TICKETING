@@ -27,7 +27,7 @@ async function huellaDe(buf) {
 const eur = (v) => money(v);
 
 /* ===================== SUBIR FACTURA (PDF) ===================== */
-export function SubirFactura({ ev, d, busy, run, onClose, onAplicada }) {
+export function SubirFactura({ ev, d, busy, run, onClose, onAplicada, pagoConsumo = false }) {
   const isMobile = useIsMobile();
   const [estado, setEstado] = useState("elegir"); // elegir | leyendo | revisar | error
   const [error, setError] = useState("");
@@ -78,7 +78,7 @@ export function SubirFactura({ ev, d, busy, run, onClose, onAplicada }) {
       if (!r) { setEstado("error"); setError("No encuentro la tabla de productos en este PDF (necesito una cabecera tipo «Descripción · Cantidad · Importe»). Apunta la entrada a mano en Entradas y, si me pasas el PDF, lo enseño a leerlo."); return; }
       const ya = await crm.buscarDocumento({ huella: h, proveedor: r.proveedor, numero: r.numero }).catch(() => null);
       if (ya) { setEstado("error"); setError(`La ${r.tipo === "abono" ? "factura de abono" : "factura"} ${r.numero || ""} ya está importada${ya.evento_id !== ev.id ? " en otro evento" : " en este evento"}. Si la importaste mal, anúlala primero en su evento.`); return; }
-      setDoc(r); setHuella(h); setConGasto((r.pie?.ivas || []).length > 0);
+      setDoc(r); setHuella(h); setConGasto((r.pie?.ivas || []).length > 0 && !pagoConsumo);
       setLineas(r.lineas.map((l, i) => decidir({ ...l, idx: i }, artPorCodigo(l.codigo, r.proveedor, l.descripcion))));
       setEstado("revisar");
     } catch (e) { setEstado("error"); setError("No se ha podido leer el PDF. ¿Es una factura original (no una foto escaneada)?"); }
@@ -200,7 +200,7 @@ export function SubirFactura({ ev, d, busy, run, onClose, onAplicada }) {
 
       <div style={{ borderTop: "1px solid var(--line)", paddingTop: 12, marginTop: 4 }}>
         {ivas.length > 0
-          ? <label style={{ ...C.toggleRow, marginBottom: 10 }}><span><b style={{ display: "block" }}>Crear el gasto en Gastos</b><span style={{ fontSize: 12, color: "var(--muted)", fontWeight: 600 }}>{ivas.map(v => `${eur(r2((v.base || 0) + (v.cuota || 0)))} con IVA ${v.pct} %`).join(" + ")} · con factura{doc.tipo === "abono" ? " (resta)" : ""}</span></span><Switch on={conGasto} onClick={() => setConGasto(v => !v)} /></label>
+          ? <label style={{ ...C.toggleRow, marginBottom: 10 }}><span><b style={{ display: "block" }}>Crear el gasto en Gastos</b><span style={{ fontSize: 12, color: "var(--muted)", fontWeight: 600 }}>{pagoConsumo ? "En este evento la bebida la pone la sala: el gasto se crea al final, solo con lo consumido. Déjalo desactivado." : <>{ivas.map(v => `${eur(r2((v.base || 0) + (v.cuota || 0)))} con IVA ${v.pct} %`).join(" + ")} · con factura{doc.tipo === "abono" ? " (resta)" : ""}</>}</span></span><Switch on={conGasto} onClick={() => setConGasto(v => !v)} /></label>
           : <div style={{ fontSize: 12.5, color: "var(--muted)", marginBottom: 10 }}>{doc.albaran ? "Es un albarán: el gasto se apunta cuando llegue la factura." : "No he leído el IVA de este documento: apunta el gasto a mano en Gastos."}</div>}
         {nEntra > 0 && <label style={C.toggleRow}><span><b style={{ display: "block" }}>Actualizar el coste del catálogo</b><span style={{ fontSize: 12, color: "var(--muted)", fontWeight: 600 }}>Con el precio de esta factura, ya con su descuento</span></span><Switch on={actCoste} onClick={() => setActCoste(v => !v)} /></label>}
       </div>
