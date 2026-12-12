@@ -805,7 +805,9 @@ function Consumido({ ev, d, busy, run, isMobile, ir, sala, guardarSala, Cn, onRe
               : <b style={{ display: "block", fontSize: 14.5 }}>{cant(f.a, f.consumo)}</b>}
             {f.sinPrecio
               ? <button onClick={() => setPrecio(f.a)} style={{ ...C.btnSm, marginTop: 4 }}>Poner precio</button>
-              : <span style={{ display: "block", fontSize: 12.5, color: "var(--muted)", marginTop: 2 }}>× {pTxt(f.precio)}{f.total != null ? <> = <b style={{ color: "var(--text)", fontSize: 14 }}>{money(f.total)}</b></> : ""}</span>}
+              : sala
+                ? <button onClick={() => setPrecio(f.a)} aria-label={`Cambiar el precio de ${f.a.nombre}`} style={{ display: "inline-flex", alignItems: "center", gap: 6, minHeight: 44, padding: "0 0 0 8px", background: "none", border: "none", cursor: "pointer", fontFamily: "inherit", fontSize: 12.5, color: "var(--muted)" }}>× <span style={{ textDecoration: "underline dotted", textUnderlineOffset: 3 }}>{pTxt(f.precio)}</span><Icon n="edit" s={13} c="var(--accent)" />{f.total != null ? <> = <b style={{ color: "var(--text)", fontSize: 14 }}>{money(f.total)}</b></> : ""}</button>
+                : <span style={{ display: "block", fontSize: 12.5, color: "var(--muted)", marginTop: 2 }}>× {pTxt(f.precio)}{f.total != null ? <> = <b style={{ color: "var(--text)", fontSize: 14 }}>{money(f.total)}</b></> : ""}</span>}
           </span>
         </div>); })}
       {Cn.filas.length > 0 && <div style={{ display: "flex", justifyContent: "space-between", padding: "12px 0 0", borderTop: "2px solid var(--text)", marginTop: 4, fontWeight: 900, fontSize: 16 }}><span>Total sin IVA</span><span>{money(Cn.base)}</span></div>}

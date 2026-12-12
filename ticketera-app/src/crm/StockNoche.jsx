@@ -70,7 +70,7 @@ export function CatalogoNoche({ ev, d, busy, run, isMobile, sala, guardarSala, i
             </span>
           </span>
           {p?.precio != null
-            ? <button onClick={() => setPrecio(a)} style={{ ...C.btnSm, fontWeight: 900, flexShrink: 0 }}>{pTxt(p.precio)}</button>
+            ? <button onClick={() => setPrecio(a)} aria-label={`Cambiar el precio de ${a.nombre}`} style={{ ...C.btnSm, fontWeight: 900, flexShrink: 0 }}>{pTxt(p.precio)}<Icon n="edit" s={14} c="var(--accent)" /></button>
             : <button onClick={() => setPrecio(a)} style={{ ...C.btnSm, color: "var(--amber)", border: "1px solid var(--amber)", flexShrink: 0 }}><Icon n="plus" s={14} />Precio</button>}
         </div>); })}
     </section>
@@ -93,7 +93,7 @@ export const Accion = ({ i, c, t, sub, onClick, solid }) => (
 
 /* ===================== PRECIO A MANO ===================== */
 export function PrecioNoche({ a, actual, busy, onClose, onSave }) {
-  const [v, setV] = useState(actual?.precio != null ? String(actual.precio).replace(".", ",") : "");
+  const [v, setV] = useState(actual?.precio != null ? actual.precio.toFixed(Math.abs(actual.precio * 100 - Math.round(actual.precio * 100)) > 1e-6 ? 4 : 2).replace(".", ",") : "");
   const [conIva, setConIva] = useState(false);
   const iva = IVA_FAMILIA[a.familia] ?? 21;
   const c = parseImporte(v);
@@ -291,7 +291,7 @@ export function ImportarPrecios({ modo, ev, d, busy, run, sala, guardarSala, onC
       </>)}
       {estado === "revisar" && (<>
         <label style={{ ...C.toggleRow, marginBottom: 10 }}><span><b style={{ display: "block" }}>Los precios de la tarifa llevan IVA</b><span style={{ fontSize: 12, color: "var(--muted)", fontWeight: 600 }}>{conIva ? "Se les quita el IVA (21 % alcohol, 10 % refrescos y agua)" : "Se guardan tal cual, sin IVA"}</span></span><Switch on={conIva} onClick={() => setConIva(x => !x)} /></label>
-        <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 6 }}>{lineas.length} líneas leídas{lineas[0]?.columna ? <> · precios de la columna <b style={{ color: "var(--text)" }}>«{lineas[0].columna}»</b></> : ""}. Cada una se une con un producto de esta fiesta; cámbialo si no es el correcto.</div>
+        <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 6 }}>{lineas.length} líneas leídas{lineas[0]?.columna ? <> · precios de la columna <b style={{ color: "var(--text)" }}>«{lineas[0].columna}»</b></> : ""}. Toca un precio para cambiarlo, y el producto si no es el correcto.</div>
         {lineas.map((l, i) => { const dest = d.articulos.find(a => a.id === l.destino); const fam = dest?.familia || l.producto?.familia; const base = l.precio > 0 ? precioUnidad({ precio: l.precio, cajaDe: l.cajaDe, conIva, iva: IVA_FAMILIA[fam] ?? 21 }) : null; return (
           <div key={i} style={{ padding: "10px 0", borderBottom: "1px solid var(--line)", opacity: l.destino === "ignorar" ? .55 : 1 }}>
             <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center" }}>
