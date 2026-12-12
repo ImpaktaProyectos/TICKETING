@@ -40,6 +40,10 @@ Las fiestas con albarán completo siguen igual (Subir factura).
 - C. A + B para lo que A no entienda: lo más completo; queda como posible ampliación.
 
 ## Cómo se ve
+**Catálogo de la noche** (vista nueva de Stock en modo «La pone la sala»): lo pegado forma la lista de productos de esa fiesta.
+El precio de cada uno se pone de tres formas: a mano uno a uno (tocando el precio), pegando precios (columnas de Excel o «Brugal 13,20»)
+o importando la tarifa (PDF, Excel o CSV). En el propio mensaje del stock también vale «9 eristoff a 11,50».
+
 Stock › Entradas (y acceso desde el resumen en modo «La pone la sala»):
 ```
 [ 📋 Pegar stock inicial ]   Lo que hay al empezar (mensaje)

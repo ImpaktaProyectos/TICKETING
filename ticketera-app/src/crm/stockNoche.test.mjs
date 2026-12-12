@@ -1,0 +1,139 @@
+import assert from "node:assert/strict";
+import { zipSync, strToU8 } from "fflate";
+import { reconocer } from "./marcas.js";
+import { consumoPorArticulo } from "./stockModelo.js";
+import { interpretarLista, leerLinea, tarifaDeTexto, tarifaDeCsv, tarifaDeXlsx, tarifaDePdf, emparejarTarifa, precioUnidad, articulosNoche, numero } from "./stockNoche.js";
+let n = 0; const ok = (name, f) => { f(); n++; console.log("✓", name); };
+const id = (t) => reconocer(t).producto?.id || null;
+
+// ---------- La lista real del 12/12 ----------
+const HOY = `9 eristoff
+15 jagger
+10 jack daniels
+14 white label
+3 red label
+7 legendario
+7 extra viejo
+11 Bombay
+8 beefeater
+13 larios rose
+14 larios 12
+3 máster
+3 máster verde
+8 Brugal
+16 Barceló
+23 Santa Teresa
+7 larios
+1 tanqueray
+7 tequila
+10 fireball
+7 dyc
+9 bold
+6 ballantains
+6 tequila rosa
+4 cajas de red bull
+5 cajas cocacola
+6 cajas naranja
+6 cajas sprite
+4 cajas tónica
+6 cajas limón
+5 sacos de hielo`;
+
+ok("lista de hoy: cada línea con su producto y su cantidad", () => {
+  const f = interpretarLista(HOY);
+  assert.equal(f.length, 31);
+  const esp = [[9, "eristoff:original"], [15, "jager:normal"], [10, "jack:no7"], [14, "dewars:white"], [3, "johnnie:red"], [7, "legendario:elixir"], [7, "brugal:extraviejo"],
+    [11, "bombay:sapphire"], [8, "beefeater:dry"], [13, "larios:rose"], [14, "larios:12"], [3, "masters:dry"], [3, "masters:green"], [8, "brugal:anejo"], [16, "barcelo:anejo"],
+    [23, "santateresa:granreserva"], [7, "larios:dry"], [1, "tanqueray:dry"], [7, "gen:tequila"], [10, "fireball:normal"], [7, "dyc:normal"], [9, "boldcrew:normal"],
+    [6, "ballantines:finest"], [6, "gen:tequila-fresa"], [4, "redbull:normal"], [5, "cocacola:normal"], [6, "gen:naranja"], [6, "sprite:normal"], [4, "gen:tonica"], [6, "gen:limon"], [5, "gen:hielo"]];
+  esp.forEach(([q, p], i) => { assert.equal(f[i].cantidad, q, f[i].texto); assert.equal(f[i].producto?.id, p, f[i].texto); });
+});
+ok("Brugal y extra viejo nunca son el mismo producto", () => { assert.equal(id("Brugal"), "brugal:anejo"); assert.equal(id("extra viejo"), "brugal:extraviejo"); assert.equal(id("brugal extra viejo"), "brugal:extraviejo"); assert.equal(id("Brugal 1888"), "brugal:1888"); });
+ok("larios, larios 12 y larios rose son tres productos", () => { assert.equal(id("larios"), "larios:dry"); assert.equal(id("larios 12"), "larios:12"); assert.equal(id("Larios Rosé"), "larios:rose"); assert.equal(reconocer("larios").producto.nombre, "Ginebra Larios"); });
+ok("nombres de tarifa con categoría, tamaño y mayúsculas", () => {
+  assert.equal(id("RON BRUGAL AÑEJO 70CL"), "brugal:anejo"); assert.equal(id("RON BRUGAL EXTRA VIEJO 0,7"), "brugal:extraviejo"); assert.equal(id("GINEBRA LARIOS 12 1L"), "larios:12");
+  assert.equal(id("WHISKY DEWAR'S WHITE LABEL 70 CL"), "dewars:white"); assert.equal(id("JOHNNIE WALKER RED LABEL"), "johnnie:red"); assert.equal(id("JÄGERMEISTER 70CL"), "jager:normal");
+  assert.equal(id("Ron Barceló Añejo 70 cl"), "barcelo:anejo"); assert.equal(id("BARCELO GRAN AÑEJO"), "barcelo:granajeno"); assert.equal(id("Whisky J&B 70 cl"), "jb:rare");
+  assert.equal(id("Ginebra Master's Green Gin"), "masters:green"); assert.equal(id("TEQUILA MAXICA FRESA 70CL"), "maxica:fresa"); assert.equal(id("Tequila José Cuervo Reposado 70 cl"), "cuervo:especial");
+});
+ok("faltas de ortografía", () => { assert.equal(id("jager"), "jager:normal"); assert.equal(id("ballantines"), "ballantines:finest"); assert.equal(id("smirnof"), "smirnoff:red"); assert.equal(id("bifiter"), "beefeater:dry"); assert.equal(id("Swepps tonica"), "schweppes:tonica"); });
+ok("lo dudoso pregunta: marca sin variedad normal o desconocido", () => {
+  const r = reconocer("fanta"); assert.equal(r.producto, null); assert.equal(r.confianza, "duda"); assert.ok(r.opciones.length >= 2);
+  assert.equal(reconocer("garrafón misterioso").confianza, "nueva");
+});
+ok("cajas: unidades por caja propuestas y a confirmar", () => {
+  const f = interpretarLista("4 cajas de red bull\n2 cajas de absolut");
+  assert.equal(f[0].cajaDe, 24); assert.equal(f[0].unidades, 96); assert.ok(f[0].confirmarCaja);
+  assert.equal(f[1].cajaDe, 6); assert.equal(f[1].unidades, 12);
+});
+ok("formas de escribir la cantidad", () => {
+  assert.deepEqual([leerLinea("eristoff: 9").cantidad, leerLinea("eristoff 9").cantidad, leerLinea("6,5 ballantines").cantidad, leerLinea("x3 bombay").cantidad], [9, 9, 6.5, 3]);
+  assert.equal(leerLinea("larios 12").cantidad, null);           // el 12 es la variedad
+  assert.equal(leerLinea("larios 12: 4").cantidad, 4);
+  const p = leerLinea("9 eristoff a 11,50€"); assert.equal(p.cantidad, 9); assert.equal(p.precio, 11.5); assert.equal(reconocer(p.nombre).producto.id, "eristoff:original");
+});
+ok("lista en una línea con comas (sin romper decimales)", () => {
+  const f = interpretarLista("Barceló 12, Brugal 8, 2 cajas de Absolut, Ballantines: 6,5");
+  assert.equal(f.length, 4); assert.deepEqual(f.map(x => x.cantidad), [12, 8, 2, 6.5]);
+});
+ok("reutiliza el artículo que ya existe aunque se llame distinto", () => {
+  const articulos = [{ id: "a1", nombre: "Ron Barceló Añejo 70 cl", familia: "destilado", porCaja: 1 }];
+  const f = interpretarLista("16 Barceló", { articulos }); assert.equal(f[0].articuloId, "a1");
+});
+
+// ---------- Tarifas ----------
+ok("tarifa pegada desde Excel (tabuladores) y en texto", () => {
+  const t = tarifaDeTexto("Ref\tProducto\tPrecio\n1660\tRON BARCELO AÑEJO 70CL\t12,50\n2032\tWHISKY BALLANTINE'S\t11,90 €");
+  assert.equal(t.length, 2); assert.deepEqual(t[0], { ref: "1660", nombre: "RON BARCELO AÑEJO 70CL", precio: 12.5, cajaDe: 1 });
+  const u = tarifaDeTexto("Brugal 13,20\nExtra viejo 16,80€\nRed bull caja 24 30,00");
+  assert.equal(u.length, 3); assert.equal(u[1].precio, 16.8); assert.equal(u[2].cajaDe, 24);
+});
+ok("tarifa CSV con ; y comillas", () => {
+  const t = tarifaDeCsv('codigo;descripcion;precio\n"1013";"GINEBRA LARIOS 1 L";"9,75"\n3675;LARIOS ROSE 70CL;11,2');
+  assert.equal(t.length, 2); assert.equal(t[0].ref, "1013"); assert.equal(t[1].precio, 11.2);
+});
+ok("tarifa en Excel .xlsx", () => {
+  const ss = '<sst><si><t>Producto</t></si><si><t>Precio</t></si><si><t>RON BRUGAL EXTRA VIEJO</t></si><si><t>JAGERMEISTER 70CL</t></si></sst>';
+  const hoja = '<worksheet><sheetData><row><c t="s"><v>0</v></c><c t="s"><v>1</v></c></row><row><c t="s"><v>2</v></c><c><v>16.8</v></c></row><row><c t="s"><v>3</v></c><c><v>14</v></c></row></sheetData></worksheet>';
+  const z = zipSync({ "xl/sharedStrings.xml": strToU8(ss), "xl/worksheets/sheet1.xml": strToU8(hoja) });
+  const t = tarifaDeXlsx(z);
+  assert.equal(t.length, 2); assert.equal(t[0].precio, 16.8); assert.equal(t[1].nombre, "JAGERMEISTER 70CL"); assert.equal(t[1].precio, 14);
+});
+ok("tarifa en PDF (texto por posiciones)", () => {
+  const it = (s, x, y) => ({ s, x, y, w: 10 });
+  const t = tarifaDePdf([{ items: [it("Descripción", 50, 700), it("Precio", 400, 700), it("RON BRUGAL AÑEJO", 50, 680), it("13,20 €", 400, 680), it("TOTAL", 50, 600), it("500,00", 400, 600)] }]);
+  assert.equal(t.length, 1); assert.equal(t[0].nombre, "RON BRUGAL AÑEJO"); assert.equal(t[0].precio, 13.2);
+});
+ok("unión tarifa ↔ catálogo de la noche (y lo genérico)", () => {
+  const noche = [{ id: "st", nombre: "Ron Santa Teresa Gran Reserva" }, { id: "b", nombre: "Ron Brugal Añejo" }, { id: "x", nombre: "Ron Brugal Extra Viejo" }, { id: "t", nombre: "Tequila" }, { id: "tf", nombre: "Tequila de fresa" }, { id: "to", nombre: "Tónica" }, { id: "h", nombre: "Hielo (saco)" }];
+  const lin = tarifaDeTexto("RON BRUGAL 70CL\t13,2\nBRUGAL EXTRA VIEJO\t16,8\nTEQUILA JOSE CUERVO ESPECIAL\t15\nTEQUILA ROSE\t12\nSCHWEPPES TONICA 20CL CAJA 24\t14,4\nHIELO SACO 2KG\t1,5\nGRAN MARNIER\t20");
+  const e = emparejarTarifa(lin, noche);
+  assert.deepEqual(e.map(l => l.articuloId), ["b", "x", "t", "tf", "to", "h", null]);
+  assert.equal(e[0].confianza, "alta"); assert.equal(e[2].confianza, "media"); assert.equal(e[6].confianza, "fuera");
+  assert.equal(e[4].cajaDe, 24);
+});
+ok("dos líneas para el mismo producto: se queda la más segura y la otra pregunta", () => {
+  const e = emparejarTarifa(tarifaDeTexto("RON BRUGAL AÑEJO\t13\nBRUGAL\t12"), [{ id: "b", nombre: "Ron Brugal Añejo" }]);
+  assert.equal(e.filter(l => l.articuloId === "b").length, 1); assert.equal(e.filter(l => l.confianza === "duda").length, 1);
+});
+ok("precio por unidad: caja e IVA", () => {
+  assert.equal(precioUnidad({ precio: 14.4, cajaDe: 24 }), 0.6);
+  assert.equal(precioUnidad({ precio: 12.1, conIva: true, iva: 21 }), 10);
+  assert.equal(numero("1.234,50"), 1234.5); assert.equal(numero("12.5"), 12.5); assert.equal(numero("11,50 €"), 11.5);
+});
+ok("catálogo de la noche: con stock apuntado o con precio de la fiesta", () => {
+  const arts = [{ id: "a" }, { id: "b" }, { id: "c" }];
+  const movs = [{ id: "m1", articuloId: "a", tipo: "entrada" }, { id: "m2", articuloId: "c", tipo: "entrada" }, { id: "m3", tipo: "anulacion", anulaId: "m2" }];
+  assert.deepEqual(articulosNoche({ articulos: arts, movimientos: movs, precios: { b: { precio: 1 } } }).map(a => a.id), ["a", "b"]);
+});
+ok("lo consumido usa el precio de la noche, nunca el del catálogo", () => {
+  const articulos = [{ id: "a", nombre: "Ron Brugal Añejo", familia: "destilado", unidad: "botella", coste: 99 }, { id: "b", nombre: "Hielo", familia: "otros", unidad: "unidad", coste: 5 }];
+  const movimientos = [{ id: "1", articuloId: "a", tipo: "entrada", cantidad: 8 }, { id: "2", articuloId: "b", tipo: "entrada", cantidad: 5 }];
+  const lineas = [{ articuloId: "a", total: 3 }, { articuloId: "b", total: 1 }];
+  const c = consumoPorArticulo({ articulos, movimientos, lineas, precioFijo: { a: 13.2 } });
+  const fa = c.filas.find(f => f.a.id === "a"), fb = c.filas.find(f => f.a.id === "b");
+  assert.equal(fa.precio, 13.2); assert.equal(fa.total, 66);
+  assert.equal(fb.sinPrecio, true);                                   // sin precio de la noche: no coge los 5 € del catálogo
+  assert.equal(consumoPorArticulo({ articulos, movimientos, lineas }).filas.find(f => f.a.id === "b").precio, 5);  // sin modo sala, como siempre
+});
+console.log(`\n${n} pruebas del catálogo de la noche OK`);

@@ -7,6 +7,8 @@ import { money, r2, parseImporte, fechaCorta, useIsMobile, C, Icon, Tile, Badge,
 import { Vacio, Switch } from "./Ingresos";
 import { repartoSobrante, FAMILIAS, famInfo, UNIDADES, uniTxt, TIPOS_MOV, tipoInfo, stockCfg, num, medidaTxt, cantTxt, factor, formato, materialDe, FORMATOS_TIPICOS, sugerirReceta, recetaTxt, calcularStock, CATALOGO_MONTEAGUDO, cuentasPedido, mezclaDe, normalizarMezcla, recomendarMezcla, botellasPorMezcla, costeMlMezcla, propuestaDevolucion, consumoPorArticulo } from "./stockModelo";
 import { SubirFactura, Documentos, Sobrante, Almacen, TraerAlmacen, useAlmacen, CuentasPedido } from "./StockDocs";
+import { CatalogoNoche, PegarStock, Accion, PrecioNoche } from "./StockNoche";
+import { articulosNoche } from "./stockNoche";
 
 const QUIEN = "Admin";
 const ESTADO_FAM = {
@@ -36,7 +38,10 @@ export function Stock({ ev, events = [], sales, ajustes, onGuardarAjustes, onRec
     finally { setBusy(false); }
   };
   const cfg = stockCfg(ajustes);
-  const S = useMemo(() => d ? calcularStock({ ev, sales, articulos: d.articulos, movimientos: d.movimientos, recetas: d.recetas, conteo: d.conteo, lineas: d.lineas, cfg }) : null, [d, ev, sales, ajustes]);
+  // «La pone la sala»: cada fiesta tiene sus precios (catálogo de la noche); el precio guardado en el artículo no se usa
+  const salaPre = cfg.sala?.[ev.id]?.on ? cfg.sala[ev.id] : null;
+  const precioFijo = useMemo(() => salaPre ? Object.fromEntries(Object.entries(salaPre.precios || {}).filter(([, v]) => v?.precio != null).map(([k, v]) => [k, v.precio])) : null, [salaPre]);
+  const S = useMemo(() => d ? calcularStock({ ev, sales, articulos: precioFijo ? d.articulos.map(a => ({ ...a, coste: precioFijo[a.id] ?? null })) : d.articulos, movimientos: d.movimientos, recetas: d.recetas, conteo: d.conteo, lineas: d.lineas, cfg }) : null, [d, ev, sales, ajustes, precioFijo]);
   const { alm, cargar: recargarAlm } = useAlmacen(d);
   // «La pone la sala»: la bebida la aporta la discoteca o el proveedor y se paga solo lo consumido (se elige por evento)
   const salaCfg = cfg.sala?.[ev.id] || null;
@@ -47,14 +52,14 @@ export function Stock({ ev, events = [], sales, ajustes, onGuardarAjustes, onRec
     // IVA de cada artículo según sus facturas o albaranes de este evento (si no, el habitual de su familia)
     const ivaDe = {};
     d.documentos.filter(x => x.estado !== "anulado").forEach(x => (x.lineas || []).forEach(l => { if (l.articuloId && l.iva != null && ivaDe[l.articuloId] == null) ivaDe[l.articuloId] = Number(l.iva); }));
-    return consumoPorArticulo({ articulos: d.articulos, movimientos: d.movimientos, lineas: d.lineas, ivaDe });
-  }, [d, sala]);
+    return consumoPorArticulo({ articulos: d.articulos, movimientos: d.movimientos, lineas: d.lineas, ivaDe, precioFijo: precioFijo || {} });
+  }, [d, sala, precioFijo]);
 
   if (error) return <div style={{ ...C.panel, borderColor: "var(--amber)", color: "var(--amber)", fontWeight: 700, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}><span style={{ display: "flex", alignItems: "center", gap: 8 }}><Icon n="alert" s={18} />{error}</span><button onClick={cargar} style={C.ghost}>Reintentar</button></div>;
   if (!d || !S) return <div style={{ color: "var(--muted)", padding: 30, textAlign: "center" }}>Cargando stock…</div>;
 
   const props = { ev, events, d, S, cfg, busy, run, isMobile, ir: setVista, ajustes, onGuardarAjustes, alm, recargarAlm, onRecargarCRM, sala, guardarSala, Cn };
-  const titulo = { entradas: ["Entradas y salidas", "plus"], recetas: ["Recetas", "glass"], recuento: ["Recuento final", "clipboard"], catalogo: ["Catálogo", "box"], sobrante: ["Qué hacer con lo que sobra", "truck"], almacen: ["Almacén general", "box"], consumido: ["Lo consumido", "receipt"] }[vista];
+  const titulo = { entradas: ["Entradas y salidas", "plus"], recetas: ["Recetas", "glass"], recuento: ["Recuento final", "clipboard"], catalogo: ["Catálogo", "box"], sobrante: ["Qué hacer con lo que sobra", "truck"], almacen: ["Almacén general", "box"], consumido: ["Lo consumido", "receipt"], noche: ["Catálogo de la noche", "box"] }[vista];
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       {vista !== "resumen" && (
@@ -71,6 +76,7 @@ export function Stock({ ev, events = [], sales, ajustes, onGuardarAjustes, onRec
       {vista === "sobrante" && <Sobrante {...props} />}
       {vista === "almacen" && <Almacen {...props} />}
       {vista === "consumido" && <Consumido {...props} />}
+      {vista === "noche" && <CatalogoNoche {...props} />}
     </div>
   );
 }
@@ -95,7 +101,10 @@ function Resumen({ ev, d, S, isMobile, ir, alm, sala, guardarSala, Cn, busy, run
   // La pone la sala: stock inicial → recuento → lo consumido (lo que sobra se queda en la sala; recetas solo si se vendió con el TPV)
   const aPagar = Cn ? (sala.conIva === false ? Cn.base : Cn.conIva) : 0;
   const enGastos = !!(sala && F.sellado && sala.pasado != null && Math.abs(sala.pasado - aPagar) < 0.005);
-  if (sala) pasos = [pasos[0], { ...pasos[1], t: "Stock inicial", sub: S.nMovs ? `${S.nMovs} apuntes · ${money(S.valorEntrada)}` : "Albarán y reposiciones" }, ...(hayVentas ? [pasos[2]] : []), pasos[3],
+  const noche = sala ? articulosNoche({ articulos: d.articulos, movimientos: d.movimientos, precios: sala.precios || {} }) : [];
+  const nocheSinPrecio = noche.filter(a => sala?.precios?.[a.id]?.precio == null && !d.movimientos.some(m => m.articuloId === a.id && m.costeUnidad != null)).length;
+  if (sala) pasos = [{ k: "noche", i: "box", t: "Catálogo de la noche", sub: noche.length ? (nocheSinPrecio ? `${noche.length} productos · ${nocheSinPrecio} sin precio` : `${noche.length} productos con precio`) : "Pega el stock y pon precios", hecho: noche.length > 0 && nocheSinPrecio === 0 },
+    { ...pasos[1], t: "Stock inicial", sub: S.nMovs ? `${S.nMovs} apuntes · ${money(S.valorEntrada)}` : "Pegado, albarán o reposiciones" }, ...(hayVentas ? [pasos[2]] : []), pasos[3],
     { k: "consumido", i: "receipt", t: "Lo consumido", sub: !d.conteo ? "Después del recuento" : enGastos ? `En Gastos · ${money(aPagar)}` : `${money(aPagar)} a pagar`, hecho: enGastos }];
   const siguiente = pasos.find(p => !p.hecho)?.k;
   const sellado = F.sellado;
@@ -129,8 +138,9 @@ function Resumen({ ev, d, S, isMobile, ir, alm, sala, guardarSala, Cn, busy, run
           <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 6 }}>en mercancía a precio de coste, sin IVA. {sala ? "Al cerrar, cuenta lo que queda y verás lo consumido de cada producto." : "Al cerrar, haz el recuento final para ver si cuadra con lo vendido."}</div>
         </>) : (<>
           {/* Sin nada apuntado: en vez de un «0,00 €» enorme, el primer paso */}
-          <div style={{ fontSize: isMobile ? 26 : 32, fontWeight: 900, letterSpacing: "-.01em", lineHeight: 1.15, marginTop: 4 }}>{activos.length ? "Apunta la primera entrada de mercancía" : "Empieza por el catálogo"}</div>
-          <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 6 }}>{activos.length ? "Lo que pone la factura o el albarán. Aquí verás el valor del stock a precio de coste." : "Son los artículos que compras (botellas, latas, hielo…). El paso 1 está marcado abajo."}</div>
+          <div style={{ fontSize: isMobile ? 26 : 32, fontWeight: 900, letterSpacing: "-.01em", lineHeight: 1.15, marginTop: 4 }}>{sala ? "Pega el stock inicial" : activos.length ? "Apunta la primera entrada de mercancía" : "Empieza por el catálogo"}</div>
+          <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 6 }}>{sala ? "El mensaje con lo que hay al empezar («9 eristoff, 15 jagger…»). Los precios de esta fiesta, a mano o desde la tarifa." : activos.length ? "Lo que pone la factura o el albarán. Aquí verás el valor del stock a precio de coste." : "Son los artículos que compras (botellas, latas, hielo…). El paso 1 está marcado abajo."}</div>
+          {sala && <button onClick={() => ir("noche")} style={{ ...C.btnPrimary, marginTop: 12, minHeight: 48 }}><Icon n="clipboard" s={16} />Catálogo de la noche</button>}
         </>)}
       </>)}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
@@ -153,7 +163,7 @@ function Resumen({ ev, d, S, isMobile, ir, alm, sala, guardarSala, Cn, busy, run
         </button>); })}
     </div>
 
-    {fams.length === 0 && <section style={C.panel}><Vacio i="box" t="Aún no hay nada en el stock de este evento." sub={activos.length ? "Apunta las entradas de mercancía de la factura o el albarán." : "Empieza cargando el catálogo."} /></section>}
+    {fams.length === 0 && !sala && <section style={C.panel}><Vacio i="box" t="Aún no hay nada en el stock de este evento." sub={activos.length ? "Apunta las entradas de mercancía de la factura o el albarán." : "Empieza cargando el catálogo."} /></section>}
     {fams.length > 0 && (!sala || hayVentas) && (
       <section style={C.panel}>
         <Head i="chart" t={sellado || d.conteo ? "¿Cuadra con lo vendido?" : "Cómo va el evento"} sub={sellado || d.conteo ? "Consumido de verdad frente a lo que explica el TPV, por familia." : "Lo que entró, lo vendido según el TPV y lo que debería quedar."} />
@@ -235,8 +245,9 @@ function FamiliaCard({ f, conRecuento }) {
 }
 
 /* ===================== ENTRADAS Y SALIDAS ===================== */
-function Entradas({ ev, d, S, busy, run, isMobile, ir, alm, recargarAlm, onRecargarCRM, sala }) {
+function Entradas({ ev, d, S, busy, run, isMobile, ir, alm, recargarAlm, onRecargarCRM, sala, guardarSala }) {
   const [form, setForm] = useState(null);
+  const [pegar, setPegar] = useState(false);
   const [subir, setSubir] = useState(false);
   const [traer, setTraer] = useState(false);
   const enAlmacen = alm ? d.articulos.filter(a => (alm.saldo[a.id] || 0) > 0.0001).length : 0;
@@ -246,8 +257,17 @@ function Entradas({ ev, d, S, busy, run, isMobile, ir, alm, recargarAlm, onRecar
   const anulados = new Set(d.movimientos.filter(m => m.tipo === "anulacion").map(m => m.anulaId));
   const lista = d.movimientos.filter(m => m.tipo !== "anulacion" && (filtro === "todos" || m.tipo === filtro));
   const activos = d.articulos.filter(a => a.activo);
+  const pegarSheet = pegar && <PegarStock ev={ev} d={d} busy={busy} run={run} sala={sala} guardarSala={guardarSala} onClose={() => setPegar(false)} />;
+  const deLaNoche = sala && (<div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 8 }}>
+    <Accion i="clipboard" c="var(--accent)" solid t="Pegar stock inicial" sub="El mensaje tal cual: «9 eristoff, 15 jagger…»" onClick={() => setPegar(true)} />
+    <Accion i="box" c="#a855f7" t="Catálogo de la noche" sub="Precios de esta fiesta: a mano, pegados o desde la tarifa" onClick={() => ir("noche")} />
+  </div>);
+  if (!activos.length && sala) return <>{deLaNoche}<section style={C.panel}><Vacio i="clipboard" t="Aún no hay stock en esta fiesta." sub="Pega el mensaje con lo que hay al empezar o sube el albarán de la sala." /></section>
+    <button onClick={() => setSubir(true)} style={{ ...C.btnGhost, width: "100%", minHeight: 48 }}><Icon n="file" s={16} />Subir albarán o factura (PDF)</button>
+    {pegarSheet}{subir && <SubirFactura ev={ev} d={d} busy={busy} run={run} pagoConsumo onClose={() => setSubir(false)} onAplicada={(conGasto) => { if (conGasto) onRecargarCRM?.(); }} />}</>;
   if (!activos.length) return <section style={C.panel}><Vacio i="box" t="Primero necesitas el catálogo." sub="Carga el de Monteagudo con un toque o crea tus artículos." /><div style={{ display: "flex", justifyContent: "center", marginTop: 12 }}><button onClick={() => ir("catalogo")} style={C.btnPrimary}><Icon n="box" s={16} />Ir al catálogo</button></div></section>;
   return (<>
+    {deLaNoche}
     <div style={{ display: "grid", gridTemplateColumns: isMobile || !enAlmacen ? "1fr" : "2fr 1fr", gap: 8 }}>
       <button onClick={() => setSubir(true)} style={{ display: "flex", alignItems: "center", gap: 14, padding: "16px 18px", borderRadius: 16, cursor: "pointer", textAlign: "left", border: "none", background: "var(--accent)", color: "#fff" }}>
         <span style={{ width: 44, height: 44, borderRadius: 12, display: "grid", placeItems: "center", flexShrink: 0, background: "rgba(255,255,255,.2)" }}><Icon n="file" s={22} w={2.2} /></span>
@@ -291,6 +311,7 @@ function Entradas({ ev, d, S, busy, run, isMobile, ir, alm, recargarAlm, onRecar
     </section>
     {subir && <SubirFactura ev={ev} d={d} busy={busy} run={run} pagoConsumo={!!sala} onClose={() => setSubir(false)} onAplicada={(conGasto) => { if (conGasto) onRecargarCRM?.(); }} />}
     {traer && <TraerAlmacen ev={ev} d={d} alm={alm} busy={busy} run={run} onClose={() => setTraer(false)} onHecho={recargarAlm} />}
+    {pegarSheet}
     {form && <MovForm tipo0={form.tipo} articulos={activos} busy={busy} onClose={() => setForm(null)}
       onSave={async (x, otro, artNuevo) => { const ok = await run(async () => { await crm.addMovimiento({ ...x, eventoId: ev.id, creadoPor: QUIEN }); if (artNuevo) await crm.saveArticulo(artNuevo); }, `${tipoInfo(x.tipo).t} apuntada${artNuevo ? " y precio del catálogo actualizado" : ""}`); if (ok && !otro) setForm(null); return ok; }} />}
   </>);
@@ -802,23 +823,10 @@ function Consumido({ ev, d, busy, run, isMobile, ir, sala, guardarSala, Cn, onRe
       {!listo && !enGastos && <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 8, textAlign: "center" }}>Se activa con el recuento sellado y todo contado y con precio.</div>}
     </section>
 
-    {precio && <PrecioSheet a={precio} busy={busy} onClose={() => setPrecio(null)}
-      onSave={async (coste) => { const ok = await run(() => crm.saveArticulo({ ...precio, coste }), "Precio guardado"); if (ok) setPrecio(null); }} />}
+    {precio && <PrecioNoche a={precio} actual={sala.precios?.[precio.id]} busy={busy} onClose={() => setPrecio(null)}
+      onSave={async (p) => { const ok = await run(() => guardarSala({ precios: { ...(sala.precios || {}), [precio.id]: { ...(sala.precios?.[precio.id] || {}), precio: p } } }), "Precio de la noche guardado"); if (ok) setPrecio(null); }} />}
   </>);
 }
-function PrecioSheet({ a, busy, onClose, onSave }) {
-  const [v, setV] = useState(a.coste != null ? String(a.coste).replace(".", ",") : "");
-  const c = parseImporte(v);
-  const ok = v !== "" && c >= 0;
-  return (
-    <Sheet title={`Precio de ${a.nombre}`} onClose={onClose}
-      footer={<button disabled={!ok || busy} onClick={() => onSave(c)} style={{ ...C.btnPrimary, width: "100%", minHeight: 52, fontSize: 16, opacity: ok && !busy ? 1 : .45 }}>{busy ? "Guardando…" : "Guardar precio"}</button>}>
-      <Field l={`Precio por ${uniTxt(a.unidad, 1)}, sin IVA`}><MoneyInput value={v} onChange={setV} autoFocus /></Field>
-      <div style={{ fontSize: 12.5, color: "var(--muted)" }}>Es el precio que te cobra la sala o el proveedor por cada {uniTxt(a.unidad, 1)}. Se guarda en el catálogo para los próximos eventos.</div>
-    </Sheet>
-  );
-}
-
 /* ===================== CATÁLOGO ===================== */
 function Catalogo({ d, busy, run, isMobile }) {
   const [edit, setEdit] = useState(null);

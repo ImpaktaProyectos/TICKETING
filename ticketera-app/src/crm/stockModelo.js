@@ -481,7 +481,9 @@ export function cantAbierta(a, u) {
 // Precio = precio medio de sus entradas (el de cada albarán; si un albarán no trae precio, el del catálogo). Sin IVA.
 // Cada artículo se valora con SU precio (nunca con la media de la familia). Los envases retornables no entran.
 // ivaDe: { articuloId: % } sacado de las facturas; si no, el IVA habitual de la familia.
-export function consumoPorArticulo({ articulos = [], movimientos = [], lineas = [], ivaDe = {} }) {
+// precioFijo (fiestas en las que la pone la sala): precio de ESA noche por artículo. Manda sobre el del albarán y nunca se usa
+// el del catálogo, para que no se cuele el precio de otra fiesta.
+export function consumoPorArticulo({ articulos = [], movimientos = [], lineas = [], ivaDe = {}, precioFijo = null }) {
   const anulados = new Set(movimientos.filter(m => m.tipo === "anulacion").map(m => m.anulaId));
   const validos = movimientos.filter(m => m.tipo !== "anulacion" && !anulados.has(m.id));
   const contado = Object.fromEntries(lineas.map(l => [l.articuloId, Number(l.total) || 0]));
@@ -493,9 +495,10 @@ export function consumoPorArticulo({ articulos = [], movimientos = [], lineas = 
     const final = contado[a.id] !== undefined ? contado[a.id] : null;
     if (!(entro > 0) && final == null) return null;
     // Precio medio de las entradas, cada una con su precio (o el del catálogo si no lo trae)
-    const conPrecio = ent.map(m => ({ q: m.cantidad, p: m.costeUnidad ?? a.coste ?? null }));
+    const fijo = precioFijo ? (precioFijo[a.id] ?? null) : undefined;
+    const conPrecio = ent.map(m => ({ q: m.cantidad, p: fijo != null ? fijo : precioFijo ? (m.costeUnidad ?? null) : (m.costeUnidad ?? a.coste ?? null) }));
     const sinPrecio = entro > 0 && conPrecio.some(x => x.p == null);
-    const precio = entro > 0 && !sinPrecio ? Math.round(conPrecio.reduce((t, x) => t + x.q * x.p, 0) / entro * 10000) / 10000 : (entro > 0 ? null : (a.coste ?? null));
+    const precio = entro > 0 && !sinPrecio ? Math.round(conPrecio.reduce((t, x) => t + x.q * x.p, 0) / entro * 10000) / 10000 : (entro > 0 ? null : precioFijo ? fijo : (a.coste ?? null));
     const precios = [...new Set(conPrecio.filter(x => x.p != null).map(x => Math.round(x.p * 10000) / 10000))];
     const consumo = final == null ? null : r2(entro - devuelto - final);
     const negativo = consumo != null && consumo < -0.001;
