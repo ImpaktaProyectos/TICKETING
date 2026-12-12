@@ -291,11 +291,12 @@ export function ImportarPrecios({ modo, ev, d, busy, run, sala, guardarSala, onC
       </>)}
       {estado === "revisar" && (<>
         <label style={{ ...C.toggleRow, marginBottom: 10 }}><span><b style={{ display: "block" }}>Los precios de la tarifa llevan IVA</b><span style={{ fontSize: 12, color: "var(--muted)", fontWeight: 600 }}>{conIva ? "Se les quita el IVA (21 % alcohol, 10 % refrescos y agua)" : "Se guardan tal cual, sin IVA"}</span></span><Switch on={conIva} onClick={() => setConIva(x => !x)} /></label>
-        <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 6 }}>{lineas.length} líneas leídas. Cada una se une con un producto de esta fiesta; cámbialo si no es el correcto.</div>
+        <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 6 }}>{lineas.length} líneas leídas{lineas[0]?.columna ? <> · precios de la columna <b style={{ color: "var(--text)" }}>«{lineas[0].columna}»</b></> : ""}. Cada una se une con un producto de esta fiesta; cámbialo si no es el correcto.</div>
         {lineas.map((l, i) => { const dest = d.articulos.find(a => a.id === l.destino); const fam = dest?.familia || l.producto?.familia; const base = l.precio > 0 ? precioUnidad({ precio: l.precio, cajaDe: l.cajaDe, conIva, iva: IVA_FAMILIA[fam] ?? 21 }) : null; return (
           <div key={i} style={{ padding: "10px 0", borderBottom: "1px solid var(--line)", opacity: l.destino === "ignorar" ? .55 : 1 }}>
             <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center" }}>
-              <span style={{ minWidth: 0 }}><b style={{ display: "block", fontSize: 13.5 }}>{l.nombre}</b><span style={{ fontSize: 12, color: "var(--muted)" }}>{l.ref ? `Ref. ${l.ref} · ` : ""}{l.cajaDe > 1 ? `caja de ${l.cajaDe} → ${base != null ? pTxt(base) : "—"} la unidad` : base != null && conIva ? `${pTxt(base)} sin IVA` : ""}</span></span>
+              <span style={{ minWidth: 0 }}><b style={{ display: "block", fontSize: 13.5 }}>{l.nombre}</b><span style={{ fontSize: 12, color: "var(--muted)" }}>{l.ref ? `Ref. ${l.ref} · ` : ""}{l.cajaDe > 1 ? `caja de ${l.cajaDe} → ${base != null ? pTxt(base) : "—"} la unidad` : base != null && conIva ? `${pTxt(base)} sin IVA` : ""}</span>
+                {l.cajaDe > 1 && <button type="button" onClick={() => set(i, { cajaDe: 1 })} style={{ display: "block", minHeight: 44, padding: "0 2px", background: "none", border: "none", color: "var(--accent)", fontWeight: 700, fontSize: 12.5, fontFamily: "inherit", cursor: "pointer", textAlign: "left" }}>Es precio por unidad, no dividir</button>}</span>
               <span style={{ width: 104, flexShrink: 0 }}><MoneyInput value={l.precioTxt} onChange={(v) => set(i, { precioTxt: v, precio: parseImporte(v) })} /></span>
             </div>
             <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 6 }}>

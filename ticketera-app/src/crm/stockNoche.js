@@ -5,6 +5,8 @@ import { unzipSync, strFromU8 } from "fflate";
 import { reconocer, normalizar, nombreLibre, productoPorId } from "./marcas.js";
 
 const r4 = (v) => Math.round(v * 10000) / 10000;
+// Precios redondos: 12,000000001 de Excel se queda en 12
+const limpio = (v) => Math.abs(v * 100 - Math.round(v * 100)) < 0.01 ? Math.round(v * 100) / 100 : r4(v);
 // Número escrito a la española o a la inglesa: «11,50» «11.50» «1.234,5» «12» → número
 export function numero(t) {
   let s = String(t ?? "").replace(/\s|€|eur(os)?/gi, "");
@@ -95,13 +97,77 @@ export function filaTarifa(celdas) {
   const nombre = textos.sort((a, b) => b.length - a.length)[0];
   if (!nombre || !(pc.v > 0) || pc.v > 100000) return null;
   // Precio por caja («caja 24», «24x20cl», «pack 6»): se reparte por unidad
-  const mc = nombre.match(/\b(?:caja|cj|pack|c\/)\s*(?:de\s*)?(\d{1,3})\b|\b(\d{1,3})\s*x\s*\d+(?:[.,]\d+)?\s*(?:cl|ml|l)\b/i);
-  const cajaDe = mc ? Number(mc[1] || mc[2]) : 1;
-  return { ref, nombre: nombre.replace(/\s+/g, " "), precio: r4(pc.v), cajaDe: cajaDe > 1 ? cajaDe : 1 };
+  // («24x20cl» solo describe el formato: no se divide)
+  const mc = nombre.match(/\b(?:caja|cj|pack)\s*(?:de\s*)?(\d{1,3})\b/i);
+  const cajaDe = mc ? Number(mc[1]) : 1;
+  return { ref, nombre: nombre.replace(/\s+/g, " "), precio: limpio(pc.v), cajaDe: cajaDe > 1 ? cajaDe : 1 };
 }
 // Filas que son cabeceras o totales, no productos
 const NO_PRODUCTO = /^(total|subtotal|base|iva|descripci[oó]n|producto|art[ií]culo|referencia|precio|importe|suma)\b/i;
+// Cabeceras de la tabla: qué columna es el nombre, la referencia y el precio que hay que cargar
+const sinAcentos = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const RE_CAB_NOMBRE = /\b(producto|productos|descripcion|articulo|articulos|nombre|concepto|denominacion|marca|item)\b/;
+const RE_CAB_REF = /\b(ref|referencia|codigo|cod|sku|ean)\b/;
+const RE_CAB_PRECIO = /\b(precio|precios|coste|costo|pvp|tarifa|importe|neto|compra|eur|euros)\b|€/;
+const RE_POR_UNIDAD = /\b(unidad|unidades|unit|ud|uds|u|botella|botellas|bot)\b|\/\s*u\b/;
+const RE_POR_CAJA = /\b(caja|cajas|pack|bulto|fardo|cj)\b/;
+const RE_CAB_UDS_CAJA = /\b(uds?|unidades|botellas)\b.*\b(caja|pack|bulto)\b|\b(caja|pack)\b.*\b(uds?|unidades)\b|\bformato\b/;
+// Puntuación de una cabecera de precio: manda «precio coste por unidad»
+function puntosPrecio(h) {
+  if (!RE_CAB_PRECIO.test(h) || RE_CAB_UDS_CAJA.test(h)) return 0;
+  const coste = /\b(coste|costo|compra|neto)\b/.test(h), unidad = RE_POR_UNIDAD.test(h), caja = RE_POR_CAJA.test(h);
+  const venta = /\b(pvp|venta|publico|recomendado)\b/.test(h), total = /\b(total|importe|subtotal)\b/.test(h);
+  let p = 10;
+  if (coste) p += 50;
+  if (unidad) p += 40;
+  if (caja && !unidad) p -= 25;
+  if (venta) p -= 40;
+  if (total) p -= 30;
+  if (/con\s+iva|iva\s+incl/.test(h)) p -= 3;
+  return Math.max(1, p);
+}
+export function cabeceraTarifa(filas) {
+  for (let i = 0; i < Math.min(filas.length, 25); i++) {
+    const f = filas[i];
+    if (!Array.isArray(f)) continue;
+    const hs = f.map(sinAcentos);
+    const precios = hs.map((h, c) => ({ c, p: puntosPrecio(h) })).filter(x => x.p > 0);
+    const nombre = hs.findIndex(h => RE_CAB_NOMBRE.test(h) && !RE_CAB_PRECIO.test(h));
+    if (!precios.length || nombre < 0) continue;
+    const mejor = precios.sort((a, b) => b.p - a.p || a.c - b.c)[0];
+    const h = hs[mejor.c];
+    return {
+      fila: i, nombre, precio: mejor.c,
+      ref: hs.findIndex((x, c) => c !== nombre && c !== mejor.c && RE_CAB_REF.test(x)),
+      udsCaja: hs.findIndex((x, c) => c !== mejor.c && RE_CAB_UDS_CAJA.test(x)),
+      porCaja: RE_POR_CAJA.test(h) && !RE_POR_UNIDAD.test(h),
+      columna: String(f[mejor.c]).trim(),
+    };
+  }
+  return null;
+}
+// Precios redondos: 12,000000001 de Excel se queda en 12
+function filasConCabecera(filas, cab) {
+  const out = [];
+  for (const f of filas.slice(cab.fila + 1)) {
+    if (!Array.isArray(f)) continue;
+    const nombre = String(f[cab.nombre] ?? "").replace(/\s+/g, " ").trim();
+    const txt = String(f[cab.precio] ?? "");
+    const v = /%/.test(txt) ? null : numero(txt.replace(/€|eur(os)?/gi, "").trim());
+    if (!nombre || !/[a-záéíóúüñ]{2}/i.test(nombre) || NO_PRODUCTO.test(nombre) || !(v > 0) || v > 100000) continue;
+    let cajaDe = 1;
+    if (cab.porCaja) {
+      const u = cab.udsCaja >= 0 ? numero(String(f[cab.udsCaja] ?? "")) : null;
+      const mc = nombre.match(/\b(?:caja|cj|pack|c\/)\s*(?:de\s*)?(\d{1,3})\b|\b(\d{1,3})\s*x\s*\d+(?:[.,]\d+)?\s*(?:cl|ml|l)\b/i);
+      cajaDe = u > 1 ? Math.round(u) : mc ? Number(mc[1] || mc[2]) : 1;
+    }
+    out.push({ ref: cab.ref >= 0 ? String(f[cab.ref] ?? "").trim() : "", nombre, precio: limpio(v), cajaDe, columna: cab.columna });
+  }
+  return out;
+}
 export function filasTarifa(filas) {
+  const cab = cabeceraTarifa(filas);
+  if (cab) { const t = filasConCabecera(filas, cab); if (t.length) return t; }
   const out = [];
   for (const f of filas) {
     const t = filaTarifa(f);
@@ -131,14 +197,24 @@ export function filasXlsx(bytes) {
   const hojas = Object.keys(z).filter(n => /^xl\/worksheets\/sheet\d+\.xml$/.test(n)).sort((a, b) => Number(a.match(/\d+/)[0]) - Number(b.match(/\d+/)[0]));
   for (const h of hojas) {
     const xml = leer(h);
-    const filas = [...xml.matchAll(/<row[^>]*>([\s\S]*?)<\/row>/g)].map(r => [...r[1].matchAll(/<c([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)].map(c => {
-      const at = c[1] || "", cuerpo = c[2] || "";
-      const v = (cuerpo.match(/<v>([\s\S]*?)<\/v>/) || [])[1];
-      if (/t="s"/.test(at)) return compartidas[Number(v)] ?? "";
-      if (/t="inlineStr"/.test(at)) return xmlTexto((cuerpo.match(/<is>([\s\S]*?)<\/is>/) || [])[1] || "");
-      // Números de Excel con punto decimal: se pasan a coma para que se lean como dinero
-      return v != null ? (/^-?\d+\.\d+$/.test(v) ? String(Math.round(Number(v) * 10000) / 10000).replace(".", ",") : xmlTexto(v)) : "";
-    }));
+    const filas = [...xml.matchAll(/<row[^>]*>([\s\S]*?)<\/row>/g)].map(r => {
+      const fila = [];
+      for (const c of r[1].matchAll(/<c([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+        const at = c[1] || "", cuerpo = c[2] || "";
+        // Excel no guarda las celdas vacías: la columna sale de la referencia («C7» → 3.ª)
+        const letras = (at.match(/\br="([A-Z]+)\d+"/) || [])[1];
+        const col = letras ? [...letras].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1 : fila.length;
+        const v = (cuerpo.match(/<v>([\s\S]*?)<\/v>/) || [])[1];
+        let val;
+        if (/t="s"/.test(at)) val = compartidas[Number(v)] ?? "";
+        else if (/t="inlineStr"/.test(at)) val = xmlTexto((cuerpo.match(/<is>([\s\S]*?)<\/is>/) || [])[1] || "");
+        // Números de Excel: se redondean (12,000000001 → 12) y se pasan a coma para que se lean como dinero
+        else val = v != null ? (/^-?\d+(\.\d+)?(E-?\d+)?$/i.test(v) ? String(limpio(Number(v))).replace(".", ",") : xmlTexto(v)) : "";
+        while (fila.length < col) fila.push("");
+        fila[col] = val;
+      }
+      return fila;
+    });
     if (filas.some(f => f.filter(Boolean).length >= 2)) return filas;
   }
   return [];

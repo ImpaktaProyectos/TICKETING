@@ -84,7 +84,7 @@ ok("reutiliza el artículo que ya existe aunque se llame distinto", () => {
 // ---------- Tarifas ----------
 ok("tarifa pegada desde Excel (tabuladores) y en texto", () => {
   const t = tarifaDeTexto("Ref\tProducto\tPrecio\n1660\tRON BARCELO AÑEJO 70CL\t12,50\n2032\tWHISKY BALLANTINE'S\t11,90 €");
-  assert.equal(t.length, 2); assert.deepEqual(t[0], { ref: "1660", nombre: "RON BARCELO AÑEJO 70CL", precio: 12.5, cajaDe: 1 });
+  assert.equal(t.length, 2); assert.deepEqual({ ...t[0], columna: undefined }, { ref: "1660", nombre: "RON BARCELO AÑEJO 70CL", precio: 12.5, cajaDe: 1, columna: undefined });
   const u = tarifaDeTexto("Brugal 13,20\nExtra viejo 16,80€\nRed bull caja 24 30,00");
   assert.equal(u.length, 3); assert.equal(u[1].precio, 16.8); assert.equal(u[2].cajaDe, 24);
 });
@@ -98,6 +98,29 @@ ok("tarifa en Excel .xlsx", () => {
   const z = zipSync({ "xl/sharedStrings.xml": strToU8(ss), "xl/worksheets/sheet1.xml": strToU8(hoja) });
   const t = tarifaDeXlsx(z);
   assert.equal(t.length, 2); assert.equal(t[0].precio, 16.8); assert.equal(t[1].nombre, "JAGERMEISTER 70CL"); assert.equal(t[1].precio, 14);
+});
+ok("Excel con varias columnas de precio: carga «precio coste por unidad», redondo y sin dividir", () => {
+  const txt = ["Hoja de pedido", "Ref", "Producto", "Uds/caja", "Precio coste caja", "Precio coste por unidad", "PVP", "COCA COLA 24X20CL", "RON BRUGAL AÑEJO 70CL", "TOTAL"];
+  const ss = "<sst>" + txt.map(t => `<si><t>${t}</t></si>`).join("") + "</sst>";
+  const s = (r, i) => `<c r="${r}" t="s"><v>${i}</v></c>`, n = (r, v) => `<c r="${r}"><v>${v}</v></c>`;
+  const hoja = "<worksheet><sheetData>" +
+    `<row r="1">${s("A1", 0)}</row>` +
+    `<row r="3">${s("A3", 1)}${s("B3", 2)}${s("C3", 3)}${s("D3", 4)}${s("E3", 5)}${s("F3", 6)}</row>` +
+    // la referencia vacía en la primera fila (Excel no guarda la celda)
+    `<row r="4">${s("B4", 7)}${n("C4", 24)}${n("D4", 12)}${n("E4", 0.5)}${n("F4", 2)}</row>` +
+    `<row r="5">${n("A5", 1660)}${s("B5", 8)}${n("C5", 6)}${n("D5", 78)}${n("E5", "13.000000000000002")}${n("F5", 25)}</row>` +
+    `<row r="7">${s("B7", 9)}${n("D7", 90)}</row>` +
+    "</sheetData></worksheet>";
+  const t = tarifaDeXlsx(zipSync({ "xl/sharedStrings.xml": strToU8(ss), "xl/worksheets/sheet1.xml": strToU8(hoja) }));
+  assert.equal(t.length, 2);
+  assert.deepEqual(t.map(x => [x.ref, x.nombre, x.precio, x.cajaDe]), [["", "COCA COLA 24X20CL", 0.5, 1], ["1660", "RON BRUGAL AÑEJO 70CL", 13, 1]]);
+  assert.equal(t[0].columna, "Precio coste por unidad");
+  assert.equal(precioUnidad({ precio: t[1].precio, cajaDe: t[1].cajaDe }), 13);
+  // sin cabeceras, «24x20cl» es el formato, no una caja que dividir
+  assert.equal(tarifaDeTexto("COCA COLA 24X20CL 0,50")[0].cajaDe, 1);
+  // si solo hay precio por caja, se reparte con la columna de unidades por caja
+  const c = tarifaDeTexto("Producto\tUnidades por caja\tPrecio caja\nRed Bull\t24\t30");
+  assert.equal(c[0].cajaDe, 24); assert.equal(precioUnidad(c[0]), 1.25);
 });
 ok("tarifa en PDF (texto por posiciones)", () => {
   const it = (s, x, y) => ({ s, x, y, w: 10 });
