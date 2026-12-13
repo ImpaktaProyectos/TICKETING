@@ -2,7 +2,7 @@
 // Para fiestas sin albarán: el stock inicial llega en un mensaje («9 eristoff, 15 jagger…») y los precios en una tarifa
 // (PDF, Excel, CSV o columnas copiadas). Aquí se leen los dos y se unen con los productos de ESA fiesta (sin catálogo común).
 import { unzipSync, strFromU8 } from "fflate";
-import { reconocer, normalizar, nombreLibre, productoPorId } from "./marcas.js";
+import { reconocer, normalizar, nombreLibre, productoPorId, parecida } from "./marcas.js";
 
 const r4 = (v) => Math.round(v * 10000) / 10000;
 // Precios redondos: 12,000000001 de Excel se queda en 12
@@ -297,3 +297,91 @@ export function articulosNoche({ articulos = [], movimientos = [], precios = {} 
   return articulos.filter(a => conMov.has(a.id) || precios[a.id]);
 }
 export { productoPorId };
+
+
+/* ===================== 4) MENSAJE DURANTE LA NOCHE: REPOSICIÓN Y RECUENTO FINAL ===================== */
+// El mensaje se cruza SOLO con las bebidas de esta fiesta (las que entraron o ya se contaron). Regla: nunca mezclar.
+//  · Si el texto apunta a una sola bebida de la noche → esa.
+//  · Si puede ser dos (p. ej. «larios» y en la noche hay Larios 1 L y Larios 12) → «¿Cuál es?» con esas opciones.
+//  · Si no está en la noche pero sí en el catálogo → se propone, avisando de que no estaba en el stock inicial.
+const SIN_SENTIDO = new Set(["de", "del", "la", "el", "los", "las", "y", "con", "botella", "botellas", "bot", "ud", "uds", "unidad", "unidades", "caja", "cajas", "lata", "latas", "cl", "ml", "l", "retornable", "pet", "cristal", "barra", "quedan", "queda", "hay", "mas", "repon", "repone", "reponer", "reposicion",
+  "grande", "grandes", "pequena", "pequenas", "pequeno", "pequenos", "peque", "mini", "botellin", "botellines", "vidrio", "litro", "litros"]);
+// «cocas» → «coca», «tonicas» → «tonica», «limones» → «limon»
+const singular = (w) => w.length > 4 && w.endsWith("es") && !/[aeiou]es$/.test(w) ? w.slice(0, -2) : w.length > 3 && w.endsWith("s") ? w.slice(0, -1) : w;
+const palabras = (t) => normalizar(t).split(" ").filter(w => w.length >= 3 && !/^\d+$/.test(w) && !SIN_SENTIDO.has(w));
+// ¿Todas las palabras escritas están en el nombre del artículo? (exactas, empezando igual o con una falta)
+export function casaPalabras(escrito, nombre) {
+  const ws = palabras(escrito), ns = normalizar(nombre).split(" ").filter(Boolean);
+  if (!ws.length) return false;
+  return ws.every(w => { const v = singular(w); return ns.some(n => n === w || n.startsWith(w) || n.startsWith(v) || parecida(w, n) > 0 || parecida(v, n) > 0); });
+}
+const idProducto = (nombre) => reconocer(nombre).producto?.id || null;
+// Tamaño en ml escrito en un nombre: «237 ml», «2 L», «33 cl», «1,5 L»
+const mlDe = (t) => { const m = String(t).toLowerCase().match(/(\d+(?:[.,]\d+)?)\s*(ml|cl|l|lt|litros?)\b/); if (!m) return null; const v = parseFloat(m[1].replace(",", ".")); return m[2] === "ml" ? v : m[2] === "cl" ? v * 10 : v * 1000; };
+// Entre varias bebidas parecidas, ¿el texto dice cuál? Por tamaño («237», «1l», «33cl»), «grande»/«pequeña», «lata», «pet», «retornable»
+export function desempatar(texto, cands) {
+  const t = " " + String(texto).toLowerCase().replace(/^\s*\d+(?:[.,]\d+)?\s*(?:x\s*)?/, "") + " ";
+  const conMl = cands.map(a => ({ a, ml: mlDe(a.nombre) }));
+  let quedan = cands;
+  const escrito = mlDe(t);
+  if (escrito != null) quedan = conMl.filter(x => x.ml != null && Math.abs(x.ml - escrito) < 1).map(x => x.a);
+  else {
+    const nums = [...t.matchAll(/\b(\d+(?:[.,]\d+)?)\b/g)].map(m => parseFloat(m[1].replace(",", ".")));
+    if (nums.length) { const f = conMl.filter(x => nums.some(n => (x.ml != null && [n, n * 10, n * 1000].some(v => Math.abs(v - x.ml) < 1)) || new RegExp(`\\b${String(n).replace(".", "[.,]")}\\b`).test(x.a.nombre))).map(x => x.a); if (f.length) quedan = f; }
+  }
+  const tiene = (re) => re.test(sinTildes(t));
+  const filtra = (re) => { const f = quedan.filter(a => re.test(sinTildes(a.nombre))); if (f.length) quedan = f; };
+  if (tiene(/\blatas?\b/)) filtra(/\blata\b/);
+  if (tiene(/\bpet\b/)) filtra(/\bpet\b/);
+  if (tiene(/\b(retornables?|cristal|vidrio|botellin(es)?)\b/)) filtra(/retornable|cristal|vidrio/);
+  const ord = (dir) => { const c = quedan.map(a => ({ a, ml: mlDe(a.nombre) })).filter(x => x.ml != null); if (c.length === quedan.length && c.length > 1) { c.sort((x, y) => dir * (x.ml - y.ml)); if (c[0].ml !== c[1].ml) quedan = [c[0].a]; } };
+  if (tiene(/\b(grandes?|litro|litros)\b/)) ord(-1);
+  else if (tiene(/\b(pequen[ao]s?|peque|mini|botellin(es)?)\b/)) ord(1);
+  return quedan.length < cands.length ? quedan : cands;
+}
+const sinTildes = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const marcaDe = (nombre) => reconocer(nombre).producto?.marca || null;
+
+export function cruzarConNoche(texto, { articulos = [], enNoche = new Set(), alias = {} } = {}) {
+  const noche = articulos.filter(a => enNoche.has(a.id));
+  const conArt = (f, a, confianza, extra = {}) => ({ ...f, articuloId: a.id, nombreNuevo: a.nombre, familia: a.familia, unidad: a.unidad, ml: a.ml, confianza, candidatos: [], fueraNoche: !enNoche.has(a.id),
+    cajaDe: f.cajas ? (a.porCaja > 1 ? a.porCaja : f.cajaDe) : 1, unidades: f.cantidad != null ? Math.round(f.cantidad * (f.cajas ? (a.porCaja > 1 ? a.porCaja : f.cajaDe) : 1) * 1000) / 1000 : null, ...extra });
+  // Varias posibles: si el texto dice cuál (tamaño, lata…) se elige esa; si no, se pregunta
+  const duda = (f, cands) => { const d = desempatar(f.texto, cands); if (d.length === 1) return conArt(f, d[0], "media", { desempate: true }); return { ...f, articuloId: null, confianza: "duda", candidatos: d, fueraNoche: false }; };
+  // Las líneas que no nombran ninguna bebida («Barra 1:», «Quedan:», «Reposición») se saltan
+  return interpretarLista(texto, { articulos, alias }).filter(f => palabras(f.nombre).length > 0 || f.producto).map(f => {
+    const elegidoAntes = alias[normalizar(f.nombre)];
+    if (elegidoAntes) { const a = articulos.find(x => x.id === elegidoAntes); if (a) return conArt(f, a, "alta"); }
+    // 0) Escrito igual que el nombre de una bebida de la noche («tequila», «refresco de naranja»)
+    const igual = (t) => palabras(t).map(singular).join(" ");
+    const exacto = noche.filter(a => igual(a.nombre) === igual(f.nombre));
+    if (exacto.length === 1) return conArt(f, exacto[0], "alta");
+    const p = f.producto;
+    // 1) Mismo producto exacto en la noche (marca + variedad)
+    // (lo genérico, como «tónica», también casa con las de marca que son de ese tipo: Schweppes Tónica)
+    const mismos = p ? noche.filter(a => { const q = reconocer(a.nombre).producto; return q && (q.id === p.id || (p.generico && (q.gen || []).includes(p.gen[0]))); }) : [];
+    if (mismos.length > 1) return duda(f, mismos);
+    // Marca escrita sin variedad clara («larios») y en la noche hay varias de esa marca → preguntar
+    const marca = p?.marca || f.opciones?.[0]?.marca || null;
+    const deMarca = marca ? noche.filter(a => marcaDe(a.nombre) === marca) : [];
+    if (mismos.length === 1) {
+      if (f.confianza !== "alta" && deMarca.length > 1) return duda(f, deMarca);
+      return conArt(f, mismos[0], f.confianza === "alta" ? "alta" : "media");
+    }
+    if (deMarca.length === 1) return conArt(f, deMarca[0], "media");
+    if (deMarca.length > 1) return duda(f, deMarca);
+    // 2) Por palabras con los nombres de la noche («negrita», «tanque», «fresa»)
+    const porPal = noche.filter(a => casaPalabras(f.nombre, a.nombre));
+    if (porPal.length === 1) return conArt(f, porPal[0], "media");
+    if (porPal.length > 1) return duda(f, porPal);
+    // 3) Fuera de la noche: del catálogo, avisando
+    if (f.articuloId) { const a = articulos.find(x => x.id === f.articuloId); if (a) return conArt(f, a, "media"); }
+    return { ...f, candidatos: [], fueraNoche: true, confianza: f.confianza === "alta" ? "media" : f.confianza };
+  });
+}
+// Varias líneas de la misma bebida (barra 1, barra 2…) → una por bebida, sumando
+export function sumarPorArticulo(filas) {
+  const m = new Map();
+  filas.forEach(f => { if (!f.articuloId || !(f.unidades > 0)) return; const x = m.get(f.articuloId) || { articuloId: f.articuloId, nombre: f.nombreNuevo, unidades: 0, lineas: [] }; x.unidades = Math.round((x.unidades + f.unidades) * 1000) / 1000; x.lineas.push(f); m.set(f.articuloId, x); });
+  return [...m.values()];
+}

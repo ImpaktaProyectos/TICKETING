@@ -153,7 +153,7 @@ function lev(a, b) {
   return d[a.length][b.length];
 }
 // ¿La palabra escrita w es la palabra a del diccionario? exacta (1), con falta (0,8) o no (0)
-function parecida(w, a) {
+export function parecida(w, a) {
   if (w === a) return 1;
   if (/\d/.test(w) || /\d/.test(a)) return 0;
   if (a.length >= 5 && w.length >= 4 && lev(w, a) <= (a.length >= 8 ? 2 : 1)) return 0.8;

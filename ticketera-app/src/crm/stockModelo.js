@@ -75,6 +75,24 @@ export function agruparPorBebida(items, art = (x) => x) {
   });
   return out;
 }
+// Lo que entró de cada bebida en la noche, separando el stock inicial de las reposiciones (sin lo anulado)
+// → { [articuloId]: { inicial, repuesto, total, devuelto, merma, interno } }
+export function entradasNoche(movimientos = []) {
+  const anul = new Set(movimientos.filter(m => m.tipo === "anulacion").map(m => m.anulaId));
+  const o = {};
+  movimientos.forEach(m => {
+    if (m.tipo === "anulacion" || anul.has(m.id)) return;
+    const x = o[m.articuloId] || (o[m.articuloId] = { inicial: 0, repuesto: 0, total: 0, devuelto: 0, merma: 0, interno: 0 });
+    const q = Number(m.cantidad) || 0;
+    if (m.tipo === "entrada" && m.origen === "reposicion") x.repuesto = r2(x.repuesto + q);
+    else if (m.tipo === "entrada" || m.tipo === "traspaso_entrada") x.inicial = r2(x.inicial + q);
+    else if (m.tipo === "devolucion" || m.tipo === "traspaso_salida") x.devuelto = r2(x.devuelto + q);
+    else if (m.tipo === "merma") x.merma = r2(x.merma + q);
+    else if (m.tipo === "interno") x.interno = r2(x.interno + q);
+    x.total = r2(x.inicial + x.repuesto);
+  });
+  return o;
+}
 // Búsqueda sin tildes ni mayúsculas: por nombre, código, tipo de bebida («ron», «ginebras») o familia («refrescos»)
 export function buscaArticulo(a, q) {
   const t = sinTildes(q).trim();

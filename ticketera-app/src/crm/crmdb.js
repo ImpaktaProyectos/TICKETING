@@ -369,6 +369,13 @@ export async function empezarConteo(eventoId) {
   if (r.error && r.error.code === "23505") return;
   ok(r);
 }
+// Recuento del evento: lo empieza si no existe y devuelve { id, estado }
+export async function asegurarConteo(eventoId) {
+  const r = await supabase.from("ticket_crm_stock_conteos").insert({ evento_id: eventoId });
+  if (r.error && r.error.code !== "23505") ok(r);
+  const c = ok(await supabase.from("ticket_crm_stock_conteos").select("id, estado").eq("evento_id", eventoId).single());
+  return { id: c.id, estado: c.estado };
+}
 export async function saveLinea(conteoId, articuloId, { cajas, sueltas, abierta, total }, contadoPor) {
   ok(await supabase.from("ticket_crm_stock_conteo_lineas").upsert({ conteo_id: conteoId, articulo_id: articuloId, cajas: n(cajas), sueltas: n(sueltas), abierta: n(abierta), total: Math.round(n(total) * 1000) / 1000, contado_por: contadoPor || null, actualizado_en: new Date().toISOString() }, { onConflict: "conteo_id,articulo_id" }));
 }

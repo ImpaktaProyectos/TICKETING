@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { zipSync, strToU8 } from "fflate";
 import { reconocer } from "./marcas.js";
-import { consumoPorArticulo } from "./stockModelo.js";
-import { interpretarLista, leerLinea, tarifaDeTexto, tarifaDeCsv, tarifaDeXlsx, tarifaDePdf, emparejarTarifa, precioUnidad, articulosNoche, numero } from "./stockNoche.js";
+import { consumoPorArticulo, entradasNoche } from "./stockModelo.js";
+import { cruzarConNoche, sumarPorArticulo, desempatar, interpretarLista, leerLinea, tarifaDeTexto, tarifaDeCsv, tarifaDeXlsx, tarifaDePdf, emparejarTarifa, precioUnidad, articulosNoche, numero } from "./stockNoche.js";
 let n = 0; const ok = (name, f) => { f(); n++; console.log("✓", name); };
 const id = (t) => reconocer(t).producto?.id || null;
 
@@ -159,4 +159,40 @@ ok("lo consumido usa el precio de la noche, nunca el del catálogo", () => {
   assert.equal(fb.sinPrecio, true);                                   // sin precio de la noche: no coge los 5 € del catálogo
   assert.equal(consumoPorArticulo({ articulos, movimientos, lineas }).filas.find(f => f.a.id === "b").precio, 5);  // sin modo sala, como siempre
 });
+
+{
+  const nombres = ["Ginebra Larios 1 L", "Ginebra Larios 12", "Ginebra Larios Rosé 70 cl", "Ginebra Tanqueray", "Jägermeister 70 cl", "Ron Brugal Añejo", "Ron Brugal Extra Viejo", "Ron Negrita 70 cl",
+    "Tequila", "Tequila de fresa", "Tequila Maxica Fresa 70 cl", "Vodka Eristoff", "Whisky Ballantine's 70 cl", "Coca-Cola 2 L PET", "Coca-Cola 237 ml retornable", "Schweppes Tónica 1 L PET", "Schweppes Tónica 200 ml", "Tónica",
+    "Fanta Naranja 2 L PET", "Fanta Naranja 237 ml retornable", "Red Bull"];
+  const arts = nombres.map((n, i) => ({ id: "a" + i, nombre: n, familia: /coca|fanta|schweppes|t[oó]nica/i.test(n) ? "refresco" : /red bull/i.test(n) ? "energetica" : "destilado", unidad: "botella", porCaja: 1 }));
+  const enNoche = new Set(arts.map(a => a.id));
+  const cruza = (t) => cruzarConNoche(t, { articulos: arts, enNoche }).map(f => [f.unidades, f.articuloId ? arts.find(a => a.id === f.articuloId).nombre : "?", f.candidatos.length]);
+  ok("mensaje de WhatsApp: cruza cada bebida con la de la noche sin el nombre exacto", () => {
+    assert.deepEqual(cruza("3 jagger\n2 negrita\n1 extra viejo\n2 ballantains\n1 eristof\n2 tanqueray\n1 larios 12\n1 larios rose"), [
+      [3, "Jägermeister 70 cl", 0], [2, "Ron Negrita 70 cl", 0], [1, "Ron Brugal Extra Viejo", 0], [2, "Whisky Ballantine's 70 cl", 0], [1, "Vodka Eristoff", 0], [2, "Ginebra Tanqueray", 0], [1, "Ginebra Larios 12", 0], [1, "Ginebra Larios Rosé 70 cl", 0]]);
+  });
+  ok("mensaje: nunca mezcla; si puede ser dos bebidas, pregunta (y el tamaño escrito decide)", () => {
+    const [cocas, fanta, ron] = cruza("5 cocacolas\n2 fanta naranja\n1 ron");
+    assert.equal(cocas[1], "?"); assert.equal(cocas[2], 2);
+    assert.equal(fanta[1], "?"); assert.equal(ron[1], "?"); assert.ok(ron[2] >= 3);
+    assert.deepEqual(cruza("2 coca cola grande\n3 cocas pequeñas\n1 schweppes 1l\n2 tonica schweppes 200\n4 fanta naranja 2l"), [
+      [2, "Coca-Cola 2 L PET", 0], [3, "Coca-Cola 237 ml retornable", 0], [1, "Schweppes Tónica 1 L PET", 0], [2, "Schweppes Tónica 200 ml", 0], [4, "Fanta Naranja 2 L PET", 0]]);
+    assert.deepEqual(cruza("1 tequila\n2 tequila fresa\n1 maxica"), [[1, "Tequila", 0], [2, "Tequila de fresa", 0], [1, "Tequila Maxica Fresa 70 cl", 0]]);
+  });
+  ok("mensaje: se salta «Barra 1:» y suma la misma bebida de varias barras", () => {
+    const fs = cruzarConNoche("Barra 1:\n3 negrita\n2,5 jagger\nBarra 2\n1 negrita\n0 tanqueray", { articulos: arts, enNoche });
+    assert.equal(fs.length, 4);
+    const sum = Object.fromEntries(sumarPorArticulo(fs).map(x => [arts.find(a => a.id === x.articuloId).nombre, x.unidades]));
+    assert.equal(sum["Ron Negrita 70 cl"], 4); assert.equal(sum["Jägermeister 70 cl"], 2.5);
+  });
+  ok("mensaje: lo elegido a mano antes en esta fiesta se respeta", () => {
+    const fs = cruzarConNoche("2 la buena", { articulos: arts, enNoche, alias: { "la buena": "a7" } });
+    assert.equal(fs[0].articuloId, "a7");
+  });
+  ok("inicial + reposición: se ven por separado y lo anulado no cuenta", () => {
+    const E = entradasNoche([{ id: "1", tipo: "entrada", articuloId: "x", cantidad: 10 }, { id: "2", tipo: "entrada", origen: "reposicion", articuloId: "x", cantidad: 3 },
+      { id: "3", tipo: "entrada", origen: "reposicion", articuloId: "x", cantidad: 5 }, { id: "4", tipo: "anulacion", anulaId: "3", articuloId: "x" }, { id: "5", tipo: "merma", articuloId: "x", cantidad: 1 }]);
+    assert.deepEqual(E.x, { inicial: 10, repuesto: 3, total: 13, devuelto: 0, merma: 1, interno: 0 });
+  });
+}
 console.log(`\n${n} pruebas del catálogo de la noche OK`);

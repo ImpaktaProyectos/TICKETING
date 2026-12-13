@@ -6,10 +6,10 @@ import React, { useMemo, useState } from "react";
 import * as crm from "./crmdb";
 import { money, parseImporte, C, Icon, Tile, Badge, Head, Sheet, Field, MoneyInput, useIsMobile } from "./ui";
 import { Vacio, Switch } from "./Ingresos";
-import { famInfo, uniTxt, num, IVA_FAMILIA, articuloDesdeLinea, compararArticulos } from "./stockModelo";
+import { famInfo, uniTxt, num, IVA_FAMILIA, articuloDesdeLinea, compararArticulos, entradasNoche, ordenarPorBebida, buscaArticulo } from "./stockModelo";
 import { leerPdf } from "./facturaPdf";
 import { normalizar, nombreLibre, buscarProductos, reconocer } from "./marcas";
-import { interpretarLista, tarifaDeTexto, tarifaDeCsv, tarifaDeXlsx, tarifaDePdf, emparejarTarifa, precioUnidad, articulosNoche } from "./stockNoche";
+import { cruzarConNoche, sumarPorArticulo, interpretarLista, tarifaDeTexto, tarifaDeCsv, tarifaDeXlsx, tarifaDePdf, emparejarTarifa, precioUnidad, articulosNoche } from "./stockNoche";
 
 const QUIEN = "Admin";
 const CONF = { alta: ["Seguro", "var(--green)"], media: ["¿Es este?", "var(--amber)"], duda: ["Elige cuál", "var(--amber)"], nueva: ["Nuevo", "var(--accent)"], fuera: ["No está en el stock", "var(--muted)"] };
@@ -312,6 +312,126 @@ export function ImportarPrecios({ modo, ev, d, busy, run, sala, guardarSala, onC
           </div>); })}
         {repetidos.length > 0 && <div style={{ fontSize: 12.5, color: "var(--red)", fontWeight: 700, marginTop: 8 }}>Hay productos elegidos en dos líneas: deja solo una.</div>}
       </>)}
+    </Sheet>
+  );
+}
+
+/* ===================== PEGAR MENSAJE: REPOSICIÓN O RECUENTO FINAL ===================== */
+// Se pega el mensaje de WhatsApp tal cual. Cada línea se cruza con las bebidas de ESTA fiesta; lo dudoso se pregunta,
+// y cualquier fila se puede cambiar a mano. Varias líneas de la misma bebida se suman (barra 1 + barra 2).
+//  · reposicion: cada bebida se apunta como Reposición (suma al stock igual que una entrada)
+//  · final: lo que queda de cada bebida va al recuento final (sustituye lo contado, o se suma si se elige)
+export function PegarNoche({ modo, ev, d, busy, run, sala, guardarSala, onClose }) {
+  const isMobile = useIsMobile();
+  const final = modo === "final";
+  const [texto, setTexto] = useState("");
+  const [filas, setFilas] = useState(null);
+  const [elegir, setElegir] = useState(null);
+  const [sumar, setSumar] = useState(false);
+  const [sesion] = useState(nuevoId);
+  const E = useMemo(() => entradasNoche(d.movimientos), [d.movimientos]);
+  const lineaDe = Object.fromEntries((d.lineas || []).map(l => [l.articuloId, l]));
+  const enNoche = useMemo(() => new Set([...Object.keys(E).filter(k => E[k].total > 0), ...(d.lineas || []).map(l => l.articuloId)]), [E, d.lineas]);
+  const activos = d.articulos.filter(a => a.activo || enNoche.has(a.id));
+  const artDe = (id) => d.articulos.find(a => a.id === id);
+  const leer = () => setFilas(cruzarConNoche(texto, { articulos: activos, enNoche, alias: sala?.alias || {} }).map(f => ({ ...f, quitar: false, tocado: false })));
+  const set = (i, v) => setFilas(fs => fs.map((f, j) => j === i ? { ...f, ...v } : f));
+  // Elegir a mano: esa línea y las demás sin resolver escritas igual («negrita» en la barra 1 y en la 2)
+  const elegirArt = (i, a) => setFilas(fs => { const clave = normalizar(fs[i].nombre); return fs.map((f, j) => {
+    if (j !== i && (f.articuloId || normalizar(f.nombre) !== clave)) return f;
+    const cajaDe = f.cajas ? (a.porCaja > 1 ? a.porCaja : f.cajaDe) : 1;
+    return { ...f, articuloId: a.id, nombreNuevo: a.nombre, confianza: "alta", tocado: true, fueraNoche: !enNoche.has(a.id), cajaDe, unidades: f.cantidad != null ? Math.round(f.cantidad * cajaDe * 1000) / 1000 : null };
+  }); });
+  const vivas = (filas || []).filter(f => !f.quitar);
+  const listas = vivas.filter(f => f.articuloId && f.unidades != null && (final ? f.unidades >= 0 : f.unidades > 0));
+  const sinResolver = vivas.filter(f => !f.articuloId || f.unidades == null || (!final && !(f.unidades > 0)));
+  const porArt = sumarPorArticulo(listas.map(f => ({ ...f, unidades: final && f.unidades === 0 ? 0.0000001 : f.unidades }))).map(x => ({ ...x, unidades: Math.round(x.unidades * 1000) / 1000 }));
+  const sellado = d.conteo?.estado === "sellado";
+
+  const guardar = async () => {
+    const ok = await run(async () => {
+      const alias = {};
+      if (final) {
+        const c = await crm.asegurarConteo(ev.id);
+        if (c.estado === "sellado") { const e = new Error("El recuento ya está sellado: reábrelo para cambiarlo."); e.mostrar = true; throw e; }
+        for (const x of porArt) {
+          const antes = sumar ? (lineaDe[x.articuloId]?.total || 0) : 0;
+          const total = Math.round((antes + x.unidades) * 1000) / 1000;
+          const sueltas = Math.floor(total + 1e-9), abierta = Math.round((total - sueltas) * 1000) / 1000;
+          await crm.saveLinea(c.id, x.articuloId, { cajas: 0, sueltas, abierta, total }, QUIEN);
+        }
+      } else {
+        for (const f of listas) await crm.addMovimiento({ eventoId: ev.id, articuloId: f.articuloId, tipo: "reposicion", cantidad: f.unidades, cajas: f.cajas ? f.cantidad : null, nota: `Pegado: ${f.texto}`.slice(0, 300), creadoPor: QUIEN, clave: `repo-${sesion}-${f.i}` });
+      }
+      listas.forEach(f => { if (f.tocado) alias[normalizar(f.nombre)] = f.articuloId; });
+      if (sala && guardarSala && Object.keys(alias).length) await guardarNoche(sala, guardarSala, { alias });
+    }, final ? `Recuento final: ${porArt.length} ${porArt.length === 1 ? "bebida contada" : "bebidas contadas"}` : `Reposición apuntada: ${listas.length} ${listas.length === 1 ? "línea" : "líneas"}`);
+    if (ok) onClose();
+  };
+
+  const titulo = final ? "Pegar recuento final" : "Pegar reposición";
+  const n = final ? porArt.length : listas.length;
+  return (
+    <Sheet title={titulo} onClose={onClose}
+      footer={filas
+        ? <div style={{ display: "flex", gap: 8 }}><button onClick={() => setFilas(null)} style={{ ...C.btnGhost, minHeight: 52 }}>Editar texto</button><button disabled={!n || busy || (final && sellado)} onClick={guardar} style={{ ...C.btnPrimary, flex: 1, minHeight: 52, fontSize: 16, opacity: n && !busy && !(final && sellado) ? 1 : .45 }}>{busy ? "Guardando…" : final ? `Guardar ${n} ${n === 1 ? "bebida" : "bebidas"}` : `Reponer ${n} ${n === 1 ? "línea" : "líneas"}`}</button></div>
+        : <button disabled={!texto.trim()} onClick={leer} style={{ ...C.btnPrimary, width: "100%", minHeight: 52, fontSize: 16, opacity: texto.trim() ? 1 : .45 }}><Icon n="search" s={18} />Leer el mensaje</button>}>
+      {final && sellado && <div style={{ ...C.panel, borderColor: "var(--amber)", color: "var(--amber)", fontWeight: 700, marginBottom: 10 }}>El recuento está sellado. Reábrelo en «Recuento final» para cambiarlo.</div>}
+      {!filas ? (<>
+        <div style={{ fontSize: 13.5, color: "var(--muted)", marginBottom: 10, lineHeight: 1.5 }}>{final
+          ? <>Pega el mensaje con lo que queda, tal cual: «3 negrita, 2,5 jagger, 12 cocas pequeñas». Si escribís cada barra por separado, se suman. Las botellas abiertas con decimales: 0,5 es media.</>
+          : <>Pega el mensaje de lo que habéis metido en las barras, tal cual: «2 negrita, 1 caja red bull, 6 cocas». No hace falta escribir el nombre exacto: se cruza con las bebidas de esta noche y, si hay duda, te pregunta.</>}</div>
+        <textarea value={texto} onChange={e => setTexto(e.target.value)} rows={isMobile ? 9 : 12} placeholder={final ? "Barra 1\n3 negrita\n2,5 jagger\n12 cocas pequeñas" : "2 negrita\n3 jagger\n1 caja red bull\n6 cocas"} style={{ ...C.input, fontSize: 16, lineHeight: 1.5, resize: "vertical", fontFamily: "inherit" }} autoFocus />
+      </>) : (<>
+        <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 8 }}>Revisa antes de guardar. En ámbar lo que es una suposición o una duda: toca la bebida para elegirla a mano.{sinResolver.length ? ` ${sinResolver.length} sin resolver no se guardarán.` : ""}</div>
+        {final && Object.keys(lineaDe).length > 0 && <label style={{ ...C.toggleRow, marginBottom: 10 }}><span><b style={{ display: "block" }}>Sumar a lo que ya estaba contado</b><span style={{ fontSize: 12, color: "var(--muted)", fontWeight: 600 }}>{sumar ? "Se suma (por ejemplo, otra barra)" : "Lo pegado sustituye a lo contado"}</span></span><Switch on={sumar} onClick={() => setSumar(x => !x)} /></label>}
+        {filas.map((f, i) => { const a = f.articuloId ? artDe(f.articuloId) : null; const e = a ? E[a.id] : null; const l = a ? lineaDe[a.id] : null; const duda = !a; return (
+          <div key={i} style={{ padding: "10px 0", borderBottom: "1px solid var(--line)", opacity: f.quitar ? .4 : 1 }}>
+            <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 4 }}>«{f.texto}»</div>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <input inputMode="decimal" aria-label="Cantidad" value={f.cantidad == null ? "" : String(f.cantidad).replace(".", ",")} disabled={f.quitar}
+                onChange={ev2 => { const q = ev2.target.value === "" ? null : parseImporte(ev2.target.value.replace(/[^\d.,]/g, "").slice(0, 7)); set(i, { cantidad: q, unidades: q != null ? Math.round(q * f.cajaDe * 1000) / 1000 : null }); }}
+                style={{ ...C.input, width: 70, minHeight: 44, textAlign: "right", fontWeight: 900, fontSize: 17, padding: "8px 10px", flexShrink: 0 }} />
+              <button disabled={f.quitar} onClick={() => setElegir(i)} style={{ flex: 1, minWidth: 0, minHeight: 44, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "6px 10px", borderRadius: 12, cursor: "pointer", textAlign: "left",
+                border: `1px solid ${f.confianza === "alta" && !duda ? "var(--line)" : "var(--amber)"}`, background: "var(--surface2)", color: "var(--text)" }}>
+                <b style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{duda ? "¿Cuál es?" : a.nombre}</b>
+                {f.tocado ? <Badge c="var(--green)">Elegido</Badge> : <Conf k={duda ? "duda" : f.confianza} />}
+              </button>
+              <button onClick={() => set(i, { quitar: !f.quitar })} aria-label={f.quitar ? "Volver a incluir" : "Quitar esta línea"} style={{ ...C.btnSm, width: 44, justifyContent: "center", padding: 0, flexShrink: 0 }}><Icon n={f.quitar ? "refresh" : "x"} s={16} /></button>
+            </div>
+            {!f.quitar && duda && f.candidatos?.length > 0 && <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6 }}>{f.candidatos.slice(0, 6).map(c => <button key={c.id} onClick={() => elegirArt(i, c)} style={{ ...C.btnSm, minHeight: 44 }}>{c.nombre}</button>)}</div>}
+            {!f.quitar && f.cajas && <div style={{ fontSize: 12, color: f.confirmarCaja ? "var(--amber)" : "var(--muted)", fontWeight: 700, marginTop: 4 }}>{f.cantidad} {f.cantidad === 1 ? "caja" : "cajas"} × {f.cajaDe} = {f.unidades != null ? num(f.unidades) : "—"}{f.confirmarCaja ? " · comprueba cuántas trae cada caja" : ""}</div>}
+            {!f.quitar && a && !final && <div style={{ fontSize: 12.5, marginTop: 4, color: "var(--muted)" }}>Stock inicial <b style={{ color: "var(--text)" }}>{num(e?.inicial || 0)}</b>{e?.repuesto ? <> + repuesto <b style={{ color: "var(--text)" }}>{num(e.repuesto)}</b></> : ""} + ahora <b style={{ color: "#14b8a6" }}>{f.unidades != null ? num(f.unidades) : "—"}</b> = <b style={{ color: "var(--text)" }}>{num((e?.total || 0) + (f.unidades || 0))} {uniTxt(a.unidad, 2)}</b></div>}
+            {!f.quitar && a && final && <div style={{ fontSize: 12.5, marginTop: 4, color: "var(--muted)" }}>{l ? <>Ya contado <b style={{ color: "var(--text)" }}>{num(l.total)}</b> · {sumar ? "se suma" : "se sustituye"}</> : "Sin contar todavía"}</div>}
+            {!f.quitar && a && f.fueraNoche && <div style={{ fontSize: 12, color: "var(--amber)", fontWeight: 700, marginTop: 4 }}>No estaba en el stock de esta noche: comprueba que es esta bebida.</div>}
+            {!f.quitar && f.unidades == null && <div style={{ fontSize: 12, color: "var(--amber)", fontWeight: 700, marginTop: 4 }}>Falta la cantidad.</div>}
+          </div>); })}
+        {final && porArt.some(x => x.lineas.length > 1) && <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 8 }}>Se suman: {porArt.filter(x => x.lineas.length > 1).map(x => `${x.nombre} (${x.lineas.map(f => num(f.unidades)).join(" + ")} = ${num(x.unidades)})`).join(" · ")}</div>}
+      </>)}
+      {elegir != null && <ElegirBebida texto={filas[elegir].nombre} articulos={activos} enNoche={enNoche} candidatos={filas[elegir].candidatos || []} onClose={() => setElegir(null)} onElegir={(a) => { elegirArt(elegir, a); setElegir(null); }} />}
+    </Sheet>
+  );
+}
+
+// Elegir a mano la bebida de una línea: primero las dudas, luego las de esta noche y después el resto del catálogo
+function ElegirBebida({ texto, articulos, enNoche, candidatos, onClose, onElegir }) {
+  const [q, setQ] = useState("");
+  const ids = new Set(candidatos.map(c => c.id));
+  const lista = ordenarPorBebida(articulos.filter(a => !ids.has(a.id) && buscaArticulo(a, q)));
+  const deNoche = lista.filter(a => enNoche.has(a.id)), resto = lista.filter(a => !enNoche.has(a.id));
+  const fila = (a, marca) => { const fam = famInfo(a.familia); return (
+    <button key={a.id} onClick={() => onElegir(a)} style={{ ...C.row, width: "100%", background: "none", border: "none", borderBottom: "1px solid var(--line)", cursor: "pointer", color: "var(--text)", textAlign: "left", alignItems: "center", minHeight: 52 }}>
+      <span style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}><Tile n={fam.i} c={fam.c} s={32} /><b style={{ minWidth: 0 }}>{a.nombre}</b></span>
+      {marca}
+    </button>); };
+  return (
+    <Sheet title="¿Qué bebida es?" onClose={onClose}>
+      <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 8 }}>Escrito: <b style={{ color: "var(--text)" }}>{texto}</b></div>
+      <input value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar: negrita, larios 12, tónica…" aria-label="Buscar bebida" style={{ ...C.input, minHeight: 48, fontSize: 16, marginBottom: 10 }} />
+      {candidatos.length > 0 && !q && <><div style={{ ...C.label, margin: "4px 0" }}>Puede ser</div>{candidatos.map(a => fila(a, <Badge c="var(--amber)">Posible</Badge>))}</>}
+      {deNoche.length > 0 && <><div style={{ ...C.label, margin: "12px 0 4px" }}>De esta noche</div>{deNoche.map(a => fila(a, <Badge c="var(--green)">De esta noche</Badge>))}</>}
+      {resto.length > 0 && <><div style={{ ...C.label, margin: "12px 0 4px" }}>Resto del catálogo</div>{resto.slice(0, 40).map(a => fila(a, <Icon n="right" s={16} c="var(--muted)" />))}</>}
+      {!lista.length && !candidatos.length && <div style={{ padding: 16, textAlign: "center", color: "var(--muted)", fontSize: 13 }}>Nada con esa búsqueda. Si es una bebida nueva, créala en el catálogo.</div>}
     </Sheet>
   );
 }

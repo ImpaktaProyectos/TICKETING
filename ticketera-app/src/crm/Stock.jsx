@@ -5,9 +5,9 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import * as crm from "./crmdb";
 import { money, r2, parseImporte, fechaCorta, useIsMobile, C, Icon, Tile, Badge, Seg, Head, Sheet, Field, IconGrid, MoneyInput } from "./ui";
 import { Vacio, Switch } from "./Ingresos";
-import { repartoSobrante, FAMILIAS, famInfo, UNIDADES, uniTxt, TIPOS_MOV, tipoInfo, claseMov, agruparPorBebida, ordenarPorBebida, buscaArticulo, compararArticulos, stockCfg, num, medidaTxt, cantTxt, factor, formato, materialDe, FORMATOS_TIPICOS, sugerirReceta, recetaTxt, calcularStock, CATALOGO_MONTEAGUDO, cuentasPedido, mezclaDe, normalizarMezcla, recomendarMezcla, botellasPorMezcla, costeMlMezcla, propuestaDevolucion, consumoPorArticulo } from "./stockModelo";
+import { repartoSobrante, FAMILIAS, famInfo, UNIDADES, uniTxt, TIPOS_MOV, tipoInfo, claseMov, agruparPorBebida, ordenarPorBebida, buscaArticulo, compararArticulos, entradasNoche, stockCfg, num, medidaTxt, cantTxt, factor, formato, materialDe, FORMATOS_TIPICOS, sugerirReceta, recetaTxt, calcularStock, CATALOGO_MONTEAGUDO, cuentasPedido, mezclaDe, normalizarMezcla, recomendarMezcla, botellasPorMezcla, costeMlMezcla, propuestaDevolucion, consumoPorArticulo } from "./stockModelo";
 import { SubirFactura, Documentos, Sobrante, Almacen, TraerAlmacen, useAlmacen, CuentasPedido } from "./StockDocs";
-import { CatalogoNoche, PegarStock, Accion, PrecioNoche } from "./StockNoche";
+import { CatalogoNoche, PegarStock, PegarNoche, Accion, PrecioNoche } from "./StockNoche";
 import { articulosNoche } from "./stockNoche";
 
 const QUIEN = "Admin";
@@ -252,10 +252,12 @@ function Entradas({ ev, d, S, busy, run, isMobile, ir, alm, recargarAlm, onRecar
   const [pegar, setPegar] = useState(false);
   const [subir, setSubir] = useState(false);
   const [traer, setTraer] = useState(false);
+  const [pegarRepo, setPegarRepo] = useState(false);
   const enAlmacen = alm ? d.articulos.filter(a => (alm.saldo[a.id] || 0) > 0.0001).length : 0;
   const [filtro, setFiltro] = useState("todos");
   const [q, setQ] = useState("");
-  const [vista, setVista] = useState("bebida");
+  const [vista, setVista] = useState("totales");
+  const E = useMemo(() => entradasNoche(d.movimientos), [d.movimientos]);
   const artById = Object.fromEntries(d.articulos.map(a => [a.id, a]));
   const anulados = new Set(d.movimientos.filter(m => m.tipo === "anulacion").map(m => m.anulaId));
   const lista = d.movimientos.filter(m => m.tipo !== "anulacion" && (filtro === "todos" || claseMov(m) === filtro));
@@ -292,18 +294,32 @@ function Entradas({ ev, d, S, busy, run, isMobile, ir, alm, recargarAlm, onRecar
           <span style={{ minWidth: 0 }}><span style={{ display: "block", fontWeight: 900, fontSize: 14 }}>{t.t}</span><span style={{ display: "block", fontSize: 12, opacity: .8, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: repo ? "normal" : "nowrap" }}>{SUB_TIPO[t.k]}</span></span>
         </button>); })}
     </div>
+    <button onClick={() => setPegarRepo(true)} style={{ ...C.btnGhost, width: "100%", minHeight: 50, borderColor: "color-mix(in srgb, #14b8a6 55%, var(--line))" }}><Icon n="clipboard" s={17} />Pegar reposición (mensaje de WhatsApp)</button>
     <Documentos ev={ev} d={d} busy={busy} run={run} onRecargarCRM={onRecargarCRM} />
     <section style={C.panel}>
       <Head i="receipt" t="Apuntes del evento" sub="Toca el lápiz para cambiar un apunte (una más, una menos…) o anularlo. Nada se borra: el cambio queda en la lista." right={<b style={{ fontSize: 17 }}>{money(S.valorEntrada)}</b>} />
       {d.movimientos.length > 0 && <>
         <Buscar q={q} setQ={setQ} />
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 6 }}>
-          <Seg size="sm" valor={vista} onChange={setVista} opciones={[{ k: "bebida", t: "Por bebida A–Z" }, { k: "hora", t: "Por hora" }]} />
+          <Seg size="sm" valor={vista} onChange={setVista} opciones={[{ k: "totales", t: "Totales" }, { k: "bebida", t: "Apuntes A–Z" }, { k: "hora", t: "Por hora" }]} />
         </div>
-        <div style={{ marginBottom: 6 }}><Seg size="sm" valor={filtro} onChange={setFiltro} opciones={[{ k: "todos", t: "Todos" }, ...TIPOS_MOV.map(t => ({ k: t.k, t: t.t }))]} /></div>
+        {vista !== "totales" && <div style={{ marginBottom: 6 }}><Seg size="sm" valor={filtro} onChange={setFiltro} opciones={[{ k: "todos", t: "Todos" }, ...TIPOS_MOV.map(t => ({ k: t.k, t: t.t }))]} /></div>}
       </>}
       {lista.length === 0 && <Vacio i="plus" t="Todavía no hay apuntes." sub="Empieza por la entrada de mercancía: lo que pone la factura o el albarán." />}
-      {(() => { const filaMov = m => { const a = artById[m.articuloId], t = tipoInfo(claseMov(m)), fam = famInfo(a?.familia), anul = anulados.has(m.id), sus = anul ? sustitutoDe(m.id) : null, orig = m.sustituyeId ? movPorId[m.sustituyeId] : null; return (
+      {vista === "totales" ? (() => {
+        // Por bebida: stock inicial + reposiciones = lo que ha entrado en la noche
+        const arts = d.articulos.filter(a => E[a.id] && (E[a.id].total > 0 || E[a.id].devuelto || E[a.id].merma || E[a.id].interno) && buscaArticulo(a, q));
+        if (!arts.length) return <Vacio i="search" t={q ? `Nada con «${q}».` : "Todavía no hay apuntes."} />;
+        return <PorBebida items={arts} render={(a) => { const e = E[a.id], fam = famInfo(a.familia); return (
+          <div key={a.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 0", borderTop: "1px solid var(--line)" }}>
+            <Tile n={fam.i} c={fam.c} s={34} />
+            <span style={{ minWidth: 0, flex: 1 }}>
+              <b style={{ display: "block" }}>{a.nombre}</b>
+              <span style={{ display: "block", fontSize: 12.5, color: "var(--muted)" }}>Inicial <b style={{ color: "var(--text)" }}>{num(e.inicial)}</b>{e.repuesto ? <> + repuesto <b style={{ color: "#14b8a6" }}>{num(e.repuesto)}</b></> : ""}{e.devuelto ? ` · devuelto ${num(e.devuelto)}` : ""}{e.merma ? ` · merma ${num(e.merma)}` : ""}{e.interno ? ` · interno ${num(e.interno)}` : ""}</span>
+            </span>
+            <span style={{ textAlign: "right", flexShrink: 0 }}><b style={{ display: "block", fontSize: 16 }}>{num(e.total)}</b><span style={{ fontSize: 11.5, color: "var(--muted)" }}>{uniTxt(a.unidad, e.total)}</span></span>
+          </div>); }} />;
+      })() : (() => { const filaMov = m => { const a = artById[m.articuloId], t = tipoInfo(claseMov(m)), fam = famInfo(a?.familia), anul = anulados.has(m.id), sus = anul ? sustitutoDe(m.id) : null, orig = m.sustituyeId ? movPorId[m.sustituyeId] : null; return (
         <div key={m.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 0", borderTop: "1px solid var(--line)", opacity: anul ? .5 : 1 }}>
           <Tile n={fam.i} c={fam.c} s={34} />
           <span style={{ minWidth: 0, flex: 1 }}>
@@ -319,6 +335,7 @@ function Entradas({ ev, d, S, busy, run, isMobile, ir, alm, recargarAlm, onRecar
         return vista === "hora" ? vis.map(filaMov) : <PorBebida items={vis} art={m => artById[m.articuloId]} render={filaMov} />; })()}
     </section>
     {subir && <SubirFactura ev={ev} d={d} busy={busy} run={run} pagoConsumo={!!sala} onClose={() => setSubir(false)} onAplicada={(conGasto) => { if (conGasto) onRecargarCRM?.(); }} />}
+    {pegarRepo && <PegarNoche modo="reposicion" ev={ev} d={d} busy={busy} run={run} sala={sala} guardarSala={guardarSala} onClose={() => setPegarRepo(false)} />}
     {traer && <TraerAlmacen ev={ev} d={d} alm={alm} busy={busy} run={run} onClose={() => setTraer(false)} onHecho={recargarAlm} />}
     {pegarSheet}
     {form && <MovForm tipo0={form.tipo} editar={form.editar} onAnular={form.editar ? async () => { const ok = await run(() => crm.anularMovimiento(form.editar, QUIEN), "Apunte anulado (queda en la lista tachado)"); if (ok) setForm(null); } : null} articulos={form.editar ? d.articulos.filter(a => a.id === form.editar.articuloId) : activos} busy={busy} onClose={() => setForm(null)}
@@ -659,6 +676,8 @@ function Recuento({ ev, d, S, busy, run, isMobile, ir, sala, guardarSala, Cn }) 
   const [fam, setFam] = useState("");
   const [q, setQ] = useState("");
   const [extra, setExtra] = useState(false);
+  const [pegarFin, setPegarFin] = useState(false);
+  const pegarFinSheet = pegarFin && <PegarNoche modo="final" ev={ev} d={d} busy={busy} run={run} sala={sala} guardarSala={guardarSala} onClose={() => setPegarFin(false)} />;
   const [confirmSellar, setConfirmSellar] = useState(false);
   const c = d.conteo;
   const lineaDe = Object.fromEntries(d.lineas.map(l => [l.articuloId, l]));
@@ -689,7 +708,9 @@ function Recuento({ ev, d, S, busy, run, isMobile, ir, sala, guardarSala, Cn }) 
       <div style={{ fontSize: 14, color: "var(--muted)", marginTop: 6, lineHeight: 1.5, maxWidth: 560 }}>Al cerrar el evento, cuenta lo que queda de cada artículo: cajas cerradas, botellas sueltas y la abierta (¼, ½ o ¾). No se enseña lo que debería haber, para que el recuento sea limpio.</div>
       <div style={{ fontSize: 13.5, marginTop: 12 }}><b>{lista.length}</b> {lista.length === 1 ? "artículo entró" : "artículos entraron"} en este evento.</div>
       <button disabled={busy || lista.length === 0} onClick={() => run(() => crm.empezarConteo(ev.id), "Recuento empezado")} style={{ ...C.btnPrimary, marginTop: 16, minHeight: 52, fontSize: 16, padding: "0 22px", opacity: lista.length ? 1 : .45 }}><Icon n="clipboard" s={18} />Empezar recuento</button>
+      {lista.length > 0 && <button disabled={busy} onClick={() => setPegarFin(true)} style={{ ...C.btnGhost, marginTop: 10, minHeight: 50, padding: "0 18px" }}><Icon n="clipboard" s={17} />O pega el mensaje con lo que queda</button>}
       {lista.length === 0 && <div style={{ fontSize: 12.5, color: "var(--amber)", marginTop: 10, fontWeight: 700 }}>Primero apunta las entradas de mercancía.</div>}
+      {pegarFinSheet}
     </section>
   );
   const pct = lista.length ? Math.round((lista.length - faltan.length) / lista.length * 100) : 0;
@@ -706,6 +727,7 @@ function Recuento({ ev, d, S, busy, run, isMobile, ir, sala, guardarSala, Cn }) 
     </section>
 
     <section style={C.panel}>
+      {!sellado && <button disabled={busy} onClick={() => setPegarFin(true)} style={{ ...C.btnGhost, width: "100%", minHeight: 50, marginBottom: 10 }}><Icon n="clipboard" s={17} />Pegar lo que queda (mensaje de WhatsApp)</button>}
       <Buscar q={q} setQ={setQ} />
       <div style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 8 }}>
         <button onClick={() => setFam("")} style={{ ...C.seg, ...(fam === "" ? C.segOn : {}) }}>Todos · {lista.length}</button>
@@ -728,6 +750,7 @@ function Recuento({ ev, d, S, busy, run, isMobile, ir, sala, guardarSala, Cn }) 
       </div>
     )}
 
+    {pegarFinSheet}
     {abierto && <ContarSheet a={abierto} linea={lineaDe[abierto.id]} busy={busy} onClose={() => setAbierto(null)}
       onSave={async (v, seguir) => { const ok = await run(() => crm.saveLinea(c.id, abierto.id, v, QUIEN), "Contado"); if (ok) setAbierto(seguir ? siguiente(abierto) : null); }}
       onQuitar={lineaDe[abierto.id] ? async () => { const ok = await run(() => crm.borrarLinea(c.id, abierto.id), "Vuelve a sin contar"); if (ok) setAbierto(null); } : null} />}
@@ -812,6 +835,7 @@ function Consumido({ ev, d, busy, run, isMobile, ir, sala, guardarSala, Cn, onRe
   const [precio, setPrecio] = useState(null);     // artículo al que se le pone precio
   const [quitarAlbaran, setQuitarAlbaran] = useState(true);
   const [qc, setQc] = useState("");
+  const En = useMemo(() => entradasNoche(d.movimientos), [d.movimientos]);
   if (!sala || !Cn) return <section style={C.panel}><Vacio i="receipt" t="Solo para eventos en los que la bebida la pone la sala." sub="Elígelo arriba, en el resumen del stock." /></section>;
   const conIva = sala.conIva !== false;
   const aPagar = conIva ? Cn.conIva : Cn.base;
@@ -858,7 +882,7 @@ function Consumido({ ev, d, busy, run, isMobile, ir, sala, guardarSala, Cn, onRe
             <Tile n={fam.i} c={fam.c} s={36} />
             <span style={{ minWidth: 0 }}>
               <b style={{ display: "block", fontSize: 14.5 }}>{f.a.nombre}</b>
-              <span style={{ display: "block", fontSize: 12.5, color: "var(--muted)" }}>Entró {num(f.entro)}{f.devuelto ? ` · devuelto ${num(f.devuelto)}` : ""} · queda {f.final == null ? "sin contar" : num(f.final)}</span>
+              <span style={{ display: "block", fontSize: 12.5, color: "var(--muted)" }}>Entró {num(f.entro)}{En[f.a.id]?.repuesto ? ` (inicial ${num(En[f.a.id].inicial)} + repuesto ${num(En[f.a.id].repuesto)})` : ""}{f.devuelto ? ` · devuelto ${num(f.devuelto)}` : ""} · queda {f.final == null ? "sin contar" : num(f.final)}</span>
               {f.precios.length > 1 && <span style={{ display: "block", fontSize: 12, color: "var(--muted)" }}>Precio medio de sus albaranes ({f.precios.map(pTxt).join(" y ")})</span>}
             </span>
           </span>
