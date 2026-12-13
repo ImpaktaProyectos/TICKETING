@@ -28,6 +28,8 @@ export const COBROS = [
 export const cobroInfo = (k) => COBROS.find(c => c.k === k) || COBROS[0];
 export const usaEfectivo = (cobro) => cobro !== "datafono";
 export const usaDatafono = (cobro) => cobro !== "efectivo";
+// ¿Se contó la caja antes de cerrarla? (entonces al cerrar solo se pide lo que queda)
+export const conRecuento = (caja) => !!(caja && caja.contadoEn && caja.estado !== "cerrada");
 
 export const CAT_INGRESO_CAJA = "Barras sin tickets";
 export const refCaja = (id, metodo) => `caja:${id}:${metodo === "tarjeta" ? "tarjeta" : "efectivo"}`;
@@ -62,12 +64,15 @@ export function arqueoCaja(caja, movs = [], valores = null) {
   const beneficio = r2(recaudado - gastos);
   const quedaCajon = usaEfectivo(cobro) && contado != null ? r2(fondo + efectivo - salidas) : null;
   const pagadoDeMas = quedaCajon != null && quedaCajon < -0.004;
+  // Al cerrar después de un recuento: lo que queda de verdad frente a lo que debería quedar
+  const queda = usaEfectivo(cobro) ? num(v.queda !== undefined ? v.queda : caja.cierreEfectivo) : null;
+  const cuadreCaja = queda != null && quedaCajon != null ? r2(queda - quedaCajon) : null;
   const negativo = usaEfectivo(cobro) && contado != null && efectivo < 0;
   const descuadre = facturado == null || faltan.length ? null : r2(recaudado - facturado);
   // Lo que debería haber en el cajón si se sabe lo facturado (para orientar al contar)
   const esperadoCajon = facturado == null || !usaEfectivo(cobro) || datafono == null && usaDatafono(cobro) ? null
     : r2(fondo + facturado - tarjeta - gastos - retiradas);
-  return { cobro, fondo, contado, datafono, facturado, gastos, retiradas, salidas, antes, legado: usaEfectivo(cobro) && num(sa) == null, efectivo, tarjeta, recaudado, beneficio, quedaCajon, pagadoDeMas, descuadre, negativo, faltan, listo: !faltan.length && !negativo, esperadoCajon };
+  return { cobro, fondo, contado, datafono, facturado, gastos, retiradas, salidas, antes, legado: usaEfectivo(cobro) && num(sa) == null, efectivo, tarjeta, recaudado, beneficio, quedaCajon, pagadoDeMas, queda, cuadreCaja, descuadre, negativo, faltan, listo: !faltan.length && !negativo, esperadoCajon };
 }
 
 // Conteo de billetes y monedas: { "50": 3, "20": 7, … } → total en euros
@@ -138,7 +143,8 @@ export function resumenNoche({ cajas = [], movs = [], tpv = [] }) {
   const manual = cajas.map(c => ({ caja: c, a: arqueoCaja(c, movs) }));
   const cerr = manual.filter(x => x.caja.estado === "cerrada");
   const sum = (l, f) => r2(l.reduce((t, x) => t + f(x), 0));
-  const descs = [...cerr.filter(x => x.a.descuadre != null).map(x => x.a.descuadre), ...tpv.filter(t => t.descuadre != null).map(t => t.descuadre)];
+  // Descuadre de una caja: con lo facturado si se sabe; si no, lo que quedaba al cerrar frente a lo que debía quedar
+  const descs = [...cerr.map(x => x.a.descuadre != null ? x.a.descuadre : x.a.cuadreCaja).filter(d => d != null), ...tpv.filter(t => t.descuadre != null).map(t => t.descuadre)];
   return {
     sinTickets: { n: manual.length, cerradas: cerr.length, recaudado: sum(cerr, x => x.a.recaudado), efectivo: sum(cerr, x => x.a.efectivo), tarjeta: sum(cerr, x => x.a.tarjeta), gastos: sum(manual, x => x.a.gastos), retiradas: sum(manual, x => x.a.retiradas), beneficio: sum(cerr, x => x.a.beneficio) },
     conTickets: { n: tpv.length, cerradas: tpv.filter(t => t.cerrada).length, recaudado: sum(tpv, t => t.total), efectivo: sum(tpv, t => t.efectivo), tarjeta: sum(tpv, t => t.tarjeta) },

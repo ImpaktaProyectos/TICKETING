@@ -718,11 +718,12 @@ const cajaFrom = (c) => ({
   id: c.id, eventoId: c.evento_id, nombre: c.nombre, cobro: c.cobro, fondo: n(c.fondo),
   efectivo: c.efectivo != null ? n(c.efectivo) : null, datafono: c.datafono != null ? n(c.datafono) : null, facturado: c.facturado != null ? n(c.facturado) : null,
   nota: c.nota || "", estado: c.estado, cerradaEn: c.cerrada_en || null, cerradaPor: c.cerrada_por || "", orden: c.orden || 0, creadoEn: c.creado_en,
-  salidasAntes: c.salidas_antes != null ? n(c.salidas_antes) : null, billetes: c.billetes || null, contadoEn: c.contado_en || null, contadoPor: c.contado_por || "",
+  salidasAntes: c.salidas_antes != null ? n(c.salidas_antes) : null, cierreEfectivo: c.cierre_efectivo != null ? n(c.cierre_efectivo) : null, billetes: c.billetes || null, contadoEn: c.contado_en || null, contadoPor: c.contado_por || "",
 });
 const movCajaFrom = (m) => ({
   id: m.id, cajaId: m.caja_id, eventoId: m.evento_id, tipo: m.tipo, importe: n(m.importe), concepto: m.concepto || "", categoria: m.categoria || "",
   crmGastoId: m.crm_gasto_id || null, creadoEn: m.creado_en, creadoPor: m.creado_por || "", anulado: !!m.anulado, anuladoEn: m.anulado_en || null, anuladoPor: m.anulado_por || "",
+  sustituyeId: m.sustituye_id || null, apuntadoEn: m.apuntado_en || m.creado_en,
 });
 // Los avisos de la base de datos (caja cerrada, efectivo que no cuadra…) se enseñan tal cual
 const okCaja = (r) => {
@@ -778,7 +779,14 @@ export async function guardarRecuento(id, { efectivo, datafono, facturado, salid
     contado_por: String(por || "").trim().slice(0, 60) || null, actualizado_en: new Date().toISOString() };
   return cajaFrom(okCaja(await supabase.from("ticket_crm_cajas").update(row).eq("id", id).eq("estado", "abierta").select().single()));
 }
-export async function cerrarCaja(id, { efectivo, datafono, facturado, salidasAntes, por }) {
-  return okCaja(await supabase.rpc("ticket_crm_caja_cerrar", { p_caja: id, p_efectivo: v2(efectivo), p_datafono: v2(datafono), p_facturado: v2(facturado), p_salidas_antes: v2(salidasAntes), p_por: por || null }));
+export async function cerrarCaja(id, { efectivo, datafono, facturado, salidasAntes, queda, por }) {
+  return okCaja(await supabase.rpc("ticket_crm_caja_cerrar", { p_caja: id, p_efectivo: v2(efectivo), p_datafono: v2(datafono), p_facturado: v2(facturado), p_salidas_antes: v2(salidasAntes), p_queda: v2(queda), p_por: por || null }));
+}
+// Cambiar un pago: la base de datos anula el anterior y apunta el nuevo enlazado (queda el historial). nuevoId lo pone la app: reintentar no duplica
+export async function cambiarMovCaja({ id, nuevoId, importe, concepto, categoria, crmGastoId, por }) {
+  const imp = v2(importe);
+  if (!(imp > 0)) throw Object.assign(new Error("Pon el importe"), { mostrar: true });
+  return okCaja(await supabase.rpc("ticket_crm_caja_mov_cambiar", { p_id: id, p_nuevo: nuevoId, p_importe: imp, p_concepto: String(concepto || "").trim().slice(0, 120),
+    p_categoria: String(categoria || "").slice(0, 40), p_crm_gasto: crmGastoId || null, p_por: String(por || "").trim().slice(0, 60) || null }));
 }
 export async function reabrirCaja(id) { okCaja(await supabase.rpc("ticket_crm_caja_reabrir", { p_caja: id })); }

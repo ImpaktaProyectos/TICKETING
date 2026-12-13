@@ -146,4 +146,31 @@ ok("resumen de la noche: beneficio de las cajas cerradas", () => {
   assert.equal(R.sinTickets.recaudado, 150); assert.equal(R.sinTickets.beneficio, 40);
 });
 
+ok("contar → pagar → cerrar con lo que queda: cuadra al céntimo", () => {
+  // Contado: 1.261,50 en efectivo (con 200 de fondo) y 831,50 de datáfono; después se paga 345 a la gente
+  const c = caja({ fondo: 200, efectivo: 1261.5, datafono: 831.5, salidasAntes: 0, contadoEn: "2026-12-13T05:00:00Z" });
+  const ms = [mov({ importe: 105 }), mov({ importe: 190 }), mov({ importe: 50 })];
+  assert.equal(K.conRecuento(c), true);
+  const a = K.arqueoCaja(c, ms, { ...c, queda: 916.5 });
+  assert.equal(a.efectivo, 1061.5); assert.equal(a.recaudado, 1893); assert.equal(a.beneficio, 1548); assert.equal(a.quedaCajon, 916.5); assert.equal(a.cuadreCaja, 0);
+  assert.equal(K.arqueoCaja(c, ms, { ...c, queda: 906.5 }).cuadreCaja, -10);   // faltan 10
+  assert.equal(K.arqueoCaja(c, ms, { ...c, queda: 920 }).cuadreCaja, 3.5);      // sobran 3,50
+});
+ok("un pago cambiado o eliminado deja de contar (solo cuenta el vigente)", () => {
+  const ms = [mov({ id: "a", importe: 90, anulado: true }), mov({ id: "b", importe: 110, sustituyeId: "a" }), mov({ id: "c", importe: 30, anulado: true })];
+  const a = K.arqueoCaja(caja({ fondo: 0, efectivo: 120, datafono: 0, salidasAntes: 0, contadoEn: "x" }), ms, null);
+  assert.equal(a.gastos, 110); assert.equal(a.beneficio, 10); assert.equal(a.quedaCajon, 10);
+});
+ok("sin recuento: al cerrar se pone lo que queda y se suman los pagos (no hay descuadre inventado)", () => {
+  const c = caja({ fondo: 0 });
+  const a = K.arqueoCaja(c, [mov({ importe: 110 })], { fondo: 0, efectivo: 10, datafono: 0, salidasAntes: 110, queda: 10 });
+  assert.equal(a.recaudado, 120); assert.equal(a.beneficio, 10); assert.equal(a.cuadreCaja, 0);
+});
+ok("caja cerrada sin el efectivo final apuntado: no dice que sobra ni que falta", () => {
+  const a = K.arqueoCaja(caja({ estado: "cerrada", fondo: 0, efectivo: 660, datafono: 1164, salidasAntes: 0, contadoEn: "x" }), [mov({ importe: 670 })]);
+  assert.equal(a.cuadreCaja, null); assert.equal(a.recaudado, 1824); assert.equal(a.beneficio, 1154);
+  const R = K.resumenNoche({ cajas: [caja({ estado: "cerrada", fondo: 0, efectivo: 660, datafono: 1164, salidasAntes: 0 })], movs: [mov({ importe: 670 })] });
+  assert.equal(R.descuadre, null);
+});
+
 console.log(`\n${n} pruebas de cajas OK`);
