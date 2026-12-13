@@ -14,6 +14,8 @@
 //   recaudado          = efectivo que ha entrado + tarjeta      → es lo que entra en Ingresos
 //   beneficio          = recaudado − gastos pagados de la caja  (las retiradas no son gasto)
 //   queda en el cajón  = fondo + efectivo que ha entrado − gastos − retiradas
+//   efectivo que queda = lo contado al cerrar (si se contó) o, si no, «queda en el cajón»
+//                        (negativo = se pagó más efectivo del que entró en esa caja)
 //   descuadre          = recaudado − facturado (solo si se sabe lo facturado; si no, «sin dato para comparar»)
 // Los gastos de la caja cuentan en Gastos; las retiradas no son gasto (el dinero sigue siendo del evento).
 
@@ -72,7 +74,9 @@ export function arqueoCaja(caja, movs = [], valores = null) {
   // Lo que debería haber en el cajón si se sabe lo facturado (para orientar al contar)
   const esperadoCajon = facturado == null || !usaEfectivo(cobro) || datafono == null && usaDatafono(cobro) ? null
     : r2(fondo + facturado - tarjeta - gastos - retiradas);
-  return { cobro, fondo, contado, datafono, facturado, gastos, retiradas, salidas, antes, legado: usaEfectivo(cobro) && num(sa) == null, efectivo, tarjeta, recaudado, beneficio, quedaCajon, pagadoDeMas, queda, cuadreCaja, descuadre, negativo, faltan, listo: !faltan.length && !negativo, esperadoCajon };
+  // Efectivo que queda en la caja: lo contado al cerrar si se contó; si no, lo que sale de las cuentas
+  const quedaEfectivo = !usaEfectivo(cobro) ? null : queda != null ? r2(queda) : quedaCajon;
+  return { cobro, fondo, contado, datafono, facturado, gastos, retiradas, salidas, antes, quedaEfectivo, legado: usaEfectivo(cobro) && num(sa) == null, efectivo, tarjeta, recaudado, beneficio, quedaCajon, pagadoDeMas, queda, cuadreCaja, descuadre, negativo, faltan, listo: !faltan.length && !negativo, esperadoCajon };
 }
 
 // Conteo de billetes y monedas: { "50": 3, "20": 7, … } → total en euros
@@ -141,12 +145,15 @@ export function comprobarCajas(cajas = [], movs = [], ingresos = []) {
 // Resumen de la noche: todas las cajas juntas
 export function resumenNoche({ cajas = [], movs = [], tpv = [] }) {
   const manual = cajas.map(c => ({ caja: c, a: arqueoCaja(c, movs) }));
+  // Cajas con efectivo ya contado (cerradas o contadas): de ellas se sabe cuánto efectivo queda
+  const conEfectivo = manual.filter(x => x.a.quedaEfectivo != null && (x.caja.estado === "cerrada" || x.caja.contadoEn));
   const cerr = manual.filter(x => x.caja.estado === "cerrada");
   const sum = (l, f) => r2(l.reduce((t, x) => t + f(x), 0));
   // Descuadre de una caja: con lo facturado si se sabe; si no, lo que quedaba al cerrar frente a lo que debía quedar
   const descs = [...cerr.map(x => x.a.descuadre != null ? x.a.descuadre : x.a.cuadreCaja).filter(d => d != null), ...tpv.filter(t => t.descuadre != null).map(t => t.descuadre)];
   return {
-    sinTickets: { n: manual.length, cerradas: cerr.length, recaudado: sum(cerr, x => x.a.recaudado), efectivo: sum(cerr, x => x.a.efectivo), tarjeta: sum(cerr, x => x.a.tarjeta), gastos: sum(manual, x => x.a.gastos), retiradas: sum(manual, x => x.a.retiradas), beneficio: sum(cerr, x => x.a.beneficio) },
+    sinTickets: { n: manual.length, cerradas: cerr.length, recaudado: sum(cerr, x => x.a.recaudado), efectivo: sum(cerr, x => x.a.efectivo), tarjeta: sum(cerr, x => x.a.tarjeta), gastos: sum(manual, x => x.a.gastos), retiradas: sum(manual, x => x.a.retiradas), beneficio: sum(cerr, x => x.a.beneficio),
+      quedaEfectivo: conEfectivo.length ? sum(conEfectivo, x => x.a.quedaEfectivo) : null, cajasEfectivo: conEfectivo.length, fondo: sum(conEfectivo, x => x.a.fondo) },
     conTickets: { n: tpv.length, cerradas: tpv.filter(t => t.cerrada).length, recaudado: sum(tpv, t => t.total), efectivo: sum(tpv, t => t.efectivo), tarjeta: sum(tpv, t => t.tarjeta) },
     total: r2(sum(cerr, x => x.a.recaudado) + sum(tpv, t => t.total)),
     descuadre: descs.length ? r2(descs.reduce((t, d) => t + d, 0)) : null,

@@ -77,13 +77,15 @@ export function Cajas({ ev, sales, closures, esInvitacion, socios = [], gastosCR
             ? <Mini l="Beneficio sin tickets" v={money(R.sinTickets.beneficio)} c={colorBen(R.sinTickets.beneficio)} />
             : <Mini l="Descuadre" v={signo(R.descuadre)} c={colorDesc(R.descuadre)} />}
         </div>
+        {R.sinTickets.quedaEfectivo != null && <QuedaEfectivo total v={R.sinTickets.quedaEfectivo}
+          sub={`${R.sinTickets.cajasEfectivo === cajas.length ? "Todas las cajas" : `${R.sinTickets.cajasEfectivo} de ${cajas.length} cajas (las contadas o cerradas)`}${R.sinTickets.fondo > 0.004 ? ` · incluye ${money(R.sinTickets.fondo)} de fondo` : ""}`} />}
         {cajas.length > 0 && <div style={{ marginTop: 12, display: "flex", flexDirection: "column", gap: 6 }}>
           {cajas.map((c, i) => { const col = colorCaja(i); const a = arqueoCaja(c, movs); const ver = c.estado === "cerrada" || conRecuento(c); return (
             <div key={c.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 12px", borderRadius: 12, background: `color-mix(in srgb, ${col} 12%, var(--surface2))`, border: `1px solid color-mix(in srgb, ${col} 40%, var(--line))` }}>
               <span style={{ width: 10, height: 10, borderRadius: 99, background: col, flexShrink: 0 }} />
               <span style={{ flex: 1, minWidth: 0 }}>
                 <b style={{ display: "block", fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.nombre}</b>
-                <span style={{ fontSize: 12, color: "var(--muted)" }}>{c.estado === "cerrada" ? "Cerrada" : conRecuento(c) ? "Contada" : "Abierta"}{ver ? ` · entró ${money(a.recaudado)} · pagos ${money(a.gastos)}` : ""}</span>
+                <span style={{ fontSize: 12, color: "var(--muted)" }}>{c.estado === "cerrada" ? "Cerrada" : conRecuento(c) ? "Contada" : "Abierta"}{ver ? ` · entró ${money(a.recaudado)} · pagos ${money(a.gastos)}` : ""}{ver && a.quedaEfectivo != null ? ` · queda ${money(a.quedaEfectivo)} en efectivo` : ""}</span>
               </span>
               <b style={{ fontSize: 15, flexShrink: 0, color: ver ? colorBen(a.beneficio) : "var(--muted)" }}>{ver ? money(a.beneficio) : "—"}</b>
             </div>); })}
@@ -176,6 +178,20 @@ const Mini = ({ l, v, c }) => (
   </div>
 );
 
+// Efectivo que queda (en una caja o en todas). Negativo: se pagó más efectivo del que entró.
+function QuedaEfectivo({ v, sub, total }) {
+  const neg = v < -0.004;
+  return (
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginTop: total ? 10 : 8, padding: total ? "12px 14px" : "10px 12px", borderRadius: 12, background: neg ? "color-mix(in srgb, var(--red) 12%, var(--surface2))" : "color-mix(in srgb, var(--green) 10%, var(--surface2))", border: `1px solid ${neg ? "var(--red)" : "color-mix(in srgb, var(--green) 40%, var(--line))"}` }}>
+      <span style={{ minWidth: 0, fontWeight: 800, fontSize: total ? 14.5 : 13.5 }}>{total ? "Efectivo que queda en total" : "Efectivo que queda en la caja"}
+        <span style={{ display: "block", fontSize: 11.5, color: "var(--muted)", fontWeight: 600 }}>{neg ? `Se pagaron ${money(-v)} más del efectivo que entró${total ? "" : " en esta caja"}` : sub}</span>
+        {neg && sub && <span style={{ display: "block", fontSize: 11.5, color: "var(--muted)", fontWeight: 600 }}>{sub}</span>}
+      </span>
+      <b style={{ fontSize: total ? 22 : 19, flexShrink: 0, color: neg ? "var(--red)" : "var(--text)" }}>{money(v)}</b>
+    </div>
+  );
+}
+
 function CajaCard({ c, color, movs, isMobile, busy, gastosCRM, onApuntar, onCambiar, onContar, onCerrar, onEditar, onAnular, onApuntarCerrada }) {
   const [verTodo, setVerTodo] = useState(false);
   const cerrada = c.estado === "cerrada";
@@ -203,13 +219,15 @@ function CajaCard({ c, color, movs, isMobile, busy, gastosCRM, onApuntar, onCamb
         <button onClick={onEditar} aria-label={`Opciones de ${c.nombre}`} style={{ ...C.btnSm, width: 44, justifyContent: "center", padding: 0 }}><Icon n="gear" s={16} /></button>
       </div>
 
-      {cerrada ? (
+      {cerrada ? (<>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(104px,1fr))", gap: 6, marginTop: 10 }}>
           <Mini l="Ha entrado" v={money(a.recaudado)} />
           <Mini l="Gastos" v={ef ? money(a.gastos) : "—"} />
           <Mini l={a.beneficio < -0.004 ? "Pérdida" : "Beneficio"} v={money(a.beneficio)} c={colorBen(a.beneficio)} />
         </div>
-      ) : recuento ? (<>
+        {a.quedaEfectivo != null && <QuedaEfectivo v={a.quedaEfectivo}
+          sub={a.queda != null ? "Contado al cerrar" : `${a.fondo > 0.004 ? `Fondo ${money(a.fondo)} + ` : ""}entró ${money(a.efectivo)} − pagado ${money(a.salidas)}`} />}
+      </>) : recuento ? (<>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(104px,1fr))", gap: 6, marginTop: 10 }}>
           <Mini l="Contado" v={money(r2((ef ? a.contado || 0 : 0) + a.tarjeta))} />
           <Mini l="Pagado" v={ef ? money(pagadoDesde) : "—"} />

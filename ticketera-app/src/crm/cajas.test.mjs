@@ -172,5 +172,20 @@ ok("caja cerrada sin el efectivo final apuntado: no dice que sobra ni que falta"
   const R = K.resumenNoche({ cajas: [caja({ estado: "cerrada", fondo: 0, efectivo: 660, datafono: 1164, salidasAntes: 0 })], movs: [mov({ importe: 670 })] });
   assert.equal(R.descuadre, null);
 });
+ok("efectivo que queda: por caja y en total (lo de anoche: se pagaron 15 € más del efectivo que entró)", () => {
+  const d = [["a", 295, 345], ["b", 340, 305], ["c", 35, 35], ["d", 660, 670], ["e", 120, 110]];
+  const cs = d.map(([id, ef]) => caja({ id, estado: "cerrada", fondo: 0, efectivo: ef, datafono: 0, salidasAntes: 0 }));
+  const ms = d.map(([id, , p]) => mov({ cajaId: id, importe: p }));
+  assert.deepEqual(cs.map(c => K.arqueoCaja(c, ms).quedaEfectivo), [-50, 35, 0, -10, 10]);
+  assert.equal(K.resumenNoche({ cajas: cs, movs: ms }).sinTickets.quedaEfectivo, -15);
+});
+ok("efectivo que queda: con fondo y con lo contado al cerrar manda lo contado", () => {
+  const c = caja({ estado: "cerrada", fondo: 200, efectivo: 1261.5, datafono: 0, salidasAntes: 0, cierreEfectivo: 910 });
+  assert.equal(K.arqueoCaja(c, [mov({ importe: 345 })]).quedaEfectivo, 910);
+  assert.equal(K.arqueoCaja({ ...c, cierreEfectivo: null }, [mov({ importe: 345 })]).quedaEfectivo, 916.5);
+  assert.equal(K.arqueoCaja(caja({ cobro: "datafono", estado: "cerrada", datafono: 50 }), []).quedaEfectivo, null);
+  const R = K.resumenNoche({ cajas: [caja({ id: "x", efectivo: 10 })], movs: [] });   // abierta y sin contar: no se sabe
+  assert.equal(R.sinTickets.quedaEfectivo, null);
+});
 
 console.log(`\n${n} pruebas de cajas OK`);
