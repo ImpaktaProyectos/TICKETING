@@ -223,4 +223,25 @@ ok("al unir, los precios y elecciones de cada fiesta pasan al que queda sin pisa
   assert.equal(r.ev1.on, true); assert.equal(r.ev3, null);
 });
 
+ok("alcohol consumido: botellas exactas y copas aproximadas (60 ml por copa, 30 ml por chupito)", () => {
+  assert.equal(S.mlCopaEstimada(), 60);
+  const A = (id, nombre, ml, familia = "destilado") => ({ id, nombre, ml, familia });
+  const filas = [
+    { a: A("r", "Ron Negrita 70 cl", 700), final: 2, consumo: 10 },
+    { a: A("g", "Ginebra Larios 1 L", 1000), final: 1.5, consumo: 3.5 },
+    { a: A("j", "Jägermeister 70 cl", 700), final: 0, consumo: 2 },
+    { a: A("t", "Tequila José Cuervo 70 cl", 700), final: 1, consumo: 1 },
+    { a: A("w", "Whisky DYC", 700), final: null, consumo: null },
+    { a: A("c", "Coca-Cola 2 L PET", 2000, "refresco"), final: 1, consumo: 20 },
+  ];
+  const r = S.alcoholConsumido(filas);
+  assert.equal(r.botellas, 16.5);                    // 10 + 3,5 + 2 + 1 (la coca no es alcohol)
+  assert.equal(r.ml, 7000 + 3500 + 1400 + 700);
+  assert.equal(r.copas, Math.round(10500 / 60));     // 175 copas de ron y ginebra
+  assert.equal(r.copasMin, 150); assert.equal(r.copasMax, 210);
+  assert.equal(r.chupitos, 70);                      // 2,1 L de jäger y tequila / 30 ml
+  assert.deepEqual(r.sinContar.map(a => a.id), ["w"]);
+  assert.deepEqual(r.tipos.map(t => [t.k, t.botellas, t.uds]), [["ginebra", 3.5, 58], ["ron", 10, 117], ["tequila", 1, 23], ["chupito", 2, 47]]);
+});
+
 console.log(`\n${n} pruebas de stock correctas`);

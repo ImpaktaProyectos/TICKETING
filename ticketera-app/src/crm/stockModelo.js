@@ -654,3 +654,37 @@ export function valorAlmacen(lineas = []) {
   lineas.forEach(({ a, q, coste }) => { const b = Math.max(0, q) * (coste || 0); out.base += b; out.iva += b * (IVA_FAMILIA[a.familia] ?? 21) / 100; });
   return { base: r2(out.base), iva: r2(out.iva), total: r2(out.base + out.iva) };
 }
+
+// ===== Alcohol consumido: botellas exactas y copas aproximadas =====
+// Regla de la copa (vaso de tubo normal ~330 ml, 2 hielos y su refresco): 330 − 2 hielos (~50 ml) − refresco (~200 ml)
+// − el borde que no se llena (~20 ml) ≈ 60 ml de alcohol por copa. Como cada camarero sirve distinto, se da también
+// una horquilla (cargado 70 ml · corto 50 ml). Chupitos, licores y tequila se cuentan en chupitos; vermut y vino en copas de vino.
+export const COPA = { copaMl: 60, margenMl: 10, chupitoMl: 30, margenChupitoMl: 5, vinoMl: 120 };
+export function mlCopaEstimada({ vasoMl = 330, hielos = 2, mlHielo = 25, refrescoMl = 200, bordeMl = 20 } = {}) {
+  return Math.max(30, Math.round((vasoMl - hielos * mlHielo - refrescoMl - bordeMl) / 5) * 5);
+}
+const COMO_CHUPITO = new Set(["chupito", "tequila"]);
+export function alcoholConsumido(filas = [], opts = {}) {
+  const o = { ...COPA, ...opts };
+  const res = { botellas: 0, ml: 0, mlCopas: 0, mlChupitos: 0, mlVino: 0, sinContar: [], negativos: [], tipos: [] };
+  const porTipo = {};
+  filas.filter(f => f.a?.familia === "destilado").forEach(f => {
+    if (f.final == null || f.consumo == null) { res.sinContar.push(f.a); return; }
+    if (f.consumo < -0.001) { res.negativos.push(f.a); return; }
+    const q = Math.max(0, f.consumo), ml = q * (Number(f.a.ml) || 700);
+    const st = subtipoDe(f.a), como = COMO_CHUPITO.has(st.k) ? "chupito" : st.k === "vino" ? "vino" : "copa";
+    res.botellas += q; res.ml += ml;
+    if (como === "chupito") res.mlChupitos += ml; else if (como === "vino") res.mlVino += ml; else res.mlCopas += ml;
+    const t = (porTipo[st.k] ||= { k: st.k, t: st.t || "Otros", orden: st.orden, como, botellas: 0, ml: 0 });
+    t.botellas += q; t.ml += ml;
+  });
+  const div = (ml, m) => (ml > 0 ? Math.round(ml / m) : 0);
+  res.botellas = r2(res.botellas); res.ml = Math.round(res.ml);
+  res.copas = div(res.mlCopas, o.copaMl); res.copasMin = div(res.mlCopas, o.copaMl + o.margenMl); res.copasMax = div(res.mlCopas, o.copaMl - o.margenMl);
+  res.chupitos = div(res.mlChupitos, o.chupitoMl); res.chupitosMin = div(res.mlChupitos, o.chupitoMl + o.margenChupitoMl); res.chupitosMax = div(res.mlChupitos, o.chupitoMl - o.margenChupitoMl);
+  res.vinos = div(res.mlVino, o.vinoMl);
+  res.tipos = Object.values(porTipo).sort((x, y) => x.orden - y.orden).map(t => ({ ...t, botellas: r2(t.botellas), ml: Math.round(t.ml),
+    uds: div(t.ml, t.como === "chupito" ? o.chupitoMl : t.como === "vino" ? o.vinoMl : o.copaMl) }));
+  res.copaMl = o.copaMl; res.chupitoMl = o.chupitoMl;
+  return res;
+}

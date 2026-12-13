@@ -5,7 +5,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import * as crm from "./crmdb";
 import { money, r2, parseImporte, fechaCorta, useIsMobile, C, Icon, Tile, Badge, Seg, Head, Sheet, Field, IconGrid, MoneyInput } from "./ui";
 import { Vacio, Switch } from "./Ingresos";
-import { repartoSobrante, FAMILIAS, famInfo, UNIDADES, uniTxt, TIPOS_MOV, tipoInfo, claseMov, agruparPorBebida, ordenarPorBebida, buscaArticulo, compararArticulos, bebidaExistente, entradasNoche, stockCfg, num, medidaTxt, cantTxt, factor, formato, materialDe, FORMATOS_TIPICOS, sugerirReceta, recetaTxt, calcularStock, CATALOGO_MONTEAGUDO, cuentasPedido, mezclaDe, normalizarMezcla, recomendarMezcla, botellasPorMezcla, costeMlMezcla, propuestaDevolucion, consumoPorArticulo } from "./stockModelo";
+import { repartoSobrante, FAMILIAS, famInfo, UNIDADES, uniTxt, TIPOS_MOV, tipoInfo, claseMov, agruparPorBebida, ordenarPorBebida, buscaArticulo, compararArticulos, bebidaExistente, alcoholConsumido, entradasNoche, stockCfg, num, medidaTxt, cantTxt, factor, formato, materialDe, FORMATOS_TIPICOS, sugerirReceta, recetaTxt, calcularStock, CATALOGO_MONTEAGUDO, cuentasPedido, mezclaDe, normalizarMezcla, recomendarMezcla, botellasPorMezcla, costeMlMezcla, propuestaDevolucion, consumoPorArticulo } from "./stockModelo";
 import { SubirFactura, Documentos, Sobrante, Almacen, TraerAlmacen, useAlmacen, CuentasPedido } from "./StockDocs";
 import { CatalogoNoche, PegarStock, PegarNoche, Accion, PrecioNoche, BebidasRepetidas } from "./StockNoche";
 import { articulosNoche } from "./stockNoche";
@@ -186,6 +186,8 @@ function Resumen({ ev, d, S, isMobile, ir, alm, sala, guardarSala, Cn, busy, run
       </section>
     )}
 
+    {d.conteo && <AlcoholConsumido filas={consumoPorArticulo({ articulos: d.articulos, movimientos: d.movimientos, lineas: d.lineas }).filas} isMobile={isMobile} />}
+
     {(() => { const xs = alm ? d.articulos.filter(a => (alm.saldo[a.id] || 0) > 0.0001) : []; const v = xs.reduce((t, a) => t + (alm.saldo[a.id] || 0) * (alm.costeMedio[a.id] ?? a.coste ?? 0), 0); return (
       <button onClick={() => ir("almacen")} style={{ ...C.panel, display: "flex", alignItems: "center", gap: 12, cursor: "pointer", textAlign: "left", color: "var(--text)", width: "100%" }}>
         <Tile n="box" c="#14b8a6" s={40} />
@@ -206,6 +208,40 @@ function Resumen({ ev, d, S, isMobile, ir, alm, sala, guardarSala, Cn, busy, run
   </>);
 }
 const Dato = ({ l, v, c, sub }) => <div style={{ padding: "9px 11px", borderRadius: 12, background: "var(--surface2)", border: "1px solid var(--line)", minWidth: 0 }}><div style={{ fontSize: 12, color: "var(--muted)", fontWeight: 800, textTransform: "uppercase", letterSpacing: .8 }}>{l}</div><div style={{ fontWeight: 900, fontSize: 17, marginTop: 2, color: c || "var(--text)", whiteSpace: "nowrap" }}>{v}</div>{sub && <div style={{ fontSize: 12, color: "var(--muted)" }}>{sub}</div>}</div>;
+// Alcohol consumido: las botellas exactas y, con lo que cabe en cada una, cuántas copas y chupitos salen (orientativo)
+function AlcoholConsumido({ filas, isMobile }) {
+  const r = useMemo(() => alcoholConsumido(filas), [filas]);
+  if (!(r.botellas > 0) && !r.sinContar.length) return null;
+  const n0 = (v) => num(v, 0);
+  const que = (t) => t.como === "chupito" ? (t.uds === 1 ? "chupito" : "chupitos") : t.como === "vino" ? (t.uds === 1 ? "copa de vino" : "copas de vino") : (t.uds === 1 ? "copa" : "copas");
+  return (
+    <section style={C.panel}>
+      <Head i="glass" c="#a855f7" t="Alcohol consumido" sub="Botellas exactas según el recuento; las copas son una cifra orientativa." />
+      <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
+        <span style={{ fontSize: isMobile ? 36 : 44, fontWeight: 900, letterSpacing: "-.02em", lineHeight: 1.05 }}>{num(r.botellas)}</span>
+        <span style={{ fontSize: 16, fontWeight: 800 }}>{r.botellas === 1 ? "botella" : "botellas"} de alcohol</span>
+        <span style={{ fontSize: 13, color: "var(--muted)", fontWeight: 700 }}>{num(r.ml / 1000, 1)} L</span>
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "repeat(3,minmax(0,1fr))", gap: 8, marginTop: 12 }}>
+        {r.mlCopas > 0 && <Dato l="Copas" v={`≈ ${n0(r.copas)}`} c="var(--accent)" sub={`entre ${n0(r.copasMin)} y ${n0(r.copasMax)}`} />}
+        {r.mlChupitos > 0 && <Dato l="Chupitos" v={`≈ ${n0(r.chupitos)}`} sub={`entre ${n0(r.chupitosMin)} y ${n0(r.chupitosMax)}`} />}
+        {r.mlVino > 0 && <Dato l="Copas de vino" v={`≈ ${n0(r.vinos)}`} />}
+      </div>
+      {r.tipos.length > 0 && <div style={{ marginTop: 10 }}>
+        {r.tipos.map(t => (
+          <div key={t.k} style={{ ...C.row, gap: 10, fontSize: 14 }}>
+            <span style={{ fontWeight: 700, minWidth: 0 }}>{t.t}</span>
+            <span style={{ textAlign: "right", flexShrink: 0 }}><b>{num(t.botellas)} {t.botellas === 1 ? "botella" : "botellas"}</b><span style={{ color: "var(--muted)", fontWeight: 600 }}> · ≈ {n0(t.uds)} {que(t)}</span></span>
+          </div>))}
+      </div>}
+      <div style={{ fontSize: 12.5, color: "var(--muted)", lineHeight: 1.5, marginTop: 10 }}>
+        Copa: vaso de tubo normal con 2 hielos y su refresco ≈ <b style={{ color: "var(--text)" }}>{r.copaMl} ml</b> de alcohol (entre 50 y 70 ml según quién sirva; una botella de 70 cl da unas {n0(700 / r.copaMl)}). Chupito ≈ {r.chupitoMl} ml. Chupitos, licores y tequila cuentan como chupitos.
+      </div>
+      {r.sinContar.length > 0 && <div style={{ fontSize: 12.5, color: "var(--amber)", fontWeight: 700, marginTop: 8 }}>Sin contar (no entran en la cuenta): {r.sinContar.map(a => a.nombre).join(", ")}</div>}
+      {r.negativos.length > 0 && <div style={{ fontSize: 12.5, color: "var(--red)", fontWeight: 700, marginTop: 6 }}>Quedan más de los que entraron (revisa el recuento): {r.negativos.map(a => a.nombre).join(", ")}</div>}
+    </section>
+  );
+}
 const Check = ({ ok, t, accion }) => (
   <div style={{ ...C.row }}>
     <span style={{ display: "flex", alignItems: "center", gap: 10, fontWeight: 700, fontSize: 14 }}><span style={{ width: 26, height: 26, borderRadius: 8, display: "grid", placeItems: "center", background: ok ? "color-mix(in srgb, var(--green) 18%, transparent)" : "color-mix(in srgb, var(--amber) 18%, transparent)", color: ok ? "var(--green)" : "var(--amber)" }}><Icon n={ok ? "check" : "alert"} s={15} w={2.4} /></span>{t}</span>
@@ -899,6 +935,8 @@ function Consumido({ ev, d, busy, run, isMobile, ir, sala, guardarSala, Cn, onRe
         </div>); }} />
       {Cn.filas.length > 0 && <div style={{ display: "flex", justifyContent: "space-between", padding: "12px 0 0", borderTop: "2px solid var(--text)", marginTop: 4, fontWeight: 900, fontSize: 16 }}><span>Total sin IVA</span><span>{money(Cn.base)}</span></div>}
     </section>
+
+    <AlcoholConsumido filas={Cn.filas} isMobile={isMobile} />
 
     <section style={C.panel}>
       <Head i="wallet" t="Pasar a Gastos" sub="Se crea (o se actualiza) el gasto «Bebida consumida» en Barra y producto. Los ingresos y las cajas siguen como siempre." />
