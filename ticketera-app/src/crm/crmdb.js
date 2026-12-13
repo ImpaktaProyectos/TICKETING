@@ -254,7 +254,7 @@ const artTo = (x) => ({
 });
 const movFrom = (m) => ({ id: m.id, eventoId: m.evento_id, articuloId: m.articulo_id, tipo: m.tipo, cantidad: m.cantidad != null ? n(m.cantidad) : 0, cajas: m.cajas != null ? n(m.cajas) : null,
   sueltas: m.sueltas != null ? n(m.sueltas) : null, costeUnidad: m.coste_unidad != null ? n(m.coste_unidad) : null, documento: m.documento || "", nota: m.nota || "", anulaId: m.anula_id || null, creadoPor: m.creado_por || "", creadoEn: m.creado_en,
-  documentoId: m.documento_id || null, trasRecuento: !!m.tras_recuento });
+  documentoId: m.documento_id || null, trasRecuento: !!m.tras_recuento, origen: m.origen || null, sustituyeId: m.sustituye_id || null });
 const docFrom = (x) => ({ id: x.id, eventoId: x.evento_id, proveedor: x.proveedor, numero: x.numero || "", fecha: x.fecha, tipo: x.tipo, estado: x.estado,
   base: x.base != null ? n(x.base) : null, total: x.total != null ? n(x.total) : null, ivas: x.ivas || [], lineas: x.lineas || [], huella: x.huella || null,
   gastos: x.gastos || [], vinculoId: x.vinculo_id || null, nota: x.nota || "", creadoEn: x.creado_en, actualizadoEn: x.actualizado_en });
@@ -323,8 +323,9 @@ export async function sembrarCatalogo(lista) {
 }
 // Movimiento nuevo (entrada, devolución, merma, consumo interno). La clave evita duplicados si se pulsa dos veces o se reintenta.
 export async function addMovimiento(x) {
+  const repo = x.tipo === "reposicion";   // reposición = entrada con origen «reposicion»
   const row = {
-    evento_id: x.eventoId, articulo_id: x.articuloId, tipo: x.tipo, cantidad: Math.round(n(x.cantidad) * 1000) / 1000,
+    evento_id: x.eventoId, articulo_id: x.articuloId, tipo: repo ? "entrada" : x.tipo, ...(repo ? { origen: "reposicion" } : {}), cantidad: Math.round(n(x.cantidad) * 1000) / 1000,
     cajas: x.cajas != null ? Math.round(n(x.cajas) * 1000) / 1000 : null, sueltas: x.sueltas != null ? Math.round(n(x.sueltas) * 1000) / 1000 : null,
     coste_unidad: x.costeUnidad === "" || x.costeUnidad == null ? null : Math.round(n(x.costeUnidad) * 10000) / 10000,
     documento: String(x.documento || "").trim().slice(0, 60) || null, nota: String(x.nota || "").trim().slice(0, 300) || null,
@@ -333,6 +334,20 @@ export async function addMovimiento(x) {
   if (!(row.cantidad > 0)) throw new Error("Cantidad no válida");
   const r = await supabase.from("ticket_crm_stock_movimientos").insert(row);
   if (r.error && r.error.code === "23505") return; // ya estaba guardado (reintento)
+  ok(r);
+}
+// Cambiar un apunte: se anula y se apunta el bueno en un solo paso (el viejo queda en el historial)
+export async function cambiarMovimiento(m, x, creadoPor, clave) {
+  const r3 = (v) => (v == null ? null : Math.round(n(v) * 1000) / 1000);
+  const cant = r3(x.cantidad);
+  if (!(cant > 0)) throw new Error("Cantidad no válida");
+  const r = await supabase.rpc("ticket_crm_stock_mov_cambiar", {
+    p_id: m.id, p_cantidad: cant, p_cajas: r3(x.cajas), p_sueltas: r3(x.sueltas),
+    p_coste: x.costeUnidad === "" || x.costeUnidad == null ? null : Math.round(n(x.costeUnidad) * 10000) / 10000,
+    p_documento: String(x.documento || "").trim().slice(0, 60) || null, p_nota: String(x.nota || "").trim().slice(0, 300) || null,
+    p_por: String(creadoPor || "").slice(0, 40) || null, p_clave: clave || claveNueva(),
+  });
+  if (r.error && r.error.code === "P0001") { const e = new Error("Ese apunte ya estaba cambiado o anulado: recarga la página."); e.mostrar = true; throw e; }
   ok(r);
 }
 export async function anularMovimiento(m, creadoPor) {

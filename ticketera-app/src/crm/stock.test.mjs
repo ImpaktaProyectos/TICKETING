@@ -167,4 +167,18 @@ ok("valor del almacén a precio de compra, con el IVA de cada familia", () => {
   });
 }
 
+ok("reposición: se ve como Reposición y cuenta igual que una entrada; lo cambiado solo cuenta una vez", () => {
+  assert.equal(S.claseMov({ tipo: "entrada", origen: "reposicion" }), "reposicion");
+  assert.equal(S.claseMov({ tipo: "entrada" }), "entrada");
+  assert.equal(S.tipoInfo("reposicion").t, "Reposición");
+  const art = { id: "g", nombre: "Ginebra", familia: "destilado", unidad: "botella", ml: 700, porCaja: 1, coste: 12, activo: true };
+  const base = [{ id: "1", tipo: "entrada", articuloId: "g", cantidad: 30, costeUnidad: 12 }];
+  const conRepo = [...base, { id: "2", tipo: "entrada", origen: "reposicion", articuloId: "g", cantidad: 2, costeUnidad: null }];
+  const cambiado = [{ ...base[0] }, { id: "a1", tipo: "anulacion", anulaId: "1", articuloId: "g" }, { id: "3", tipo: "entrada", articuloId: "g", cantidad: 31, costeUnidad: 12, sustituyeId: "1" }];
+  const ent = (movs) => S.consumoPorArticulo({ articulos: [art], movimientos: movs, lineas: [{ articuloId: "g", total: 0 }], ivaDe: () => 0, precioFijo: {} });
+  assert.equal(ent(base).filas[0].entro, 30);
+  assert.equal(ent(conRepo).filas[0].entro, 32);
+  assert.equal(ent(cambiado).filas[0].entro, 31);
+});
+
 console.log(`\n${n} pruebas de stock correctas`);

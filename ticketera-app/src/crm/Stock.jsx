@@ -1,16 +1,18 @@
 // ===================== CRM · STOCK (fase 1) =====================
 // Pasos del evento: Catálogo → Entradas → Recetas → Recuento final → Resultado.
 // Lo vendido sale del TPV (solo lectura). Los movimientos no se borran: se anulan.
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import * as crm from "./crmdb";
 import { money, r2, parseImporte, fechaCorta, useIsMobile, C, Icon, Tile, Badge, Seg, Head, Sheet, Field, IconGrid, MoneyInput } from "./ui";
 import { Vacio, Switch } from "./Ingresos";
-import { repartoSobrante, FAMILIAS, famInfo, UNIDADES, uniTxt, TIPOS_MOV, tipoInfo, stockCfg, num, medidaTxt, cantTxt, factor, formato, materialDe, FORMATOS_TIPICOS, sugerirReceta, recetaTxt, calcularStock, CATALOGO_MONTEAGUDO, cuentasPedido, mezclaDe, normalizarMezcla, recomendarMezcla, botellasPorMezcla, costeMlMezcla, propuestaDevolucion, consumoPorArticulo } from "./stockModelo";
+import { repartoSobrante, FAMILIAS, famInfo, UNIDADES, uniTxt, TIPOS_MOV, tipoInfo, claseMov, stockCfg, num, medidaTxt, cantTxt, factor, formato, materialDe, FORMATOS_TIPICOS, sugerirReceta, recetaTxt, calcularStock, CATALOGO_MONTEAGUDO, cuentasPedido, mezclaDe, normalizarMezcla, recomendarMezcla, botellasPorMezcla, costeMlMezcla, propuestaDevolucion, consumoPorArticulo } from "./stockModelo";
 import { SubirFactura, Documentos, Sobrante, Almacen, TraerAlmacen, useAlmacen, CuentasPedido } from "./StockDocs";
 import { CatalogoNoche, PegarStock, Accion, PrecioNoche } from "./StockNoche";
 import { articulosNoche } from "./stockNoche";
 
 const QUIEN = "Admin";
+const horaMov = (iso) => { try { return new Date(iso).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }); } catch { return ""; } };
+const SUB_TIPO = { entrada: "Llega mercancía", reposicion: "Metéis más bebida en las barras durante la noche (almacén, otra barra…)", devolucion: "Vuelve al proveedor", merma: "Rotura o derrame", interno: "Personal, artistas" };
 const ESTADO_FAM = {
   cuadra: { t: "Cuadra", c: "var(--green)", i: "check" },
   falta: { t: "Revisar", c: "var(--amber)", i: "alert" },
@@ -255,7 +257,9 @@ function Entradas({ ev, d, S, busy, run, isMobile, ir, alm, recargarAlm, onRecar
   const [confirmar, setConfirmar] = useState(null);
   const artById = Object.fromEntries(d.articulos.map(a => [a.id, a]));
   const anulados = new Set(d.movimientos.filter(m => m.tipo === "anulacion").map(m => m.anulaId));
-  const lista = d.movimientos.filter(m => m.tipo !== "anulacion" && (filtro === "todos" || m.tipo === filtro));
+  const lista = d.movimientos.filter(m => m.tipo !== "anulacion" && (filtro === "todos" || claseMov(m) === filtro));
+  const movPorId = Object.fromEntries(d.movimientos.map(m => [m.id, m]));
+  const sustitutoDe = (id) => d.movimientos.find(m => m.sustituyeId === id);
   const activos = d.articulos.filter(a => a.activo);
   const pegarSheet = pegar && <PegarStock ev={ev} d={d} busy={busy} run={run} sala={sala} guardarSala={guardarSala} onClose={() => setPegar(false)} />;
   const deLaNoche = sala && (<div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 8 }}>
@@ -280,40 +284,47 @@ function Entradas({ ev, d, S, busy, run, isMobile, ir, alm, recargarAlm, onRecar
     </div>
     <div style={{ ...C.label, marginBottom: -6 }}>O apúntalo a mano</div>
     <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "repeat(4,minmax(0,1fr))", gap: 8 }}>
-      {TIPOS_MOV.map((t, i) => (
-        <button key={t.k} onClick={() => setForm({ tipo: t.k })} style={{ display: "flex", alignItems: "center", gap: 10, padding: "12px 12px", borderRadius: 14, cursor: "pointer", textAlign: "left", minWidth: 0,
-          border: "1px solid var(--line)", background: "var(--surface)", color: "var(--text)" }}>
+      {[...TIPOS_MOV].sort((x, y) => (y.k === "reposicion") - (x.k === "reposicion")).map((t) => { const repo = t.k === "reposicion"; return (
+        <button key={t.k} onClick={() => setForm({ tipo: t.k })} style={{ display: "flex", alignItems: "center", gap: 10, padding: repo ? "14px 14px" : "12px 12px", borderRadius: 14, cursor: "pointer", textAlign: "left", minWidth: 0, gridColumn: repo ? "1 / -1" : "auto",
+          border: repo ? `1px solid color-mix(in srgb, ${t.c} 55%, var(--line))` : "1px solid var(--line)", background: repo ? `color-mix(in srgb, ${t.c} 10%, var(--surface))` : "var(--surface)", color: "var(--text)" }}>
           <span style={{ width: 34, height: 34, borderRadius: 10, display: "grid", placeItems: "center", flexShrink: 0, background: `color-mix(in srgb, ${t.c} 18%, transparent)`, color: t.c }}><Icon n={t.i} s={17} w={2.2} /></span>
-          <span style={{ minWidth: 0 }}><span style={{ display: "block", fontWeight: 900, fontSize: 14 }}>{t.t}</span><span style={{ display: "block", fontSize: 12, opacity: .8, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{["Llega mercancía", "Vuelve al proveedor", "Rotura o derrame", "Personal, artistas"][i]}</span></span>
-        </button>))}
+          <span style={{ minWidth: 0 }}><span style={{ display: "block", fontWeight: 900, fontSize: 14 }}>{t.t}</span><span style={{ display: "block", fontSize: 12, opacity: .8, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: repo ? "normal" : "nowrap" }}>{SUB_TIPO[t.k]}</span></span>
+        </button>); })}
     </div>
     <Documentos ev={ev} d={d} busy={busy} run={run} onRecargarCRM={onRecargarCRM} />
     <section style={C.panel}>
-      <Head i="receipt" t="Apuntes del evento" sub="No se borran: si algo está mal, se anula y se apunta bien." right={<b style={{ fontSize: 17 }}>{money(S.valorEntrada)}</b>} />
+      <Head i="receipt" t="Apuntes del evento" sub="Nada se borra: si algo está mal, edítalo (una más, una menos…) o anúlalo. El cambio queda en el historial." right={<b style={{ fontSize: 17 }}>{money(S.valorEntrada)}</b>} />
       {d.movimientos.length > 0 && <div style={{ marginBottom: 6 }}><Seg size="sm" valor={filtro} onChange={setFiltro} opciones={[{ k: "todos", t: "Todos" }, ...TIPOS_MOV.map(t => ({ k: t.k, t: t.t }))]} /></div>}
       {lista.length === 0 && <Vacio i="plus" t="Todavía no hay apuntes." sub="Empieza por la entrada de mercancía: lo que pone la factura o el albarán." />}
-      {lista.map(m => { const a = artById[m.articuloId], t = tipoInfo(m.tipo), fam = famInfo(a?.familia), anul = anulados.has(m.id); return (
-        <div key={m.id} style={{ ...C.row, opacity: anul ? .5 : 1, alignItems: "center" }}>
-          <span style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0, flex: 1 }}>
+      {lista.map(m => { const a = artById[m.articuloId], t = tipoInfo(claseMov(m)), fam = famInfo(a?.familia), anul = anulados.has(m.id), sus = anul ? sustitutoDe(m.id) : null, orig = m.sustituyeId ? movPorId[m.sustituyeId] : null; return (
+        <div key={m.id} style={{ padding: "10px 0", borderTop: "1px solid var(--line)", opacity: anul ? .5 : 1 }}>
+          <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
             <Tile n={fam.i} c={fam.c} s={36} />
-            <span style={{ minWidth: 0 }}>
-              <b style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textDecoration: anul ? "line-through" : "none" }}>{a?.nombre || "Artículo"}</b>
-              <span style={{ display: "block", fontSize: 12, color: "var(--muted)" }}>{cantTxt(a, m.cantidad)}{m.documento ? ` · ${m.documento}` : ""} · {fechaCorta(m.creadoEn.slice(0, 10))}</span>
+            <span style={{ minWidth: 0, flex: 1 }}>
+              <b style={{ display: "block", textDecoration: anul ? "line-through" : "none" }}>{a?.nombre || "Artículo"}</b>
+              <span style={{ display: "block", fontSize: 12, color: "var(--muted)" }}>{cantTxt(a, m.cantidad)}{m.documento ? ` · ${m.documento}` : ""} · {fechaCorta(m.creadoEn.slice(0, 10))} {horaMov(m.creadoEn)}</span>
+              {m.nota && <span style={{ display: "block", fontSize: 12, color: "var(--muted)" }}>{m.nota}</span>}
+              {sus && <span style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#3b82f6" }}>Cambiado a {cantTxt(a, sus.cantidad)}</span>}
+              {orig && <span style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#3b82f6" }}>Corregido: antes {cantTxt(a, orig.cantidad)}</span>}
             </span>
-          </span>
-          <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4, flexShrink: 0 }}>
-            <Badge c={anul ? "var(--muted)" : t.c}>{anul ? "Anulado" : t.t}</Badge>
-            {!anul && (confirmar === m.id
-              ? <span style={{ display: "flex", gap: 4 }}><button disabled={busy} onClick={async () => { await run(() => crm.anularMovimiento(m, QUIEN), "Apunte anulado"); setConfirmar(null); }} style={{ ...C.btnSm, color: "var(--red)", borderColor: "var(--red)" }}>Sí, anular</button><button onClick={() => setConfirmar(null)} style={C.btnSm}>No</button></span>
-              : <button onClick={() => setConfirmar(m.id)} style={{ ...C.btnSm, color: "var(--muted)", padding: "4px 9px" }}>Anular</button>)}
-          </span>
+            <Badge c={anul ? "var(--muted)" : t.c}>{anul ? (sus ? "Cambiado" : "Anulado") : t.t}</Badge>
+          </div>
+          {!anul && <div style={{ display: "flex", justifyContent: "flex-end", gap: 6, marginTop: 6 }}>
+            {confirmar === m.id
+              ? <><span style={{ fontSize: 12.5, color: "var(--muted)", alignSelf: "center", marginRight: "auto" }}>¿Anular este apunte?</span><button disabled={busy} onClick={async () => { await run(() => crm.anularMovimiento(m, QUIEN), "Apunte anulado"); setConfirmar(null); }} style={{ ...C.btnSm, minHeight: 44, color: "var(--red)", borderColor: "var(--red)" }}>Sí, anular</button><button onClick={() => setConfirmar(null)} style={{ ...C.btnSm, minHeight: 44 }}>No</button></>
+              : <><button disabled={busy || !a} onClick={() => setForm({ tipo: claseMov(m), editar: m })} aria-label={`Editar ${a?.nombre || "apunte"}`} style={{ ...C.btnSm, minHeight: 44, padding: "4px 14px" }}><Icon n="edit" s={14} />Editar</button>
+                <button onClick={() => setConfirmar(m.id)} style={{ ...C.btnSm, minHeight: 44, color: "var(--muted)", padding: "4px 12px" }}>Anular</button></>}
+          </div>}
         </div>); })}
     </section>
     {subir && <SubirFactura ev={ev} d={d} busy={busy} run={run} pagoConsumo={!!sala} onClose={() => setSubir(false)} onAplicada={(conGasto) => { if (conGasto) onRecargarCRM?.(); }} />}
     {traer && <TraerAlmacen ev={ev} d={d} alm={alm} busy={busy} run={run} onClose={() => setTraer(false)} onHecho={recargarAlm} />}
     {pegarSheet}
-    {form && <MovForm tipo0={form.tipo} articulos={activos} busy={busy} onClose={() => setForm(null)}
-      onSave={async (x, otro, artNuevo) => { const ok = await run(async () => { await crm.addMovimiento({ ...x, eventoId: ev.id, creadoPor: QUIEN }); if (artNuevo) await crm.saveArticulo(artNuevo); }, `${tipoInfo(x.tipo).t} apuntada${artNuevo ? " y precio del catálogo actualizado" : ""}`); if (ok && !otro) setForm(null); return ok; }} />}
+    {form && <MovForm tipo0={form.tipo} editar={form.editar} articulos={form.editar ? d.articulos.filter(a => a.id === form.editar.articuloId) : activos} busy={busy} onClose={() => setForm(null)}
+      onSave={async (x, otro, artNuevo, clave) => { const ok = await run(async () => {
+          if (form.editar) await crm.cambiarMovimiento(form.editar, x, QUIEN, clave); else await crm.addMovimiento({ ...x, eventoId: ev.id, creadoPor: QUIEN });
+          if (artNuevo) await crm.saveArticulo(artNuevo);
+        }, form.editar ? `Apunte cambiado: ${cantTxt(artById[form.editar.articuloId], form.editar.cantidad)} → ${cantTxt(artById[form.editar.articuloId], x.cantidad)} (queda en el historial)` : `${tipoInfo(x.tipo).t} apuntada${artNuevo ? " y precio del catálogo actualizado" : ""}`); if (ok && !otro) setForm(null); return ok; }} />}
   </>);
 }
 
@@ -330,7 +341,7 @@ const Stepper = ({ l, v, onChange, step = 1, big, sub }) => (
   </div>
 );
 
-function ArtPicker({ articulos, valor, onChange }) {
+function ArtPicker({ articulos, valor, onChange, fijo }) {
   const [q, setQ] = useState("");
   const [fam, setFam] = useState("");
   const sel = articulos.find(a => a.id === valor);
@@ -338,7 +349,7 @@ function ArtPicker({ articulos, valor, onChange }) {
     <div style={{ display: "flex", alignItems: "center", gap: 12, padding: 12, borderRadius: 14, border: `2px solid ${famInfo(sel.familia).c}`, background: `color-mix(in srgb, ${famInfo(sel.familia).c} 10%, var(--surface2))` }}>
       <Tile n={famInfo(sel.familia).i} c={famInfo(sel.familia).c} s={40} />
       <span style={{ flex: 1, minWidth: 0 }}><b style={{ display: "block" }}>{sel.nombre}</b><span style={{ fontSize: 12, color: "var(--muted)" }}>{formato(sel) || famInfo(sel.familia).t}</span></span>
-      <button type="button" onClick={() => onChange(null)} style={C.btnSm}>Cambiar</button>
+      {!fijo && <button type="button" onClick={() => onChange(null)} style={C.btnSm}>Cambiar</button>}
     </div>
   );
   const fams = FAMILIAS.filter(f => articulos.some(a => a.familia === f.k));
@@ -366,39 +377,49 @@ function ArtPicker({ articulos, valor, onChange }) {
   );
 }
 
-function MovForm({ tipo0, articulos, busy, onClose, onSave }) {
+function MovForm({ tipo0, editar, articulos, busy, onClose, onSave }) {
   const isMobile = useIsMobile();
+  const E = editar || null;
+  const a0 = E ? articulos.find(x => x.id === E.articuloId) : null;
+  const pc0 = a0?.porCaja || 1;
   const [tipo, setTipo] = useState(tipo0);
-  const [artId, setArtId] = useState(null);
-  const [cajas, setCajas] = useState(0);
-  const [sueltas, setSueltas] = useState(0);
-  const [coste, setCoste] = useState("");
+  const [artId, setArtId] = useState(E ? E.articuloId : null);
+  // Al editar: se parte de lo apuntado (cajas y sueltas tal cual; si no se guardaron, todo en sueltas)
+  const [cajas, setCajas] = useState(E && pc0 > 1 && E.cajas != null ? E.cajas : 0);
+  const [sueltas, setSueltas] = useState(E ? (pc0 > 1 && E.cajas != null ? (E.sueltas || 0) : E.cantidad) : 0);
+  const [coste, setCoste] = useState(E && E.costeUnidad != null ? String(r2(E.costeUnidad * pc0)).replace(".", ",") : "");
   const [costeTocado, setCosteTocado] = useState(false);
-  const [doc, setDoc] = useState("");
-  const [nota, setNota] = useState("");
+  const [doc, setDoc] = useState(E ? E.documento || "" : "");
+  const [nota, setNota] = useState(E ? E.nota || "" : "");
   const [alCatalogo, setAlCatalogo] = useState(true);
+  const [clave] = useState(() => `cambia-${E ? E.id : "x"}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`);
   const a = articulos.find(x => x.id === artId);
-  useEffect(() => { setCajas(0); setSueltas(0); setCosteTocado(false); setCoste(a?.coste != null ? String(r2(a.coste * (a.porCaja || 1))).replace(".", ",") : ""); }, [artId]);
+  const primera = useRef(true);
+  useEffect(() => { if (primera.current) { primera.current = false; if (E) return; } setCajas(0); setSueltas(0); setCosteTocado(false); setCoste(a?.coste != null ? String(r2(a.coste * (a.porCaja || 1))).replace(".", ",") : ""); }, [artId]);
   const porCaja = a?.porCaja || 1;
   const total = r2(cajas * porCaja + sueltas);
   const ok = a && total > 0;
   const t = tipoInfo(tipo);
   // Si no se toca el precio, se usa el coste exacto del catálogo (sin redondeos de pasar por la caja)
-  const costeUnidad = coste === "" ? null : !costeTocado && a?.coste != null ? a.coste : Math.round(parseImporte(coste) / porCaja * 10000) / 10000;
+  const costeUnidad = coste === "" ? null : !costeTocado && E ? E.costeUnidad : !costeTocado && a?.coste != null ? a.coste : Math.round(parseImporte(coste) / porCaja * 10000) / 10000;
+  const cambia = E ? Math.abs(total - E.cantidad) > 0.0001 || (doc || "") !== (E.documento || "") || (nota || "") !== (E.nota || "") || costeTocado : true;
   const guardar = async (otro) => {
     if (!ok || busy) return;
     const nuevoCoste = tipo === "entrada" && costeTocado && alCatalogo && costeUnidad != null && Math.abs(costeUnidad - (a.coste ?? -1)) >= 0.0001 ? costeUnidad : null;
-    const hecho = await onSave({ tipo, articuloId: a.id, cantidad: total, cajas: porCaja > 1 ? cajas : null, sueltas: porCaja > 1 ? sueltas : null, costeUnidad: tipo === "entrada" ? costeUnidad : null, documento: doc, nota }, otro, nuevoCoste != null ? { ...a, coste: nuevoCoste } : null);
+    if (!cambia) { onClose(); return; }
+    const hecho = await onSave({ tipo, articuloId: a.id, cantidad: total, cajas: porCaja > 1 ? cajas : null, sueltas: porCaja > 1 ? sueltas : null, costeUnidad: tipo === "entrada" ? costeUnidad : null, documento: doc, nota }, otro, nuevoCoste != null ? { ...a, coste: nuevoCoste } : null, clave);
     if (hecho && otro) { setArtId(null); setNota(""); }
   };
   return (
-    <Sheet title={t.largo} onClose={onClose}
+    <Sheet title={E ? `Editar · ${t.t}` : t.largo} onClose={onClose}
       footer={<div style={{ display: "flex", gap: 8 }}>
-        <button disabled={!ok || busy} onClick={() => guardar(true)} style={{ ...C.btnGhost, opacity: ok && !busy ? 1 : .45 }}><Icon n="plus" s={16} />{isMobile ? "Y otro" : "Guardar y otro"}</button>
-        <button disabled={!ok || busy} onClick={() => guardar(false)} style={{ ...C.btnPrimary, flex: 1, minHeight: 52, fontSize: 16, opacity: ok && !busy ? 1 : .45 }}>{busy ? "Guardando…" : !a ? "Elige el artículo" : total > 0 ? `Guardar ${num(total)} ${uniTxt(a.unidad, total)}` : "Pon la cantidad"}</button>
+        {!E && <button disabled={!ok || busy} onClick={() => guardar(true)} style={{ ...C.btnGhost, opacity: ok && !busy ? 1 : .45 }}><Icon n="plus" s={16} />{isMobile ? "Y otro" : "Guardar y otro"}</button>}
+        <button disabled={!ok || busy} onClick={() => guardar(false)} style={{ ...C.btnPrimary, flex: 1, minHeight: 52, fontSize: 16, opacity: ok && !busy ? 1 : .45 }}>{busy ? "Guardando…" : !a ? "Elige el artículo" : total <= 0 ? "Pon la cantidad" : E ? (cambia ? `Guardar: ${num(total)} ${uniTxt(a.unidad, total)}` : "Sin cambios") : `Guardar ${num(total)} ${uniTxt(a.unidad, total)}`}</button>
       </div>}>
-      <Field l="Tipo"><Seg full size="sm" valor={tipo} onChange={setTipo} opciones={TIPOS_MOV.map(x => ({ k: x.k, t: isMobile ? x.t.replace("Consumo interno", "Interno") : x.t, c: x.c, ink: x.ink }))} /></Field>
-      <Field l="Artículo"><ArtPicker articulos={articulos} valor={artId} onChange={setArtId} /></Field>
+      {E ? <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 12 }}>Antes: <b style={{ color: "var(--text)" }}>{cantTxt(a0, E.cantidad)}</b>. Pon la cantidad buena con + y −. El apunte de antes queda en el historial como «Cambiado».</div>
+        : <Field l="Tipo"><Seg full size="sm" valor={tipo} onChange={setTipo} opciones={TIPOS_MOV.map(x => ({ k: x.k, t: isMobile ? x.t.replace("Consumo interno", "Interno") : x.t, c: x.c, ink: x.ink }))} /></Field>}
+      {tipo === "reposicion" && !E && <div style={{ fontSize: 12.5, color: "var(--muted)", margin: "-6px 0 12px" }}>Bebida que metéis en las barras durante la noche: del almacén de la sala, de otra barra o comprada en el momento. Suma al stock igual que una entrada.</div>}
+      <Field l="Artículo">{E ? <ArtPicker articulos={articulos} valor={artId} onChange={() => {}} fijo /> : <ArtPicker articulos={articulos} valor={artId} onChange={setArtId} />}</Field>
       {a && <>
         <div style={{ display: "grid", gridTemplateColumns: porCaja > 1 ? "1fr 1fr" : "1fr", gap: 12, marginBottom: 12 }}>
           {porCaja > 1 && <Stepper l={`Cajas de ${porCaja}`} v={cajas} onChange={setCajas} big />}
@@ -414,7 +435,7 @@ function MovForm({ tipo0, articulos, busy, onClose, onSave }) {
           {costeTocado && costeUnidad != null && Math.abs(costeUnidad - (a.coste ?? -1)) >= 0.0001 && <label style={{ ...C.toggleRow, marginTop: 10 }}><span>Guardar este precio en el catálogo<span style={{ display: "block", fontSize: 12, color: "var(--muted)", fontWeight: 500 }}>Antes: {a.coste != null ? `${money(a.coste)} por ${uniTxt(a.unidad, 1)}` : "sin precio"} · ahora {money(costeUnidad)}</span></span><Switch on={alCatalogo} onClick={() => setAlCatalogo(v => !v)} /></label>}
         </Field>}
         {(tipo === "entrada" || tipo === "devolucion") && <Field l="Nº de factura o albarán (opcional)"><input value={doc} maxLength={60} onChange={e => setDoc(e.target.value)} placeholder="Ej.: 2026/1862" style={C.input} /></Field>}
-        <Field l="Nota (opcional)" mb={4}><input value={nota} maxLength={300} onChange={e => setNota(e.target.value)} placeholder={tipo === "merma" ? "Ej.: se cayó una botella en barra 2" : ""} style={C.input} /></Field>
+        <Field l={tipo === "reposicion" ? "¿De dónde viene? (opcional)" : "Nota (opcional)"} mb={4}><input value={nota} maxLength={300} onChange={e => setNota(e.target.value)} placeholder={tipo === "merma" ? "Ej.: se cayó una botella en barra 2" : tipo === "reposicion" ? "Ej.: almacén de la sala, a la barra 1" : ""} style={C.input} /></Field>
       </>}
     </Sheet>
   );

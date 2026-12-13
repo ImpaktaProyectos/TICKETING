@@ -21,6 +21,9 @@ export const UNIDADES = [{ k: "botella", t: "Botella", pl: "botellas" }, { k: "l
 export const uniTxt = (k, n) => { const u = UNIDADES.find(x => x.k === k) || UNIDADES[2]; return Math.abs(n) === 1 ? u.t.toLowerCase() : u.pl; };
 export const TIPOS_MOV = [
   { k: "entrada", t: "Entrada", largo: "Entrada de mercancía", i: "plus", c: "var(--green)", ink: "#04241b" },
+  // Reposición: bebida que se mete en las barras durante la noche (almacén de la sala, otra barra…).
+  // En la base de datos es una entrada con origen «reposicion»: cuenta exactamente igual que una entrada.
+  { k: "reposicion", t: "Reposición", largo: "Reposición durante la noche", i: "box", c: "#14b8a6", ink: "#fff" },
   { k: "devolucion", t: "Devolución", largo: "Devolución al proveedor", i: "truck", c: "#3b82f6", ink: "#fff" },
   { k: "merma", t: "Merma", largo: "Merma o rotura", i: "alert", c: "var(--amber)", ink: "#1a1205" },
   { k: "interno", t: "Consumo interno", largo: "Consumo interno (personal, artistas)", i: "users", c: "#a855f7", ink: "#fff" },
@@ -29,6 +32,8 @@ const TIPOS_EXTRA = [
   { k: "traspaso_entrada", t: "Del almacén", largo: "Traído del almacén", i: "box", c: "#14b8a6", ink: "#fff" },
   { k: "traspaso_salida", t: "Al almacén", largo: "Guardado en el almacén", i: "box", c: "#64748b", ink: "#fff" },
 ];
+// Clase de un apunte para enseñarlo (una entrada con origen «reposicion» se ve como Reposición)
+export const claseMov = (m) => (m && m.origen === "reposicion" ? "reposicion" : m?.tipo);
 export const tipoInfo = (k) => TIPOS_MOV.find(t => t.k === k) || TIPOS_EXTRA.find(t => t.k === k) || TIPOS_MOV[0];
 // toleranciaPct: diferencia que se da por normal al cuadrar (goteo, espuma, botellas «casi vacías»). Mínimo media botella.
 export const STOCK_DEF = { copaMl: 50, chupitoMl: 30, refrescoMl: 200, botellaMl: 700, toleranciaPct: 3 };
