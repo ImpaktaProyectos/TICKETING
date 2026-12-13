@@ -20,6 +20,11 @@ const quienGuardado = () => { try { return localStorage.getItem(K_QUIEN) || ""; 
 const guardarQuien = (q) => { try { localStorage.setItem(K_QUIEN, q || ""); } catch {} };
 const txtImp = (v) => (v == null ? "" : String(v).replace(".", ","));
 const signo = (v) => (v > 0 ? "+" : "") + money(v);
+// Cada caja con su color (de los que ya usa la app; ni verde ni rojo, que son beneficio y pérdida)
+const COLORES_CAJA = ["#3b82f6", "#a855f7", "#f97316", "#14b8a6", "#ec4899", "#eab308", "#6366f1", "#0ea5e9"];
+const colorCaja = (i) => COLORES_CAJA[((i % COLORES_CAJA.length) + COLORES_CAJA.length) % COLORES_CAJA.length];
+// Beneficio en verde, pérdida en rojo, cero en gris
+const colorBen = (v) => (v == null ? "var(--muted)" : v > 0.004 ? "var(--green)" : v < -0.004 ? "var(--red)" : "var(--muted)");
 const colorDesc = (d) => (d == null ? "var(--muted)" : Math.abs(d) < 0.005 ? "var(--green)" : d < 0 ? "var(--red)" : "var(--amber)");
 const textoDesc = (d) => (d == null ? "Sin dato para comparar" : Math.abs(d) < 0.005 ? "Cuadra" : d < 0 ? `Faltan ${money(-d)}` : `Sobran ${money(d)}`);
 
@@ -69,9 +74,20 @@ export function Cajas({ ev, sales, closures, esInvitacion, socios = [], gastosCR
           <Mini l="Sin tickets" v={money(R.sinTickets.recaudado)} />
           <Mini l="Gastos de caja" v={money(R.sinTickets.gastos)} />
           {R.descuadre == null
-            ? <Mini l="Beneficio sin tickets" v={money(R.sinTickets.beneficio)} c={R.sinTickets.beneficio < 0 ? "var(--red)" : "var(--green)"} />
+            ? <Mini l="Beneficio sin tickets" v={money(R.sinTickets.beneficio)} c={colorBen(R.sinTickets.beneficio)} />
             : <Mini l="Descuadre" v={signo(R.descuadre)} c={colorDesc(R.descuadre)} />}
         </div>
+        {cajas.length > 0 && <div style={{ marginTop: 12, display: "flex", flexDirection: "column", gap: 6 }}>
+          {cajas.map((c, i) => { const col = colorCaja(i); const a = arqueoCaja(c, movs); const ver = c.estado === "cerrada" || conRecuento(c); return (
+            <div key={c.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 12px", borderRadius: 12, background: `color-mix(in srgb, ${col} 12%, var(--surface2))`, border: `1px solid color-mix(in srgb, ${col} 40%, var(--line))` }}>
+              <span style={{ width: 10, height: 10, borderRadius: 99, background: col, flexShrink: 0 }} />
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <b style={{ display: "block", fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.nombre}</b>
+                <span style={{ fontSize: 12, color: "var(--muted)" }}>{c.estado === "cerrada" ? "Cerrada" : conRecuento(c) ? "Contada" : "Abierta"}{ver ? ` · entró ${money(a.recaudado)} · pagos ${money(a.gastos)}` : ""}</span>
+              </span>
+              <b style={{ fontSize: 15, flexShrink: 0, color: ver ? colorBen(a.beneficio) : "var(--muted)" }}>{ver ? money(a.beneficio) : "—"}</b>
+            </div>); })}
+        </div>}
         <button onClick={() => setNueva(true)} style={{ ...C.btnPrimary, width: "100%", minHeight: 50, marginTop: 14, fontSize: 15.5 }}><Icon n="plus" s={18} w={2.6} />Nueva caja</button>
       </section>
 
@@ -93,7 +109,7 @@ export function Cajas({ ev, sales, closures, esInvitacion, socios = [], gastosCR
       <Seccion id="cajas-sin" i="cash" c="var(--amber)" t="Sin tickets" sub="El camarero cobra directamente. Se apunta lo que sale y se cuadra al cierre." total={money(R.sinTickets.recaudado)}>
         {cajas.length === 0 && <div style={C.empty}>Ninguna todavía. Toca «Nueva caja» y elige «Sin tickets».</div>}
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          {cajas.map(c => <CajaCard key={c.id} c={c} movs={movs} isMobile={isMobile} busy={busy} gastosCRM={gastosCRM}
+          {cajas.map((c, i) => <CajaCard key={c.id} c={c} color={colorCaja(i)} movs={movs} isMobile={isMobile} busy={busy} gastosCRM={gastosCRM}
             onApuntar={() => setMov({ caja: c })} onCambiar={(m) => setMov({ caja: c, editar: m })} onEditar={() => setEditar(c)}
             onContar={() => setCierre({ id: c.id, modo: "contar" })} onCerrar={() => setCierre({ id: c.id, modo: c.estado === "cerrada" ? "ver" : "cerrar" })}
             onApuntarCerrada={() => { if (window.confirm(`«${c.nombre}» está cerrada. Para apuntar o cambiar un pago hay que reabrirla: sus ingresos salen del CRM hasta que la vuelvas a cerrar (lo contado se conserva). ¿Reabrir?`)) hacer(() => crm.reabrirCaja(c.id), "Caja reabierta: apunta el pago y vuelve a cerrarla").then(ok => ok && setMov({ caja: { ...c, estado: "abierta" } })); }}
@@ -128,7 +144,7 @@ export function Cajas({ ev, sales, closures, esInvitacion, socios = [], gastosCR
             ? crm.cambiarMovCaja({ id: mov.editar.id, nuevoId: x.id, importe: x.importe, concepto: x.concepto, categoria: x.categoria, crmGastoId: x.crmGastoId, por: x.por })
             : crm.apuntarMovCaja({ ...x, cajaId: mov.caja.id, eventoId: ev.id }),
           mov.editar ? `Pago cambiado: ${money(mov.editar.importe)} → ${money(x.importe)} (queda en el historial)` : x.tipo === "retirada" ? `Retirada apuntada · ${money(x.importe)}` : `Pago apuntado · ${money(x.importe)}`).then(ok => ok && setMov(null))} />}
-      {cierre && cajas.find(c => c.id === cierre.id) && <CierreSheet caja={cajas.find(c => c.id === cierre.id)} modo={cierre.modo} movs={movs} socios={socios} busy={busy} onClose={() => setCierre(null)}
+      {cierre && cajas.find(c => c.id === cierre.id) && <CierreSheet caja={cajas.find(c => c.id === cierre.id)} color={colorCaja(cajas.findIndex(c => c.id === cierre.id))} modo={cierre.modo} movs={movs} socios={socios} busy={busy} onClose={() => setCierre(null)}
         onCerrar={async (v) => {
           const c = cajas.find(x => x.id === cierre.id);
           const ok = await hacer(async () => {
@@ -160,7 +176,7 @@ const Mini = ({ l, v, c }) => (
   </div>
 );
 
-function CajaCard({ c, movs, isMobile, busy, gastosCRM, onApuntar, onCambiar, onContar, onCerrar, onEditar, onAnular, onApuntarCerrada }) {
+function CajaCard({ c, color, movs, isMobile, busy, gastosCRM, onApuntar, onCambiar, onContar, onCerrar, onEditar, onAnular, onApuntarCerrada }) {
   const [verTodo, setVerTodo] = useState(false);
   const cerrada = c.estado === "cerrada";
   const ef = usaEfectivo(c.cobro);
@@ -174,11 +190,11 @@ function CajaCard({ c, movs, isMobile, busy, gastosCRM, onApuntar, onCambiar, on
   // Pagado desde el recuento: lo que ha salido después de contar
   const pagadoDesde = recuento ? r2(a.salidas - a.antes) : 0;
   return (
-    <div style={{ ...C.card, padding: isMobile ? 12 : 14 }}>
+    <div style={{ ...C.card, padding: isMobile ? 12 : 14, borderLeft: `5px solid ${color}`, background: `linear-gradient(90deg, color-mix(in srgb, ${color} 9%, transparent), transparent 55%), var(--surface)` }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-        <Tile n={cobroInfo(c.cobro).i} c={cerrada ? "var(--green)" : "var(--amber)"} s={38} />
+        <Tile n={cobroInfo(c.cobro).i} c={color} s={38} />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontWeight: 900, fontSize: 16, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.nombre}</div>
+          <div style={{ fontWeight: 900, fontSize: 16, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color }}>{c.nombre}</div>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 3 }}>
             <Badge>{cobroInfo(c.cobro).corto}</Badge>
             {cerrada ? <Badge c="var(--green)">Cerrada{c.cerradaEn ? ` · ${hora(c.cerradaEn)}` : ""}</Badge> : recuento ? <Badge c="#3b82f6">Contada · {hora(c.contadoEn)}</Badge> : <Badge c="var(--amber)">Abierta</Badge>}
@@ -191,13 +207,13 @@ function CajaCard({ c, movs, isMobile, busy, gastosCRM, onApuntar, onCambiar, on
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(104px,1fr))", gap: 6, marginTop: 10 }}>
           <Mini l="Ha entrado" v={money(a.recaudado)} />
           <Mini l="Gastos" v={ef ? money(a.gastos) : "—"} />
-          <Mini l="Beneficio" v={money(a.beneficio)} c={a.beneficio < 0 ? "var(--red)" : "var(--green)"} />
+          <Mini l={a.beneficio < -0.004 ? "Pérdida" : "Beneficio"} v={money(a.beneficio)} c={colorBen(a.beneficio)} />
         </div>
       ) : recuento ? (<>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(104px,1fr))", gap: 6, marginTop: 10 }}>
           <Mini l="Contado" v={money(r2((ef ? a.contado || 0 : 0) + a.tarjeta))} />
           <Mini l="Pagado" v={ef ? money(pagadoDesde) : "—"} />
-          <Mini l="Beneficio" v={money(a.beneficio)} c={a.beneficio < 0 ? "var(--red)" : "var(--green)"} />
+          <Mini l={a.beneficio < -0.004 ? "Pérdida" : "Beneficio"} v={money(a.beneficio)} c={colorBen(a.beneficio)} />
         </div>
         {ef && <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, marginTop: 8, padding: "10px 12px", borderRadius: 12, background: a.pagadoDeMas ? "color-mix(in srgb, var(--red) 12%, var(--surface2))" : "color-mix(in srgb, var(--green) 10%, var(--surface2))", border: `1px solid ${a.pagadoDeMas ? "var(--red)" : "color-mix(in srgb, var(--green) 40%, var(--line))"}` }}>
           <span style={{ fontWeight: 800, fontSize: 13.5 }}>Efectivo que debe haber ahora<span style={{ display: "block", fontSize: 11.5, color: "var(--muted)", fontWeight: 600 }}>{a.pagadoDeMas ? "Se ha pagado más de lo contado" : `Contado ${money(a.contado || 0)} − pagado ${money(pagadoDesde)}`}</span></span>
@@ -393,7 +409,7 @@ function ContarBilletes({ billetes, onCambio }) {
   );
 }
 
-function CierreSheet({ caja, modo, movs, socios, busy, onClose, onCerrar, onRecuento, onReabrir }) {
+function CierreSheet({ caja, color = "var(--accent)", modo, movs, socios, busy, onClose, onCerrar, onRecuento, onReabrir }) {
   const cerrada = caja.estado === "cerrada";
   const m = cerrada ? "ver" : modo;                  // contar | cerrar | ver
   const ef = usaEfectivo(caja.cobro);
@@ -449,9 +465,9 @@ function CierreSheet({ caja, modo, movs, socios, busy, onClose, onCerrar, onRecu
             </button>}>
 
       {/* Resumen en directo */}
-      <div style={{ ...C.hero, padding: 14, marginBottom: 16 }}>
-        <div style={C.label}>Beneficio de la caja</div>
-        <div style={{ fontSize: 34, fontWeight: 900, lineHeight: 1.05, color: a.beneficio < 0 ? "var(--red)" : "var(--text)" }}>{money(a.beneficio)}</div>
+      <div style={{ ...C.hero, padding: 14, marginBottom: 16, borderLeft: `5px solid ${color}` }}>
+        <div style={C.label}>{a.beneficio < -0.004 ? "Pérdida de la caja" : "Beneficio de la caja"}</div>
+        <div style={{ fontSize: 34, fontWeight: 900, lineHeight: 1.05, color: colorBen(a.beneficio) }}>{money(a.beneficio)}</div>
         <div style={{ fontSize: 13.5, fontWeight: 700, marginTop: 6, color: "var(--muted)" }}>Ha entrado {money(a.recaudado)} − pagos {money(a.gastos)}</div>
         {cuadre != null && <div style={{ fontSize: 14, fontWeight: 900, marginTop: 4, color: colorDesc(cuadre) }}>{textoDesc(cuadre)}{a.facturado != null && a.descuadre != null ? ` respecto a lo facturado (${money(a.facturado)})` : " en la caja al cerrar"}</div>}
       </div>
@@ -493,7 +509,7 @@ function CierreSheet({ caja, modo, movs, socios, busy, onClose, onCerrar, onRecu
         {usaDatafono(caja.cobro) && <Linea l={ef ? "+ Datáfono" : "Datáfono"} v={a.datafono == null ? "—" : money(a.tarjeta)} b={!ef} />}
         <Linea l="= Total que ha entrado (va a Ingresos)" v={money(a.recaudado)} b />
         <Linea l="− Pagos de la caja" v={money(a.gastos)} sub={`${s.items.filter(x => x.tipo === "gasto").length} apuntados · cuentan en Gastos`} />
-        <Linea l="= Beneficio de la caja" v={money(a.beneficio)} b c={a.beneficio < 0 ? "var(--red)" : "var(--green)"} />
+        <Linea l={a.beneficio < -0.004 ? "= Pérdida de la caja" : "= Beneficio de la caja"} v={money(a.beneficio)} b c={colorBen(a.beneficio)} />
         {ef && a.retiradas > 0 && <Linea l="Retiradas (guardado aparte)" v={money(a.retiradas)} sub="No es gasto: sigue siendo del evento" />}
         {ef && a.queda != null && <>
           <Linea l="Debería quedar en la caja" v={money(a.quedaCajon)} />
