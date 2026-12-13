@@ -181,4 +181,24 @@ ok("reposición: se ve como Reposición y cuenta igual que una entrada; lo cambi
   assert.equal(ent(cambiado).filas[0].entro, 31);
 });
 
+ok("clasificación: rones juntos, ginebras juntas, chupitos aparte y de la A a la Z", () => {
+  const A = (nombre, familia = "destilado") => ({ nombre, familia });
+  assert.equal(S.subtipoDe(A("Ron Negrita 70 cl")).k, "ron");
+  assert.equal(S.subtipoDe(A("Ginebra Master's Green")).k, "ginebra");
+  assert.equal(S.subtipoDe(A("Jägermeister 70 cl")).k, "chupito");
+  assert.equal(S.subtipoDe(A("Tequila de fresa")).k, "chupito");
+  assert.equal(S.subtipoDe(A("Whisky Fireball")).k, "chupito");
+  assert.equal(S.subtipoDe(A("Tequila José Cuervo Reposado")).k, "tequila");
+  assert.equal(S.subtipoDe(A("Schweppes Tónica 200 ml", "refresco")).k, "tonica");
+  assert.equal(S.subtipoDe(A("Fanta Naranja 2 L", "refresco")).k, "naranja");
+  const orden = S.ordenarPorBebida([A("Coca-Cola", "refresco"), A("Ron Negrita"), A("Ginebra Tanqueray"), A("Ron Brugal"), A("Jägermeister"), A("Ginebra Beefeater"), A("Agua", "agua")]).map(a => a.nombre);
+  assert.deepEqual(orden, ["Ginebra Beefeater", "Ginebra Tanqueray", "Ron Brugal", "Ron Negrita", "Jägermeister", "Coca-Cola", "Agua"]);
+  const g = S.agruparPorBebida([A("Ron Negrita"), A("Ron Brugal"), A("Ginebra Larios")]);
+  assert.equal(g.length, 1); assert.deepEqual(g[0].subs.map(x => [x.sub.t, x.items.length]), [["Ginebras", 1], ["Rones", 2]]);
+  assert.equal(S.buscaArticulo(A("Ron Brugal Añejo"), "anejo"), true);
+  assert.equal(S.buscaArticulo(A("Ron Brugal Añejo"), "rones"), true);
+  assert.equal(S.buscaArticulo(A("Tónica", "refresco"), "refrescos"), true);
+  assert.equal(S.buscaArticulo(A("Ron Brugal"), "ginebra"), false);
+});
+
 console.log(`\n${n} pruebas de stock correctas`);

@@ -17,6 +17,72 @@ export const FAMILIAS = [
   { k: "otros", t: "Otros", corto: "Otros", i: "dots", c: "#838aa0", medida: "ud" },
 ];
 export const famInfo = (k) => FAMILIAS.find(f => f.k === k) || FAMILIAS[FAMILIAS.length - 1];
+// ===== Clasificación por tipo de bebida (para buscar y ordenar: rones juntos, ginebras juntas…) =====
+// Se deduce del nombre. El orden de la lista es el orden en que se enseñan los grupos.
+// Los chupitos se miran antes que el resto: «Tequila de fresa» o «Whisky Fireball» van a Chupitos.
+const sinTildes = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+export const SUBTIPOS = {
+  destilado: [
+    { k: "chupito", t: "Chupitos y licores", re: /\b(jager\w*|jaeger\w*|fireball|chupito|licor|crema de|baileys|orujo|hierbas|pacharan|ruavieja|sambuca|absenta|cazalla|piruleta|melocoton|manzana verde|limoncello|amaretto|tia maria|kalhua|kahlua|malibu|de fresa|fresa|sabores?|shot)\b/ },
+    { k: "ginebra", t: "Ginebras", re: /\b(ginebra|gin|beefeater|bombay|tanqueray|larios|master'?s|seagram'?s|hendrick'?s|puerto de indias|nordes|brockmans|gordon'?s|bulldog|citadelle|g'?vine)\b/ },
+    { k: "ron", t: "Rones", re: /\b(ron|rum|bacardi|barcelo|brugal|havana|negrita|cacique|matusalem|legendario|santa teresa|captain morgan|zacapa|diplomatico|pampero|kraken)\b/ },
+    { k: "vodka", t: "Vodkas", re: /\b(vodka|absolut|smirnoff|eristoff|grey goose|belvedere|stolichnaya|ciroc|moskovskaya)\b/ },
+    { k: "whisky", t: "Whiskies", re: /\b(whisky|whiskey|ballantine'?s|j ?& ?b|johnnie walker|jameson|jack daniel'?s|cutty sark|dyc|chivas|dewar'?s|white label|bold crew|four roses|jim beam|famous grouse|glenfiddich|macallan)\b/ },
+    { k: "tequila", t: "Tequilas", re: /\b(tequila|mezcal|jose cuervo|patron|olmeca|sierra)\b/ },
+    { k: "brandy", t: "Brandy y coñac", re: /\b(brandy|cognac|conac|veterano|soberano|torres|carlos i|magno|terry)\b/ },
+    { k: "vino", t: "Vermut, vinos y cava", re: /\b(vermut|vermouth|martini|vino|cava|champagne|champan|moet|lambrusco|sangria|tinto|blanco|rosado)\b/ },
+  ],
+  refresco: [
+    { k: "tonica", t: "Tónicas", re: /\b(tonica|tonic|fever)\b/ },
+    { k: "cola", t: "Colas", re: /\b(cola|pepsi)\b/ },
+    { k: "limalimon", t: "Lima-limón", re: /\b(sprite|7 ?up|seven ?up|lima)\b/ },
+    { k: "limon", t: "Limón", re: /\b(limon|lemon)\b/ },
+    { k: "naranja", t: "Naranja", re: /\b(naranja|orange|kas)\b/ },
+    { k: "ginger", t: "Ginger ale", re: /\b(ginger)\b/ },
+    { k: "zumo", t: "Zumos", re: /\b(zumo|juice|granini|pina|melocoton|tomate)\b/ },
+  ],
+};
+const OTRO_SUB = { destilado: "Otros destilados", refresco: "Otros refrescos" };
+// Orden en pantalla (el de arriba es el orden en que se buscan; los chupitos se enseñan al final de los destilados)
+const ORDEN_SUB = { destilado: ["ginebra", "ron", "vodka", "whisky", "tequila", "brandy", "vino", "chupito"] };
+// Tipo de bebida de un artículo: { k, t, orden }. Las familias sin subtipos (cerveza, agua…) devuelven un único grupo.
+export function subtipoDe(a) {
+  const lista = SUBTIPOS[a?.familia];
+  if (!lista) return { k: a?.familia || "otros", t: "", orden: 0 };
+  const n = sinTildes(a.nombre);
+  const i = lista.findIndex(x => x.re.test(n));
+  const ord = (k, j) => { const o = ORDEN_SUB[a.familia]; return o ? o.indexOf(k) : j; };
+  return i >= 0 ? { k: lista[i].k, t: lista[i].t, orden: ord(lista[i].k, i) } : { k: "otro", t: OTRO_SUB[a.familia], orden: lista.length };
+}
+const ordenFam = (k) => { const i = FAMILIAS.findIndex(f => f.k === k); return i < 0 ? FAMILIAS.length : i; };
+const porNombre = (x, y) => String(x || "").localeCompare(String(y || ""), "es", { numeric: true, sensitivity: "base" });
+// Compara dos artículos: familia → tipo de bebida → nombre de la A a la Z
+export function compararArticulos(a, b) {
+  return ordenFam(a?.familia) - ordenFam(b?.familia) || subtipoDe(a).orden - subtipoDe(b).orden || porNombre(a?.nombre, b?.nombre);
+}
+// Ordena cualquier lista (artículos, apuntes, filas…) diciendo cómo sacar el artículo de cada elemento
+export const ordenarPorBebida = (items, art = (x) => x) => [...items].sort((x, y) => compararArticulos(art(x), art(y)));
+// Agrupa: [{ fam, subs: [{ sub, items }] }] ya ordenado
+export function agruparPorBebida(items, art = (x) => x) {
+  const out = [];
+  ordenarPorBebida(items, art).forEach(it => {
+    const a = art(it), fam = famInfo(a?.familia), sub = subtipoDe(a);
+    let g = out[out.length - 1];
+    if (!g || g.fam.k !== fam.k) { g = { fam, subs: [], n: 0 }; out.push(g); }
+    let s = g.subs[g.subs.length - 1];
+    if (!s || s.sub.k !== sub.k) { s = { sub, items: [] }; g.subs.push(s); }
+    s.items.push(it); g.n++;
+  });
+  return out;
+}
+// Búsqueda sin tildes ni mayúsculas: por nombre, código, tipo de bebida («ron», «ginebras») o familia («refrescos»)
+export function buscaArticulo(a, q) {
+  const t = sinTildes(q).trim();
+  if (!t) return true;
+  const sub = subtipoDe(a), fam = famInfo(a?.familia);
+  const texto = sinTildes(`${a?.nombre || ""} ${a?.codigo || ""} ${sub.t || ""} ${sub.k} ${fam.t} ${fam.corto}`);
+  return t.split(/\s+/).every(p => texto.includes(p));
+}
 export const UNIDADES = [{ k: "botella", t: "Botella", pl: "botellas" }, { k: "lata", t: "Lata", pl: "latas" }, { k: "unidad", t: "Unidad", pl: "unidades" }, { k: "caja", t: "Caja", pl: "cajas" }, { k: "brik", t: "Brik", pl: "briks" }, { k: "barril", t: "Barril", pl: "barriles" }];
 export const uniTxt = (k, n) => { const u = UNIDADES.find(x => x.k === k) || UNIDADES[2]; return Math.abs(n) === 1 ? u.t.toLowerCase() : u.pl; };
 export const TIPOS_MOV = [

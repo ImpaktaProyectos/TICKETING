@@ -5,13 +5,13 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import * as crm from "./crmdb";
 import { money, r2, parseImporte, fechaCorta, useIsMobile, C, Icon, Tile, Badge, Seg, Head, Sheet, Field, IconGrid, MoneyInput } from "./ui";
 import { Vacio, Switch } from "./Ingresos";
-import { repartoSobrante, FAMILIAS, famInfo, UNIDADES, uniTxt, TIPOS_MOV, tipoInfo, claseMov, stockCfg, num, medidaTxt, cantTxt, factor, formato, materialDe, FORMATOS_TIPICOS, sugerirReceta, recetaTxt, calcularStock, CATALOGO_MONTEAGUDO, cuentasPedido, mezclaDe, normalizarMezcla, recomendarMezcla, botellasPorMezcla, costeMlMezcla, propuestaDevolucion, consumoPorArticulo } from "./stockModelo";
+import { repartoSobrante, FAMILIAS, famInfo, UNIDADES, uniTxt, TIPOS_MOV, tipoInfo, claseMov, agruparPorBebida, ordenarPorBebida, buscaArticulo, compararArticulos, stockCfg, num, medidaTxt, cantTxt, factor, formato, materialDe, FORMATOS_TIPICOS, sugerirReceta, recetaTxt, calcularStock, CATALOGO_MONTEAGUDO, cuentasPedido, mezclaDe, normalizarMezcla, recomendarMezcla, botellasPorMezcla, costeMlMezcla, propuestaDevolucion, consumoPorArticulo } from "./stockModelo";
 import { SubirFactura, Documentos, Sobrante, Almacen, TraerAlmacen, useAlmacen, CuentasPedido } from "./StockDocs";
 import { CatalogoNoche, PegarStock, Accion, PrecioNoche } from "./StockNoche";
 import { articulosNoche } from "./stockNoche";
 
 const QUIEN = "Admin";
-const horaMov = (iso) => { try { return new Date(iso).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }); } catch { return ""; } };
+const horaMov = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }); };
 const SUB_TIPO = { entrada: "Llega mercancía", reposicion: "Metéis más bebida en las barras durante la noche (almacén, otra barra…)", devolucion: "Vuelve al proveedor", merma: "Rotura o derrame", interno: "Personal, artistas" };
 const ESTADO_FAM = {
   cuadra: { t: "Cuadra", c: "var(--green)", i: "check" },
@@ -254,7 +254,8 @@ function Entradas({ ev, d, S, busy, run, isMobile, ir, alm, recargarAlm, onRecar
   const [traer, setTraer] = useState(false);
   const enAlmacen = alm ? d.articulos.filter(a => (alm.saldo[a.id] || 0) > 0.0001).length : 0;
   const [filtro, setFiltro] = useState("todos");
-  const [confirmar, setConfirmar] = useState(null);
+  const [q, setQ] = useState("");
+  const [vista, setVista] = useState("bebida");
   const artById = Object.fromEntries(d.articulos.map(a => [a.id, a]));
   const anulados = new Set(d.movimientos.filter(m => m.tipo === "anulacion").map(m => m.anulaId));
   const lista = d.movimientos.filter(m => m.tipo !== "anulacion" && (filtro === "todos" || claseMov(m) === filtro));
@@ -293,39 +294,68 @@ function Entradas({ ev, d, S, busy, run, isMobile, ir, alm, recargarAlm, onRecar
     </div>
     <Documentos ev={ev} d={d} busy={busy} run={run} onRecargarCRM={onRecargarCRM} />
     <section style={C.panel}>
-      <Head i="receipt" t="Apuntes del evento" sub="Nada se borra: si algo está mal, edítalo (una más, una menos…) o anúlalo. El cambio queda en el historial." right={<b style={{ fontSize: 17 }}>{money(S.valorEntrada)}</b>} />
-      {d.movimientos.length > 0 && <div style={{ marginBottom: 6 }}><Seg size="sm" valor={filtro} onChange={setFiltro} opciones={[{ k: "todos", t: "Todos" }, ...TIPOS_MOV.map(t => ({ k: t.k, t: t.t }))]} /></div>}
+      <Head i="receipt" t="Apuntes del evento" sub="Toca el lápiz para cambiar un apunte (una más, una menos…) o anularlo. Nada se borra: el cambio queda en la lista." right={<b style={{ fontSize: 17 }}>{money(S.valorEntrada)}</b>} />
+      {d.movimientos.length > 0 && <>
+        <Buscar q={q} setQ={setQ} />
+        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 6 }}>
+          <Seg size="sm" valor={vista} onChange={setVista} opciones={[{ k: "bebida", t: "Por bebida A–Z" }, { k: "hora", t: "Por hora" }]} />
+        </div>
+        <div style={{ marginBottom: 6 }}><Seg size="sm" valor={filtro} onChange={setFiltro} opciones={[{ k: "todos", t: "Todos" }, ...TIPOS_MOV.map(t => ({ k: t.k, t: t.t }))]} /></div>
+      </>}
       {lista.length === 0 && <Vacio i="plus" t="Todavía no hay apuntes." sub="Empieza por la entrada de mercancía: lo que pone la factura o el albarán." />}
-      {lista.map(m => { const a = artById[m.articuloId], t = tipoInfo(claseMov(m)), fam = famInfo(a?.familia), anul = anulados.has(m.id), sus = anul ? sustitutoDe(m.id) : null, orig = m.sustituyeId ? movPorId[m.sustituyeId] : null; return (
-        <div key={m.id} style={{ padding: "10px 0", borderTop: "1px solid var(--line)", opacity: anul ? .5 : 1 }}>
-          <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
-            <Tile n={fam.i} c={fam.c} s={36} />
-            <span style={{ minWidth: 0, flex: 1 }}>
-              <b style={{ display: "block", textDecoration: anul ? "line-through" : "none" }}>{a?.nombre || "Artículo"}</b>
-              <span style={{ display: "block", fontSize: 12, color: "var(--muted)" }}>{cantTxt(a, m.cantidad)}{m.documento ? ` · ${m.documento}` : ""} · {fechaCorta(m.creadoEn.slice(0, 10))} {horaMov(m.creadoEn)}</span>
-              {m.nota && <span style={{ display: "block", fontSize: 12, color: "var(--muted)" }}>{m.nota}</span>}
-              {sus && <span style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#3b82f6" }}>Cambiado a {cantTxt(a, sus.cantidad)}</span>}
-              {orig && <span style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#3b82f6" }}>Corregido: antes {cantTxt(a, orig.cantidad)}</span>}
-            </span>
-            <Badge c={anul ? "var(--muted)" : t.c}>{anul ? (sus ? "Cambiado" : "Anulado") : t.t}</Badge>
-          </div>
-          {!anul && <div style={{ display: "flex", justifyContent: "flex-end", gap: 6, marginTop: 6 }}>
-            {confirmar === m.id
-              ? <><span style={{ fontSize: 12.5, color: "var(--muted)", alignSelf: "center", marginRight: "auto" }}>¿Anular este apunte?</span><button disabled={busy} onClick={async () => { await run(() => crm.anularMovimiento(m, QUIEN), "Apunte anulado"); setConfirmar(null); }} style={{ ...C.btnSm, minHeight: 44, color: "var(--red)", borderColor: "var(--red)" }}>Sí, anular</button><button onClick={() => setConfirmar(null)} style={{ ...C.btnSm, minHeight: 44 }}>No</button></>
-              : <><button disabled={busy || !a} onClick={() => setForm({ tipo: claseMov(m), editar: m })} aria-label={`Editar ${a?.nombre || "apunte"}`} style={{ ...C.btnSm, minHeight: 44, padding: "4px 14px" }}><Icon n="edit" s={14} />Editar</button>
-                <button onClick={() => setConfirmar(m.id)} style={{ ...C.btnSm, minHeight: 44, color: "var(--muted)", padding: "4px 12px" }}>Anular</button></>}
-          </div>}
-        </div>); })}
+      {(() => { const filaMov = m => { const a = artById[m.articuloId], t = tipoInfo(claseMov(m)), fam = famInfo(a?.familia), anul = anulados.has(m.id), sus = anul ? sustitutoDe(m.id) : null, orig = m.sustituyeId ? movPorId[m.sustituyeId] : null; return (
+        <div key={m.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 0", borderTop: "1px solid var(--line)", opacity: anul ? .5 : 1 }}>
+          <Tile n={fam.i} c={fam.c} s={34} />
+          <span style={{ minWidth: 0, flex: 1 }}>
+            <b style={{ display: "block", textDecoration: anul ? "line-through" : "none" }}>{a?.nombre || "Artículo"}</b>
+            <span style={{ display: "block", fontSize: 12, color: "var(--muted)" }}><b style={{ color: anul ? "var(--muted)" : t.c }}>{anul ? (sus ? "Cambiado" : "Anulado") : t.t}</b> · {cantTxt(a, m.cantidad)}{m.documento ? ` · ${m.documento}` : ""} · {fechaCorta(m.creadoEn.slice(0, 10))} {horaMov(m.creadoEn)}</span>
+            {m.nota && <span style={{ display: "block", fontSize: 12, color: "var(--muted)" }}>{m.nota}</span>}
+            {sus && <span style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#3b82f6" }}>Cambiado a {cantTxt(a, sus.cantidad)}</span>}
+            {orig && <span style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#3b82f6" }}>Corregido: antes {cantTxt(a, orig.cantidad)}</span>}
+          </span>
+          {!anul && <button disabled={busy || !a} onClick={() => setForm({ tipo: claseMov(m), editar: m })} aria-label={`Editar o anular ${a?.nombre || "apunte"}`} style={{ ...C.btnSm, width: 44, minHeight: 44, padding: 0, justifyContent: "center", flexShrink: 0 }}><Icon n="edit" s={16} /></button>}
+        </div>); }; const vis = lista.filter(m => buscaArticulo(artById[m.articuloId], q));
+        if (lista.length && !vis.length) return <Vacio i="search" t={`Nada con «${q}».`} sub="Prueba con otra palabra: el nombre, «ron», «ginebra», «refrescos»…" />;
+        return vista === "hora" ? vis.map(filaMov) : <PorBebida items={vis} art={m => artById[m.articuloId]} render={filaMov} />; })()}
     </section>
     {subir && <SubirFactura ev={ev} d={d} busy={busy} run={run} pagoConsumo={!!sala} onClose={() => setSubir(false)} onAplicada={(conGasto) => { if (conGasto) onRecargarCRM?.(); }} />}
     {traer && <TraerAlmacen ev={ev} d={d} alm={alm} busy={busy} run={run} onClose={() => setTraer(false)} onHecho={recargarAlm} />}
     {pegarSheet}
-    {form && <MovForm tipo0={form.tipo} editar={form.editar} articulos={form.editar ? d.articulos.filter(a => a.id === form.editar.articuloId) : activos} busy={busy} onClose={() => setForm(null)}
+    {form && <MovForm tipo0={form.tipo} editar={form.editar} onAnular={form.editar ? async () => { const ok = await run(() => crm.anularMovimiento(form.editar, QUIEN), "Apunte anulado (queda en la lista tachado)"); if (ok) setForm(null); } : null} articulos={form.editar ? d.articulos.filter(a => a.id === form.editar.articuloId) : activos} busy={busy} onClose={() => setForm(null)}
       onSave={async (x, otro, artNuevo, clave) => { const ok = await run(async () => {
           if (form.editar) await crm.cambiarMovimiento(form.editar, x, QUIEN, clave); else await crm.addMovimiento({ ...x, eventoId: ev.id, creadoPor: QUIEN });
           if (artNuevo) await crm.saveArticulo(artNuevo);
         }, form.editar ? `Apunte cambiado: ${cantTxt(artById[form.editar.articuloId], form.editar.cantidad)} → ${cantTxt(artById[form.editar.articuloId], x.cantidad)} (queda en el historial)` : `${tipoInfo(x.tipo).t} apuntada${artNuevo ? " y precio del catálogo actualizado" : ""}`); if (ok && !otro) setForm(null); return ok; }} />}
   </>);
+}
+
+// Barra de búsqueda de bebidas (busca sin tildes: nombre, código, «ron», «ginebras», «refrescos»…)
+function Buscar({ q, setQ, placeholder = "Buscar: ron, ginebra, Coca-Cola…" }) {
+  return (
+    <div style={{ position: "relative", marginBottom: 10 }}>
+      <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "var(--muted)", pointerEvents: "none" }}><Icon n="search" s={17} /></span>
+      <input value={q} onChange={e => setQ(e.target.value)} placeholder={placeholder} aria-label="Buscar bebida" style={{ ...C.input, paddingLeft: 40, paddingRight: q ? 48 : 12 }} />
+      {q && <button type="button" onClick={() => setQ("")} aria-label="Borrar búsqueda" style={{ position: "absolute", right: 2, top: "50%", transform: "translateY(-50%)", width: 44, height: 44, border: "none", background: "none", color: "var(--muted)", cursor: "pointer", display: "grid", placeItems: "center" }}><Icon n="x" s={16} /></button>}
+    </div>
+  );
+}
+
+// Lista agrupada por familia (Destilados, Refrescos…) y tipo de bebida (Ginebras, Rones…), de la A a la Z
+function PorBebida({ items, art = (x) => x, render, compacto }) {
+  const grupos = agruparPorBebida(items, art);
+  return grupos.map(g => (
+    <div key={g.fam.k} style={{ marginTop: compacto ? 6 : 10 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, padding: compacto ? "8px 0 4px" : "10px 0 6px", borderBottom: `2px solid ${g.fam.c}` }}>
+        <span style={{ width: compacto ? 24 : 28, height: compacto ? 24 : 28, borderRadius: 8, display: "grid", placeItems: "center", background: `color-mix(in srgb, ${g.fam.c} 20%, transparent)`, color: g.fam.c, flexShrink: 0 }}><Icon n={g.fam.i} s={compacto ? 13 : 15} w={2.2} /></span>
+        <b style={{ flex: 1, fontSize: compacto ? 13.5 : 15, color: g.fam.c }}>{g.fam.t}</b>
+        <span style={{ fontSize: 12, fontWeight: 800, color: "var(--muted)" }}>{g.n}</span>
+      </div>
+      {g.subs.map(sg => (
+        <div key={sg.sub.k}>
+          {sg.sub.t && <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11.5, fontWeight: 900, letterSpacing: ".06em", textTransform: "uppercase", color: "var(--muted)", padding: "10px 0 2px" }}><span>{sg.sub.t}</span><span>{sg.items.length}</span></div>}
+          {sg.items.map((it, i) => render(it, i))}
+        </div>))}
+    </div>));
 }
 
 const Stepper = ({ l, v, onChange, step = 1, big, sub }) => (
@@ -353,12 +383,12 @@ function ArtPicker({ articulos, valor, onChange, fijo }) {
     </div>
   );
   const fams = FAMILIAS.filter(f => articulos.some(a => a.familia === f.k));
-  const lista = articulos.filter(a => (!fam || a.familia === fam) && (!q || a.nombre.toLowerCase().includes(q.toLowerCase()) || a.codigo === q.trim()));
+  const lista = articulos.filter(a => (!fam || a.familia === fam) && buscaArticulo(a, q));
   return (
     <div>
       <div style={{ position: "relative", marginBottom: 8 }}>
         <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "var(--muted)" }}><Icon n="search" s={17} /></span>
-        <input value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar artículo o código" style={{ ...C.input, paddingLeft: 40 }} />
+        <input value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar: nombre, ron, ginebra, refrescos…" style={{ ...C.input, paddingLeft: 40 }} />
       </div>
       <div style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 6 }}>
         <button type="button" onClick={() => setFam("")} style={{ ...C.seg, ...(fam === "" ? C.segOn : {}) }}>Todos</button>
@@ -366,18 +396,18 @@ function ArtPicker({ articulos, valor, onChange, fijo }) {
       </div>
       <div style={{ maxHeight: 300, overflowY: "auto", border: "1px solid var(--line)", borderRadius: 12 }}>
         {lista.length === 0 && <div style={{ padding: 16, textAlign: "center", color: "var(--muted)", fontSize: 13 }}>Nada con esa búsqueda.</div>}
-        {lista.map((a, i) => { const f = famInfo(a.familia); return (
+        <div style={{ padding: "0 10px 6px" }}><PorBebida compacto items={lista} render={(a, i) => { const f = famInfo(a.familia); return (
           <button key={a.id} type="button" onClick={() => onChange(a.id)} style={{ ...C.listBtn, borderTop: i ? "1px solid var(--line)" : "none", padding: "10px 10px" }}>
             <Tile n={f.i} c={f.c} s={32} />
             <span style={{ flex: 1, minWidth: 0 }}><b style={{ display: "block", fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.nombre}</b><span style={{ fontSize: 12, color: "var(--muted)" }}>{formato(a) || f.t}{a.codigo ? ` · cód. ${a.codigo}` : ""}</span></span>
             <Icon n="right" s={16} c="var(--muted)" />
-          </button>); })}
+          </button>); }} /></div>
       </div>
     </div>
   );
 }
 
-function MovForm({ tipo0, editar, articulos, busy, onClose, onSave }) {
+function MovForm({ tipo0, editar, articulos, busy, onClose, onSave, onAnular }) {
   const isMobile = useIsMobile();
   const E = editar || null;
   const a0 = E ? articulos.find(x => x.id === E.articuloId) : null;
@@ -392,6 +422,7 @@ function MovForm({ tipo0, editar, articulos, busy, onClose, onSave }) {
   const [doc, setDoc] = useState(E ? E.documento || "" : "");
   const [nota, setNota] = useState(E ? E.nota || "" : "");
   const [alCatalogo, setAlCatalogo] = useState(true);
+  const [seguroAnular, setSeguroAnular] = useState(false);
   const [clave] = useState(() => `cambia-${E ? E.id : "x"}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`);
   const a = articulos.find(x => x.id === artId);
   const primera = useRef(true);
@@ -435,6 +466,11 @@ function MovForm({ tipo0, editar, articulos, busy, onClose, onSave }) {
           {costeTocado && costeUnidad != null && Math.abs(costeUnidad - (a.coste ?? -1)) >= 0.0001 && <label style={{ ...C.toggleRow, marginTop: 10 }}><span>Guardar este precio en el catálogo<span style={{ display: "block", fontSize: 12, color: "var(--muted)", fontWeight: 500 }}>Antes: {a.coste != null ? `${money(a.coste)} por ${uniTxt(a.unidad, 1)}` : "sin precio"} · ahora {money(costeUnidad)}</span></span><Switch on={alCatalogo} onClick={() => setAlCatalogo(v => !v)} /></label>}
         </Field>}
         {(tipo === "entrada" || tipo === "devolucion") && <Field l="Nº de factura o albarán (opcional)"><input value={doc} maxLength={60} onChange={e => setDoc(e.target.value)} placeholder="Ej.: 2026/1862" style={C.input} /></Field>}
+        {E && onAnular && <div style={{ marginTop: 14, paddingTop: 12, borderTop: "1px solid var(--line)" }}>
+          {seguroAnular
+            ? <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}><span style={{ flex: "1 1 160px", fontSize: 13 }}>Deja de contar, pero queda en la lista tachado.</span><button disabled={busy} onClick={onAnular} style={{ ...C.btnSm, minHeight: 44, color: "var(--red)", borderColor: "var(--red)" }}>Sí, anular</button><button onClick={() => setSeguroAnular(false)} style={{ ...C.btnSm, minHeight: 44 }}>No</button></div>
+            : <button onClick={() => setSeguroAnular(true)} style={{ ...C.btnSm, minHeight: 44, color: "var(--red)" }}><Icon n="trash" s={14} />Anular este apunte entero</button>}
+        </div>}
         <Field l={tipo === "reposicion" ? "¿De dónde viene? (opcional)" : "Nota (opcional)"} mb={4}><input value={nota} maxLength={300} onChange={e => setNota(e.target.value)} placeholder={tipo === "merma" ? "Ej.: se cayó una botella en barra 2" : tipo === "reposicion" ? "Ej.: almacén de la sala, a la barra 1" : ""} style={C.input} /></Field>
       </>}
     </Sheet>
@@ -621,6 +657,7 @@ function RecetaSheet({ p, cfg, articulos, busy, onClose, onSave, onQuitar }) {
 function Recuento({ ev, d, S, busy, run, isMobile, ir, sala, guardarSala, Cn }) {
   const [abierto, setAbierto] = useState(null); // artículo que se está contando
   const [fam, setFam] = useState("");
+  const [q, setQ] = useState("");
   const [extra, setExtra] = useState(false);
   const [confirmSellar, setConfirmSellar] = useState(false);
   const c = d.conteo;
@@ -628,9 +665,10 @@ function Recuento({ ev, d, S, busy, run, isMobile, ir, sala, guardarSala, Cn }) 
   const conMov = S.enJuego.filter(f => (f.entrada - f.devolucion) > 0 || lineaDe[f.a.id]).map(f => f.a);
   const lista = [...conMov, ...d.articulos.filter(a => lineaDe[a.id] && !conMov.some(x => x.id === a.id))];
   const faltan = lista.filter(a => !lineaDe[a.id]);
-  const visibles = lista.filter(a => !fam || a.familia === fam);
+  const visibles = ordenarPorBebida(lista.filter(a => (!fam || a.familia === fam) && buscaArticulo(a, q)));
   const fams = FAMILIAS.filter(f => lista.some(a => a.familia === f.k));
-  const siguiente = (desde) => { const orden = visibles.filter(a => !lineaDe[a.id] && a.id !== desde.id); return orden[0] || null; };
+  // Siguiente sin contar en el mismo orden de la lista (de la A a la Z dentro de cada tipo de bebida)
+  const siguiente = (desde) => { const i = visibles.findIndex(a => a.id === desde.id); const orden = [...visibles.slice(i + 1), ...visibles.slice(0, Math.max(0, i))].filter(a => !lineaDe[a.id] && a.id !== desde.id); return orden[0] || null; };
   const sellado = c?.estado === "sellado";
   // Al sellar con «La pone la sala», lo consumido pasa solo a Gastos (o se actualiza si ya estaba).
   // Si falta algo (precio, artículo sin contar) o hay albaranes con el gasto del pedido entero, se lleva a «Lo consumido» para decidir.
@@ -668,18 +706,19 @@ function Recuento({ ev, d, S, busy, run, isMobile, ir, sala, guardarSala, Cn }) 
     </section>
 
     <section style={C.panel}>
+      <Buscar q={q} setQ={setQ} />
       <div style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 8 }}>
         <button onClick={() => setFam("")} style={{ ...C.seg, ...(fam === "" ? C.segOn : {}) }}>Todos · {lista.length}</button>
         {fams.map(f => { const n = lista.filter(a => a.familia === f.k), hechos = n.filter(a => lineaDe[a.id]).length; return <button key={f.k} onClick={() => setFam(f.k)} style={{ ...C.seg, ...(fam === f.k ? { background: f.c, borderColor: f.c, color: "#fff" } : {}) }}><Icon n={f.i} s={14} />{f.corto} · {hechos}/{n.length}</button>; })}
       </div>
-      {visibles.map(a => { const f = famInfo(a.familia), l = lineaDe[a.id]; return (
+      {lista.length > 0 && !visibles.length ? <Vacio i="search" t={q ? `Nada con «${q}».` : "Nada en este grupo."} /> : <PorBebida items={visibles} render={a => { const f = famInfo(a.familia), l = lineaDe[a.id]; return (
         <button key={a.id} disabled={sellado} onClick={() => setAbierto(a)} style={{ ...C.listBtn, cursor: sellado ? "default" : "pointer" }}>
           <Tile n={f.i} c={f.c} s={38} />
           <span style={{ flex: 1, minWidth: 0 }}><b style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.nombre}</b><span style={{ fontSize: 12, color: "var(--muted)" }}>{formato(a) || f.t}</span></span>
           <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4, flexShrink: 0 }}>
             {l ? <><b style={{ fontSize: 15 }}>{num(l.total)} {uniTxt(a.unidad, l.total)}</b><Badge c="var(--green)"><Icon n="check" s={11} w={2.6} />Contado</Badge></> : <Badge c="var(--amber)">Sin contar</Badge>}
           </span>
-        </button>); })}
+        </button>); }} />}
       {!sellado && <button onClick={() => setExtra(true)} style={{ ...C.btnSm, marginTop: 10 }}><Icon n="plus" s={14} />Contar otro artículo</button>}
     </section>
 
@@ -772,6 +811,7 @@ async function pasarBebidaAGastos({ ev, sala, Cn, conGasto = [], quitarAlbaran =
 function Consumido({ ev, d, busy, run, isMobile, ir, sala, guardarSala, Cn, onRecargarCRM }) {
   const [precio, setPrecio] = useState(null);     // artículo al que se le pone precio
   const [quitarAlbaran, setQuitarAlbaran] = useState(true);
+  const [qc, setQc] = useState("");
   if (!sala || !Cn) return <section style={C.panel}><Vacio i="receipt" t="Solo para eventos en los que la bebida la pone la sala." sub="Elígelo arriba, en el resumen del stock." /></section>;
   const conIva = sala.conIva !== false;
   const aPagar = conIva ? Cn.conIva : Cn.base;
@@ -810,7 +850,9 @@ function Consumido({ ev, d, busy, run, isMobile, ir, sala, guardarSala, Cn, onRe
     <section style={C.panel}>
       <Head i="receipt" t="Producto a producto" sub="Entró − devuelto − queda = consumido · × precio sin IVA = a pagar" />
       {Cn.filas.length === 0 && <Vacio i="plus" t="Aún no hay stock inicial." sub="Sube el albarán o apunta lo que te deja la sala en «Stock inicial»." />}
-      {Cn.filas.map(f => { const fam = famInfo(f.a.familia); return (
+      {Cn.filas.length > 0 && <Buscar q={qc} setQ={setQc} />}
+      {Cn.filas.length > 0 && !Cn.filas.some(f => buscaArticulo(f.a, qc)) && <Vacio i="search" t={`Nada con «${qc}».`} />}
+      <PorBebida items={Cn.filas.filter(f => buscaArticulo(f.a, qc))} art={f => f.a} render={f => { const fam = famInfo(f.a.familia); return (
         <div key={f.a.id} style={{ ...C.row, alignItems: "flex-start", gap: 10, flexWrap: "wrap" }}>
           <span style={{ display: "flex", gap: 10, minWidth: 0, flex: "1 1 220px" }}>
             <Tile n={fam.i} c={fam.c} s={36} />
@@ -830,7 +872,7 @@ function Consumido({ ev, d, busy, run, isMobile, ir, sala, guardarSala, Cn, onRe
                 ? <button onClick={() => setPrecio(f.a)} aria-label={`Cambiar el precio de ${f.a.nombre}`} style={{ display: "inline-flex", alignItems: "center", gap: 6, minHeight: 44, padding: "0 0 0 8px", background: "none", border: "none", cursor: "pointer", fontFamily: "inherit", fontSize: 12.5, color: "var(--muted)" }}>× <span style={{ textDecoration: "underline dotted", textUnderlineOffset: 3 }}>{pTxt(f.precio)}</span><Icon n="edit" s={13} c="var(--accent)" />{f.total != null ? <> = <b style={{ color: "var(--text)", fontSize: 14 }}>{money(f.total)}</b></> : ""}</button>
                 : <span style={{ display: "block", fontSize: 12.5, color: "var(--muted)", marginTop: 2 }}>× {pTxt(f.precio)}{f.total != null ? <> = <b style={{ color: "var(--text)", fontSize: 14 }}>{money(f.total)}</b></> : ""}</span>}
           </span>
-        </div>); })}
+        </div>); }} />
       {Cn.filas.length > 0 && <div style={{ display: "flex", justifyContent: "space-between", padding: "12px 0 0", borderTop: "2px solid var(--text)", marginTop: 4, fontWeight: 900, fontSize: 16 }}><span>Total sin IVA</span><span>{money(Cn.base)}</span></div>}
     </section>
 
@@ -874,7 +916,7 @@ function Catalogo({ d, busy, run, isMobile }) {
       <button onClick={nuevo} style={C.btnPrimary}><Icon n="plus" s={16} w={2.4} />Nuevo artículo</button>
       {!tieneMonteagudo && <button disabled={busy} onClick={sembrar} style={C.btnGhost}><Icon n="box" s={16} />Añadir los de Monteagudo</button>}
     </div>
-    {FAMILIAS.map(f => { const xs = activos.filter(a => a.familia === f.k); if (!xs.length) return null; return (
+    {FAMILIAS.map(f => { const xs = ordenarPorBebida(activos.filter(a => a.familia === f.k)); if (!xs.length) return null; return (
       <section key={f.k} style={C.panel}>
         <Head i={f.i} c={f.c} t={f.t} sub={`${xs.length} ${xs.length === 1 ? "artículo" : "artículos"}${f.noAudita ? " · no cuentan como bebida" : ""}`} />
         {xs.map(a => (

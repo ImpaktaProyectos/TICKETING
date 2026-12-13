@@ -6,7 +6,7 @@ import React, { useMemo, useState } from "react";
 import * as crm from "./crmdb";
 import { money, parseImporte, C, Icon, Tile, Badge, Head, Sheet, Field, MoneyInput, useIsMobile } from "./ui";
 import { Vacio, Switch } from "./Ingresos";
-import { famInfo, uniTxt, num, IVA_FAMILIA, articuloDesdeLinea } from "./stockModelo";
+import { famInfo, uniTxt, num, IVA_FAMILIA, articuloDesdeLinea, compararArticulos } from "./stockModelo";
 import { leerPdf } from "./facturaPdf";
 import { normalizar, nombreLibre, buscarProductos, reconocer } from "./marcas";
 import { interpretarLista, tarifaDeTexto, tarifaDeCsv, tarifaDeXlsx, tarifaDePdf, emparejarTarifa, precioUnidad, articulosNoche } from "./stockNoche";
@@ -41,7 +41,7 @@ export function CatalogoNoche({ ev, d, busy, run, isMobile, sala, guardarSala, i
   d.movimientos.forEach(m => { if ((m.tipo === "entrada" || m.tipo === "traspaso_entrada") && !anulados.has(m.id)) entro[m.articuloId] = (entro[m.articuloId] || 0) + m.cantidad; });
   const sinPrecio = noche.filter(a => precios[a.id]?.precio == null);
   const valor = noche.reduce((t, a) => t + (entro[a.id] || 0) * (precios[a.id]?.precio || 0), 0);
-  const filas = [...noche].sort((a, b) => (precios[a.id] ? 1 : 0) - (precios[b.id] ? 1 : 0) || famInfo(a.familia).t.localeCompare(famInfo(b.familia).t) || a.nombre.localeCompare(b.nombre));
+  const filas = [...noche].sort((a, b) => (precios[a.id] ? 1 : 0) - (precios[b.id] ? 1 : 0) || compararArticulos(a, b));
   if (!sala) return <section style={C.panel}><Vacio i="box" t="El catálogo de la noche es para fiestas en las que la bebida la pone la sala." sub="Elígelo en el resumen del stock: «La pone la sala»." /></section>;
   return (<>
     <section style={{ ...C.hero, padding: isMobile ? 16 : 22 }}>
