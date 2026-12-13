@@ -1,3 +1,4 @@
+import { reconocer, normalizar } from "./marcas.js";
 // ===================== CRM · STOCK · modelo y cálculos =====================
 // Consumo real       = entradas − devoluciones − recuento final
 // Consumo justificado = ventas TPV × receta + invitaciones × receta + mermas + consumo interno
@@ -92,6 +93,46 @@ export function entradasNoche(movimientos = []) {
     x.total = r2(x.inicial + x.repuesto);
   });
   return o;
+}
+// ===== Bebidas repetidas =====
+// Dos artículos son la MISMA bebida si son el mismo producto (marca + variedad, o el mismo nombre sin medidas),
+// del mismo tamaño (ml) y del mismo envase (lata, PET, retornable, brik). «Ron Negrita 70 cl» = «Negrita 700 ml»;
+// «Larios 1 L» ≠ «Larios 70 cl»; «Estrella lata» ≠ «Estrella retornable».
+const envaseDe = (n) => { const t = String(n || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); return /\blatas?\b/.test(t) ? "lata" : /\bpet\b/.test(t) ? "pet" : /\bbrik\b/.test(t) ? "brik" : /retornable|\bvidrio\b|\bcristal\b/.test(t) ? "retornable" : ""; };
+const mlNombre = (n) => { const m = String(n || "").toLowerCase().match(/(\d+(?:[.,]\d+)?)\s*(ml|cl|l|lt|litros?)\b/); if (!m) return null; const v = parseFloat(m[1].replace(",", ".")); return Math.round(m[2] === "ml" ? v : m[2] === "cl" ? v * 10 : v * 1000); };
+export function claveBebida(a) {
+  if (!a) return "";
+  const r = reconocer(a.nombre || "");
+  const p = r.producto;
+  // Las palabras que sobran («vanilla» en «Absolut Vanilla») distinguen: no se juntan con «Absolut»
+  const extra = (r.sobran || []).filter(w => !/^(botellas?|retornable|lata|pet|brik|vidrio|cristal|ml|cl|l|lt|litros?|de|del|la|el)$/.test(w)).sort().join(" ");
+  const base = p && !p.generico ? p.id + (extra ? "+" + extra : "") : normalizar(a.nombre || "").replace(/\b(botella|botellas|retornable|lata|pet|brik|vidrio|cristal)\b/g, " ").replace(/\s+/g, " ").trim();
+  const ml = a.ml != null && a.ml !== "" ? Math.round(Number(a.ml)) : mlNombre(a.nombre);
+  return `${a.familia || ""}|${base}|${ml ?? ""}|${envaseDe(a.nombre) || (a.unidad === "lata" ? "lata" : "")}`;
+}
+// Grupos de artículos activos repetidos: [[a, b], …] (el primero es el que se queda: el que más se usa o el del proveedor)
+export function bebidasRepetidas(articulos = [], usos = {}) {
+  const g = {};
+  articulos.filter(a => a.activo !== false && a.familia !== "envase").forEach(a => { (g[claveBebida(a)] ||= []).push(a); });
+  return Object.values(g).filter(x => x.length > 1).map(x => [...x].sort((a, b) => (usos[b.id] || 0) - (usos[a.id] || 0) || (b.codigo ? 1 : 0) - (a.codigo ? 1 : 0) || String(a.nombre).length - String(b.nombre).length));
+}
+// ¿Ya existe esta bebida? (para no crear una repetida)
+export const bebidaExistente = (nueva, articulos = []) => articulos.find(a => a.id !== nueva.id && a.activo !== false && claveBebida(a) === claveBebida(nueva)) || null;
+// Tras unir dos artículos: los precios y las elecciones de cada fiesta (sala) pasan del que sobra al que queda.
+// Si el que queda ya tenía precio en esa fiesta, se respeta el suyo.
+export function pasarSala(salaPorEvento = {}, sobraId, quedaId) {
+  const out = {};
+  Object.entries(salaPorEvento || {}).forEach(([evId, s]) => {
+    if (!s || typeof s !== "object") { out[evId] = s; return; }
+    const n = { ...s };
+    if (s.precios && s.precios[sobraId] !== undefined) {
+      const { [sobraId]: viejo, ...resto } = s.precios;
+      n.precios = { ...resto, [quedaId]: resto[quedaId] !== undefined ? resto[quedaId] : viejo };
+    }
+    if (s.alias && Object.values(s.alias).includes(sobraId)) n.alias = Object.fromEntries(Object.entries(s.alias).map(([k, v]) => [k, v === sobraId ? quedaId : v]));
+    out[evId] = n;
+  });
+  return out;
 }
 // Búsqueda sin tildes ni mayúsculas: por nombre, código, tipo de bebida («ron», «ginebras») o familia («refrescos»)
 export function buscaArticulo(a, q) {

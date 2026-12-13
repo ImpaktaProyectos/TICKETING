@@ -5,7 +5,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import * as crm from "./crmdb";
 import { money, r2, fechaCorta, useIsMobile, C, Icon, Tile, Badge, Seg, Head, Sheet, Field } from "./ui";
 import { Vacio, Switch } from "./Ingresos";
-import { famInfo, uniTxt, num, cantTxt, formato, articuloDesdeLinea, repartoSobrante, cantAbierta, valorAlmacen, IVA_FAMILIA, cuentasPedido, FAMILIAS } from "./stockModelo";
+import { famInfo, uniTxt, num, cantTxt, formato, articuloDesdeLinea, repartoSobrante, cantAbierta, valorAlmacen, IVA_FAMILIA, cuentasPedido, FAMILIAS, bebidaExistente } from "./stockModelo";
 import { catsGasto } from "./categorias";
 import { interpretarMonteagudo, interpretarGenerico, leerPdf, unidadesLinea } from "./facturaPdf";
 
@@ -97,9 +97,15 @@ export function SubirFactura({ ev, d, busy, run, onClose, onAplicada, pagoConsum
   const listo = doc && pendientes.length === 0 && lineas.some(l => l.accion !== "ignorar");
   const crearTodos = async () => {
     const nuevos = []; const vistos = new Set();
-    pendientes.forEach(l => { const k = l.codigo || l.descripcion; if (!vistos.has(k)) { vistos.add(k); nuevos.push(articuloDesdeLinea(l.descripcion, l.codigo, doc.proveedor)); } });
+    const yaEstan = [];   // la misma bebida ya está en el catálogo sin código: se le pone el código en vez de crear otra igual
+    pendientes.forEach(l => { const k = l.codigo || l.descripcion; if (vistos.has(k)) return; vistos.add(k);
+      const x = articuloDesdeLinea(l.descripcion, l.codigo, doc.proveedor);
+      const ya = bebidaExistente(x, d.articulos);
+      if (ya && !ya.codigo && !yaEstan.some(y => y.id === ya.id)) yaEstan.push({ ...ya, codigo: x.codigo, proveedor: ya.proveedor || x.proveedor });
+      else nuevos.push(x); });
     setCreando(true);
-    await run(() => crm.sembrarCatalogo(nuevos.map((x, i) => ({ ...x, orden: 100 + i }))), `${nuevos.length} ${nuevos.length === 1 ? "artículo creado" : "artículos creados"} en el catálogo`);
+    await run(async () => { for (const a of yaEstan) await crm.saveArticulo(a); await crm.sembrarCatalogo(nuevos.map((x, i) => ({ ...x, orden: 100 + i }))); },
+      [nuevos.length && `${nuevos.length} ${nuevos.length === 1 ? "artículo creado" : "artículos creados"}`, yaEstan.length && `${yaEstan.length} ya estaban (se les pone el código)`].filter(Boolean).join(" · ") + " en el catálogo");
     setCreando(false);
   };
 

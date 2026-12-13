@@ -201,4 +201,26 @@ ok("clasificación: rones juntos, ginebras juntas, chupitos aparte y de la A a l
   assert.equal(S.buscaArticulo(A("Ron Brugal"), "ginebra"), false);
 });
 
+ok("bebidas repetidas: mismo producto, tamaño y envase se juntan; otro tamaño, envase o variedad no", () => {
+  const A = (id, nombre, ml, familia = "destilado", o = {}) => ({ id, nombre, ml, familia, activo: true, unidad: "botella", ...o });
+  const l = [A("a", "Ron Negrita 70 cl", 700), A("b", "Ron Negrita", 700), A("c", "Ginebra Larios 1 L", 1000), A("d", "Larios", 700),
+    A("e", "Absolut", 700), A("f", "Absolut Vanilla", 700), A("g", "Estrella Galicia 1/3 retornable", 330, "cerveza"),
+    A("h", "Estrella Galicia lata 33 cl", 330, "cerveza", { unidad: "lata" }), A("i", "Coca-Cola 2 L PET", 2000, "refresco"), A("j", "Coca cola 2l pet", 2000, "refresco"),
+    A("k", "Ron Negrita oculto", 700, "destilado", { activo: false })];
+  const g = S.bebidasRepetidas(l, { a: 5, b: 1 }).map(x => x.map(a => a.id));
+  assert.deepEqual(g, [["a", "b"], ["j", "i"]]);
+  assert.equal(S.bebidaExistente({ nombre: "Negrita 70cl", ml: 700, familia: "destilado" }, l)?.id, "a");
+  assert.equal(S.bebidaExistente({ nombre: "Ron Negrita 1 L", ml: 1000, familia: "destilado" }, l), null);
+  assert.equal(S.bebidaExistente({ nombre: "Estrella Galicia lata", ml: 330, familia: "cerveza", unidad: "lata" }, l)?.id, "h");
+});
+
+ok("al unir, los precios y elecciones de cada fiesta pasan al que queda sin pisar los suyos", () => {
+  const sala = { ev1: { on: true, precios: { b: { precio: 9 } }, alias: { "negrita": "b", "larios": "d" } }, ev2: { precios: { a: { precio: 10 }, b: { precio: 8 } } }, ev3: null };
+  const r = S.pasarSala(sala, "b", "a");
+  assert.deepEqual(r.ev1.precios, { a: { precio: 9 } });
+  assert.deepEqual(r.ev1.alias, { negrita: "a", larios: "d" });
+  assert.deepEqual(r.ev2.precios, { a: { precio: 10 } });
+  assert.equal(r.ev1.on, true); assert.equal(r.ev3, null);
+});
+
 console.log(`\n${n} pruebas de stock correctas`);

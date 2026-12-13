@@ -350,6 +350,12 @@ export async function cambiarMovimiento(m, x, creadoPor, clave) {
   if (r.error && r.error.code === "P0001") { const e = new Error("Ese apunte ya estaba cambiado o anulado: recarga la página."); e.mostrar = true; throw e; }
   ok(r);
 }
+// Une dos artículos que son la misma bebida: todo lo del que sobra pasa al que queda (el que sobra se oculta, no se borra)
+export async function unirArticulos(quedaId, sobraId) {
+  const r = await supabase.rpc("ticket_crm_stock_unir_articulos", { p_queda: quedaId, p_sobra: sobraId });
+  if (r.error && r.error.code === "P0001") { const e = new Error(r.error.message || "No se pudieron unir"); e.mostrar = true; throw e; }
+  return ok(r);
+}
 export async function anularMovimiento(m, creadoPor) {
   const r = await supabase.from("ticket_crm_stock_movimientos").insert({ evento_id: m.eventoId, articulo_id: m.articuloId, tipo: "anulacion", anula_id: m.id, creado_por: creadoPor || null, clave: `anula-${m.id}` });
   if (r.error && r.error.code === "23505") return;

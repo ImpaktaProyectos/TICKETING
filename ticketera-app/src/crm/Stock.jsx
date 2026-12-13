@@ -5,9 +5,9 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import * as crm from "./crmdb";
 import { money, r2, parseImporte, fechaCorta, useIsMobile, C, Icon, Tile, Badge, Seg, Head, Sheet, Field, IconGrid, MoneyInput } from "./ui";
 import { Vacio, Switch } from "./Ingresos";
-import { repartoSobrante, FAMILIAS, famInfo, UNIDADES, uniTxt, TIPOS_MOV, tipoInfo, claseMov, agruparPorBebida, ordenarPorBebida, buscaArticulo, compararArticulos, entradasNoche, stockCfg, num, medidaTxt, cantTxt, factor, formato, materialDe, FORMATOS_TIPICOS, sugerirReceta, recetaTxt, calcularStock, CATALOGO_MONTEAGUDO, cuentasPedido, mezclaDe, normalizarMezcla, recomendarMezcla, botellasPorMezcla, costeMlMezcla, propuestaDevolucion, consumoPorArticulo } from "./stockModelo";
+import { repartoSobrante, FAMILIAS, famInfo, UNIDADES, uniTxt, TIPOS_MOV, tipoInfo, claseMov, agruparPorBebida, ordenarPorBebida, buscaArticulo, compararArticulos, bebidaExistente, entradasNoche, stockCfg, num, medidaTxt, cantTxt, factor, formato, materialDe, FORMATOS_TIPICOS, sugerirReceta, recetaTxt, calcularStock, CATALOGO_MONTEAGUDO, cuentasPedido, mezclaDe, normalizarMezcla, recomendarMezcla, botellasPorMezcla, costeMlMezcla, propuestaDevolucion, consumoPorArticulo } from "./stockModelo";
 import { SubirFactura, Documentos, Sobrante, Almacen, TraerAlmacen, useAlmacen, CuentasPedido } from "./StockDocs";
-import { CatalogoNoche, PegarStock, PegarNoche, Accion, PrecioNoche } from "./StockNoche";
+import { CatalogoNoche, PegarStock, PegarNoche, Accion, PrecioNoche, BebidasRepetidas } from "./StockNoche";
 import { articulosNoche } from "./stockNoche";
 
 const QUIEN = "Admin";
@@ -917,12 +917,13 @@ function Consumido({ ev, d, busy, run, isMobile, ir, sala, guardarSala, Cn, onRe
   </>);
 }
 /* ===================== CATÁLOGO ===================== */
-function Catalogo({ d, busy, run, isMobile }) {
+function Catalogo({ d, busy, run, isMobile, ajustes, onGuardarAjustes }) {
   const [edit, setEdit] = useState(null);
   const [verOcultos, setVerOcultos] = useState(false);
   const activos = d.articulos.filter(a => a.activo), ocultos = d.articulos.filter(a => !a.activo);
   const tieneMonteagudo = d.articulos.some(a => a.proveedor === "Monteagudo");
-  const sembrar = () => run(() => crm.sembrarCatalogo(CATALOGO_MONTEAGUDO.filter(x => !d.articulos.some(a => a.codigo === x.codigo && a.proveedor === x.proveedor))), "Catálogo de Monteagudo cargado");
+  // Los de Monteagudo que ya están (por código o porque ya tienes esa misma bebida) no se vuelven a crear
+  const sembrar = () => run(() => crm.sembrarCatalogo(CATALOGO_MONTEAGUDO.filter(x => !d.articulos.some(a => a.codigo === x.codigo && a.proveedor === x.proveedor) && !bebidaExistente(x, d.articulos))), "Catálogo de Monteagudo cargado");
   const nuevo = () => setEdit({ nombre: "", familia: "destilado", unidad: "botella", ml: 700, porCaja: 1, coste: null, retornable: false, activo: true });
   if (!d.articulos.length) return (
     <section style={{ ...C.hero, padding: isMobile ? 18 : 26 }}>
@@ -936,6 +937,7 @@ function Catalogo({ d, busy, run, isMobile }) {
     </section>
   );
   return (<>
+    <BebidasRepetidas d={d} busy={busy} run={run} ajustes={ajustes} onGuardarAjustes={onGuardarAjustes} />
     <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
       <button onClick={nuevo} style={C.btnPrimary}><Icon n="plus" s={16} w={2.4} />Nuevo artículo</button>
       {!tieneMonteagudo && <button disabled={busy} onClick={sembrar} style={C.btnGhost}><Icon n="box" s={16} />Añadir los de Monteagudo</button>}
@@ -955,26 +957,34 @@ function Catalogo({ d, busy, run, isMobile }) {
       </section>); })}
     {ocultos.length > 0 && <div><button onClick={() => setVerOcultos(v => !v)} style={{ ...C.btnSm, color: "var(--muted)" }}><Icon n={verOcultos ? "eyeOff" : "eye"} s={14} />{verOcultos ? "Ocultar" : "Ver"} artículos ocultos ({ocultos.length})</button>
       {verOcultos && <section style={{ ...C.panel, marginTop: 8 }}>{ocultos.map(a => <button key={a.id} onClick={() => setEdit(a)} style={{ ...C.listBtn, opacity: .6 }}><Tile n={famInfo(a.familia).i} c={famInfo(a.familia).c} s={30} /><span style={{ flex: 1 }}>{a.nombre}</span><Icon n="right" s={16} c="var(--muted)" /></button>)}</section>}</div>}
-    {edit && <ArtSheet a={edit} busy={busy} onClose={() => setEdit(null)} onSave={async (x) => { const ok = await run(() => crm.saveArticulo(x), x.id ? "Artículo guardado" : "Artículo creado"); if (ok) setEdit(null); }} />}
+    {edit && <ArtSheet a={edit} articulos={d.articulos} busy={busy} onClose={() => setEdit(null)} onSave={async (x) => { const ok = await run(() => crm.saveArticulo(x), x.id ? "Artículo guardado" : "Artículo creado"); if (ok) setEdit(null); }} />}
   </>);
 }
 
 // Aplica un formato típico; si es PET y el nombre no lo dice, se añade para que se vea el envase
 const formatoA = (t, nombre) => ({ unidad: t.unidad, ml: String(t.ml), porCaja: String(t.porCaja), retornable: !!t.retornable,
   ...(t.pet && nombre && !/\bPET\b/i.test(nombre) ? { nombre: `${nombre.trim()} PET` } : {}) });
-function ArtSheet({ a, busy, onClose, onSave }) {
+function ArtSheet({ a, articulos = [], busy, onClose, onSave }) {
   const isMobile = useIsMobile();
   const [f, setF] = useState(() => ({ ...a, coste: a.coste != null ? String(a.coste).replace(".", ",") : "", ml: a.ml != null ? String(a.ml) : "", porCaja: String(a.porCaja || 1) }));
   const set = (p) => setF(x => ({ ...x, ...p }));
   const fam = famInfo(f.familia);
-  const valido = f.nombre.trim().length > 0;
+  // ¿Ya existe esta misma bebida (mismo producto, tamaño y envase)? Entonces no se crea otra
+  // (al editar una que ya estaba repetida, se deja guardar mientras no le cambies nombre ni tamaño; para eso está «Unir»)
+  const cambiaBebida = !a.id || f.nombre.trim() !== String(a.nombre || "").trim() || String(f.ml || "") !== String(a.ml ?? "") || f.familia !== a.familia || (a.activo === false && f.activo !== false);
+  const repetida = cambiaBebida && f.activo !== false && f.nombre.trim() ? bebidaExistente({ ...f, ml: f.ml === "" ? null : Number(f.ml) }, articulos) : null;
+  const valido = f.nombre.trim().length > 0 && !repetida;
   const costeN = f.coste === "" ? null : parseImporte(f.coste);
   const porCaja = Math.max(1, parseInt(f.porCaja, 10) || 1);
   const Chips = ({ vals, v, onPick, fmt }) => <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>{vals.map(x => <button key={x} type="button" onClick={() => onPick(String(x))} style={{ ...C.seg, ...(String(v) === String(x) ? C.segOn : {}) }}>{fmt(x)}</button>)}</div>;
   return (
     <Sheet title={a.id ? "Editar artículo" : "Nuevo artículo"} onClose={onClose}
-      footer={<button disabled={!valido || busy} onClick={() => onSave({ ...f, coste: costeN, ml: f.ml === "" ? null : parseImporte(f.ml), porCaja })} style={{ ...C.btnPrimary, width: "100%", minHeight: 52, fontSize: 16, opacity: valido && !busy ? 1 : .45 }}>{busy ? "Guardando…" : valido ? "Guardar" : "Escribe el nombre"}</button>}>
+      footer={<button disabled={!valido || busy} onClick={() => onSave({ ...f, coste: costeN, ml: f.ml === "" ? null : parseImporte(f.ml), porCaja })} style={{ ...C.btnPrimary, width: "100%", minHeight: 52, fontSize: 16, opacity: valido && !busy ? 1 : .45 }}>{busy ? "Guardando…" : repetida ? "Ya existe esta bebida" : valido ? "Guardar" : "Escribe el nombre"}</button>}>
       <Field l="Nombre"><input autoFocus={!a.id} value={f.nombre} maxLength={80} onChange={e => set({ nombre: e.target.value })} placeholder="Ej.: Ginebra Larios 1 L" style={C.input} /></Field>
+      {repetida && <div role="alert" style={{ background: "var(--surface2)", border: "1px solid var(--amber)", borderRadius: 12, padding: "10px 12px", marginBottom: 12, fontSize: 13.5, lineHeight: 1.45 }}>
+        <b style={{ display: "block", color: "var(--amber)" }}>Ya tienes «{repetida.nombre}»{formato(repetida) ? ` (${formato(repetida)})` : ""}</b>
+        Es la misma bebida y el mismo tamaño. Usa esa para no tenerla dos veces. Si es otro tamaño o envase, cambia los ml o pon «lata», «PET» o «retornable» en el nombre.
+      </div>}
       <Field l="Familia"><IconGrid cols={isMobile ? 4 : 4} items={FAMILIAS.map(x => ({ k: x.k, t: x.corto, i: x.i, c: x.c }))} valor={f.familia} onChange={(k) => { const t = !a.id && FORMATOS_TIPICOS[k]?.[0]; set({ familia: k, ...(t ? formatoA(t, f.nombre) : {}) }); }} /></Field>
       {FORMATOS_TIPICOS[f.familia] && <Field l="Formatos habituales (toca uno para rellenarlo)">
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>

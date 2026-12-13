@@ -6,7 +6,7 @@ import React, { useMemo, useState } from "react";
 import * as crm from "./crmdb";
 import { money, parseImporte, C, Icon, Tile, Badge, Head, Sheet, Field, MoneyInput, useIsMobile } from "./ui";
 import { Vacio, Switch } from "./Ingresos";
-import { famInfo, uniTxt, num, IVA_FAMILIA, articuloDesdeLinea, compararArticulos, entradasNoche, ordenarPorBebida, buscaArticulo } from "./stockModelo";
+import { famInfo, uniTxt, num, IVA_FAMILIA, articuloDesdeLinea, compararArticulos, entradasNoche, ordenarPorBebida, buscaArticulo, bebidaExistente, bebidasRepetidas, pasarSala, formato } from "./stockModelo";
 import { leerPdf } from "./facturaPdf";
 import { normalizar, nombreLibre, buscarProductos, reconocer } from "./marcas";
 import { cruzarConNoche, sumarPorArticulo, interpretarLista, tarifaDeTexto, tarifaDeCsv, tarifaDeXlsx, tarifaDePdf, emparejarTarifa, precioUnidad, articulosNoche } from "./stockNoche";
@@ -24,13 +24,16 @@ async function cargarPdfjs() {
 // Guarda precios y elecciones de la noche sin perder lo que ya había
 const guardarNoche = (sala, guardarSala, { precios = {}, alias = {} }) => guardarSala({ precios: { ...(sala.precios || {}), ...precios }, alias: { ...(sala.alias || {}), ...alias } });
 // Crea el artículo de un producto pegado o de la tarifa (sin precio de catálogo: el precio es de la noche)
-async function crearArticulo({ nombre, familia, unidad, ml, porCaja = 1, confirmar = false }) {
+// Si ya existe la misma bebida (mismo producto, tamaño y envase) se usa esa: nunca dos «Ron Negrita 70 cl»
+async function crearArticulo({ nombre, familia, unidad, ml, porCaja = 1, confirmar = false }, articulos = []) {
   const base = articuloDesdeLinea(nombre, "", "");
+  const ya = bebidaExistente({ nombre, familia: familia || base.familia, unidad: unidad || base.unidad, ml: ml ?? base.ml }, articulos);
+  if (ya) return ya;
   return crm.saveArticulo({ nombre: String(nombre).slice(0, 80), familia: familia || base.familia, unidad: unidad || base.unidad, ml: ml ?? base.ml, porCaja: porCaja > 1 ? porCaja : 1, coste: null, retornable: false, activo: true, confirmar, proveedor: "" });
 }
 
 /* ===================== VISTA: CATÁLOGO DE LA NOCHE ===================== */
-export function CatalogoNoche({ ev, d, busy, run, isMobile, sala, guardarSala, ir }) {
+export function CatalogoNoche({ ev, d, busy, run, isMobile, sala, guardarSala, ir, ajustes, onGuardarAjustes }) {
   const [pegar, setPegar] = useState(false);
   const [importar, setImportar] = useState(null);   // "archivo" | "pegar"
   const [precio, setPrecio] = useState(null);
@@ -56,6 +59,8 @@ export function CatalogoNoche({ ev, d, busy, run, isMobile, sala, guardarSala, i
       <Accion i="file" c="#3b82f6" t="Importar precios" sub="Tarifa de esta fiesta en PDF, Excel o CSV" onClick={() => setImportar("archivo")} />
       <Accion i="copy" c="#a855f7" t="Pegar precios" sub="Columnas de Excel o «Brugal 13,20»" onClick={() => setImportar("pegar")} />
     </div>
+
+    <BebidasRepetidas d={d} busy={busy} run={run} ajustes={ajustes} onGuardarAjustes={onGuardarAjustes} />
 
     <section style={C.panel}>
       <Head i="box" t="Productos y precios" sub="Toca un precio para cambiarlo. Es el precio por unidad sin IVA y solo vale para esta fiesta." />
@@ -153,7 +158,7 @@ export function PegarStock({ ev, d, busy, run, sala, guardarSala, onClose }) {
         let id = f.articuloId;
         if (!id) {
           const clave = normalizar(f.nombreNuevo);
-          if (!creados[clave]) creados[clave] = (await crearArticulo({ nombre: f.nombreNuevo, familia: f.familia, unidad: f.unidad, ml: f.ml, porCaja: f.cajas ? f.cajaDe : 1, confirmar: f.confianza !== "alta" })).id;
+          if (!creados[clave]) creados[clave] = (await crearArticulo({ nombre: f.nombreNuevo, familia: f.familia, unidad: f.unidad, ml: f.ml, porCaja: f.cajas ? f.cajaDe : 1, confirmar: f.confianza !== "alta" }, d.articulos)).id;
           id = creados[clave];
         }
         await crm.addMovimiento({ eventoId: ev.id, articuloId: id, tipo: "entrada", cantidad: f.unidades, cajas: f.cajas ? f.cantidad : null, documento: "Stock inicial", nota: `Pegado: ${f.texto}`.slice(0, 300), creadoPor: QUIEN, clave: `pegar-${sesion}-${f.i}` });
@@ -256,7 +261,7 @@ export function ImportarPrecios({ modo, ev, d, busy, run, sala, guardarSala, onC
         const fam = id === "nuevo" ? (l.producto?.familia || articuloDesdeLinea(l.nombre, "", "").familia) : d.articulos.find(a => a.id === id)?.familia;
         if (id === "nuevo") {
           const p = l.producto && !l.producto.generico ? l.producto : null;
-          id = (await crearArticulo({ nombre: p ? p.nombre : nombreLibre(l.nombre), familia: fam, unidad: p?.unidad, ml: p?.ml, confirmar: !p })).id;
+          id = (await crearArticulo({ nombre: p ? p.nombre : nombreLibre(l.nombre), familia: fam, unidad: p?.unidad, ml: p?.ml, confirmar: !p }, d.articulos)).id;
         }
         nuevos[id] = { precio: precioUnidad({ precio: l.precio, cajaDe: l.cajaDe, conIva, iva: IVA_FAMILIA[fam] ?? 21 }), linea: l.nombre.slice(0, 60), ref: l.ref || "" };
         if (l.tocado && l.destino !== "nuevo") alias[normalizar(l.nombre)] = id;
@@ -432,6 +437,54 @@ function ElegirBebida({ texto, articulos, enNoche, candidatos, onClose, onElegir
       {deNoche.length > 0 && <><div style={{ ...C.label, margin: "12px 0 4px" }}>De esta noche</div>{deNoche.map(a => fila(a, <Badge c="var(--green)">De esta noche</Badge>))}</>}
       {resto.length > 0 && <><div style={{ ...C.label, margin: "12px 0 4px" }}>Resto del catálogo</div>{resto.slice(0, 40).map(a => fila(a, <Icon n="right" s={16} c="var(--muted)" />))}</>}
       {!lista.length && !candidatos.length && <div style={{ padding: 16, textAlign: "center", color: "var(--muted)", fontSize: 13 }}>Nada con esa búsqueda. Si es una bebida nueva, créala en el catálogo.</div>}
+    </Sheet>
+  );
+}
+
+/* ===================== BEBIDAS REPETIDAS (en los dos catálogos) ===================== */
+export function BebidasRepetidas({ d, busy, run, ajustes, onGuardarAjustes }) {
+  const [unir, setUnir] = useState(null);   // grupo de bebidas repetidas que se van a unir
+  const usos = useMemo(() => { const u = {}; d.movimientos.forEach(m => { u[m.articuloId] = (u[m.articuloId] || 0) + 1; }); (d.lineas || []).forEach(l => { u[l.articuloId] = (u[l.articuloId] || 0) + 1; }); return u; }, [d]);
+  const repetidas = useMemo(() => bebidasRepetidas(d.articulos, usos), [d, usos]);
+  const unirGrupo = async (queda, sobran) => {
+    const ok = await run(async () => {
+      for (const s of sobran) await crm.unirArticulos(queda.id, s.id);
+      // Los precios y elecciones de cada fiesta (si la sala pone la bebida) pasan también al que queda
+      const st = ajustes?.stock || {};
+      if (st.sala && onGuardarAjustes) { let sala = st.sala; sobran.forEach(s => { sala = pasarSala(sala, s.id, queda.id); }); await onGuardarAjustes({ ...ajustes, stock: { ...st, sala } }); }
+    }, `Unidas en «${queda.nombre}»: no se ha perdido ningún apunte`);
+    if (ok) setUnir(null);
+  };
+  if (!repetidas.length) return null;
+  return (<>
+    <section style={{ ...C.panel, borderColor: "var(--amber)" }}>
+      <Head i="alert" c="var(--amber)" t={repetidas.length === 1 ? "Hay una bebida repetida" : `Hay ${repetidas.length} bebidas repetidas`} sub="Mismo producto, mismo tamaño y mismo envase: deberían ser una sola" />
+      {repetidas.map(g => (
+        <div key={g.map(a => a.id).join()} style={{ display: "flex", gap: 10, alignItems: "center", padding: "10px 0", borderTop: "1px solid var(--line)" }}>
+          <span style={{ flex: 1, minWidth: 0, fontSize: 13.5 }}>{g.map((a, i) => <b key={a.id} style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: i ? 600 : 800 }}>{a.nombre}{formato(a) ? <span style={{ fontWeight: 500, color: "var(--muted)" }}> · {formato(a)}</span> : null}</b>)}</span>
+          <button disabled={busy} onClick={() => setUnir(g)} style={{ ...C.btnPrimary, minHeight: 44, flexShrink: 0 }}>Unir</button>
+        </div>))}
+    </section>
+    {unir && <UnirSheet grupo={unir} busy={busy} usos={usos} onClose={() => setUnir(null)} onUnir={unirGrupo} />}
+  </>);
+}
+// Unir bebidas repetidas: eliges con qué nombre se queda; todo lo apuntado en las otras pasa a esa
+function UnirSheet({ grupo, busy, usos, onClose, onUnir }) {
+  const [queda, setQueda] = useState(grupo[0].id);
+  const q = grupo.find(a => a.id === queda), sobran = grupo.filter(a => a.id !== queda);
+  return (
+    <Sheet title="Unir en una sola bebida" onClose={onClose}
+      footer={<button disabled={busy} onClick={() => onUnir(q, sobran)} style={{ ...C.btnPrimary, width: "100%", minHeight: 52, fontSize: 16 }}>{busy ? "Uniendo…" : `Unir en «${q.nombre}»`}</button>}>
+      <div style={{ fontSize: 14, color: "var(--muted)", lineHeight: 1.5, marginBottom: 12 }}>Elige con qué nombre se queda. Las entradas, reposiciones, mermas, recuentos y precios de la otra pasan a esta y se suman. <b style={{ color: "var(--text)" }}>No se pierde ningún apunte.</b> La otra se oculta del catálogo.</div>
+      {grupo.map(a => { const on = a.id === queda; return (
+        <button key={a.id} type="button" onClick={() => setQueda(a.id)} style={{ ...C.listBtn, minHeight: 56, border: `2px solid ${on ? "var(--accent)" : "var(--line)"}`, borderRadius: 12, marginBottom: 8, padding: "8px 12px" }}>
+          <span style={{ width: 22, height: 22, borderRadius: 11, flexShrink: 0, border: `2px solid ${on ? "var(--accent)" : "var(--line)"}`, background: on ? "var(--accent)" : "transparent", boxShadow: on ? "inset 0 0 0 3px var(--surface)" : "none" }} />
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <b style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.nombre}</b>
+            <span style={{ fontSize: 12, color: "var(--muted)" }}>{[formato(a), a.codigo && `cód. ${a.codigo}`, `${usos[a.id] || 0} ${(usos[a.id] || 0) === 1 ? "apunte" : "apuntes"}`].filter(Boolean).join(" · ")}</span>
+          </span>
+          {on && <Badge c="var(--accent)">Se queda</Badge>}
+        </button>); })}
     </Sheet>
   );
 }
