@@ -107,4 +107,43 @@ ok("aviso: caja sin tickets con el mismo nombre que un punto del TPV con ventas"
   assert.equal(K.choqueConTPV("Barra 2", [{ id: "p", name: "Barra 1" }]), null);
 });
 
+ok("RESERVADOS de hoy: 120 € contados antes de pagar, gasto 110 → entran 120, beneficio 10, quedan 10", () => {
+  const a = K.arqueoCaja(caja({ fondo: 0, efectivo: 120, datafono: 0, salidasAntes: 0 }), [mov({ importe: 110 })]);
+  assert.equal(a.efectivo, 120); assert.equal(a.recaudado, 120); assert.equal(a.beneficio, 10); assert.equal(a.quedaCajon, 10); assert.equal(a.pagadoDeMas, false);
+});
+ok("efectivo + datáfono − gastos = beneficio, al céntimo", () => {
+  const a = K.arqueoCaja(caja({ fondo: 0, efectivo: 660, datafono: 1164, salidasAntes: 0 }), [mov({ importe: 280 }), mov({ importe: 230 }), mov({ importe: 200, anulado: true }), mov({ importe: 90 }), mov({ importe: 70 })]);
+  assert.equal(a.recaudado, 1824); assert.equal(a.gastos, 670); assert.equal(a.beneficio, 1154); assert.equal(a.quedaCajon, -10); assert.equal(a.pagadoDeMas, true);
+});
+ok("con fondo: el fondo no es ingreso y vuelve a quedar en la caja", () => {
+  const a = K.arqueoCaja(caja({ fondo: 200, efectivo: 1295.35, datafono: 831.5, salidasAntes: 0 }), [mov({ importe: 345 })]);
+  assert.equal(a.efectivo, 1095.35); assert.equal(a.beneficio, 1581.85); assert.equal(a.quedaCajon, 950.35);
+});
+ok("contado después de pagar: se suman los pagos (mismo resultado que contar antes)", () => {
+  const ms = [mov({ importe: 110 })];
+  const antes = K.arqueoCaja(caja({ fondo: 0, efectivo: 120, datafono: 0, salidasAntes: 0 }), ms);
+  const despues = K.arqueoCaja(caja({ fondo: 0, efectivo: 10, datafono: 0, salidasAntes: 110 }), ms);
+  assert.equal(despues.recaudado, antes.recaudado); assert.equal(despues.beneficio, 10); assert.equal(despues.quedaCajon, 10);
+});
+ok("recuento a mitad: se había pagado una parte; lo pagado después no cambia lo que entró", () => {
+  const ms = [mov({ importe: 50 }), mov({ importe: 30 })];
+  const a = K.arqueoCaja(caja({ fondo: 0, efectivo: 400, datafono: 100, salidasAntes: 50 }), ms);
+  assert.equal(a.efectivo, 450); assert.equal(a.beneficio, 470); assert.equal(a.quedaCajon, 370);
+  // nunca se suma más de lo apuntado (si se anuló un pago después de contar)
+  assert.equal(K.arqueoCaja(caja({ fondo: 0, efectivo: 400, salidasAntes: 999 }), ms).antes, 80);
+});
+ok("cajas antiguas sin el dato: siguen con la cuenta de antes (no cambian solas)", () => {
+  const a = K.arqueoCaja(caja({ fondo: 0, efectivo: 120, datafono: 0 }), [mov({ importe: 110 })]);
+  assert.equal(a.legado, true); assert.equal(a.recaudado, 230);
+});
+ok("conteo de billetes y monedas al céntimo", () => {
+  assert.equal(K.totalBilletes({ "50": 3, "20": 7, "5": 1, "2": 4, "0.5": 3, "0.1": 7, "0.01": 3 }), 305.23);
+  assert.equal(K.totalBilletes({ "500": 1, "0.05": 1, "x": 9, "10": -2 }), 500.05);
+});
+ok("resumen de la noche: beneficio de las cajas cerradas", () => {
+  const cs = [caja({ id: "a", estado: "cerrada", fondo: 0, efectivo: 120, datafono: 30, salidasAntes: 0 }), caja({ id: "b", estado: "abierta", efectivo: 5 })];
+  const R = K.resumenNoche({ cajas: cs, movs: [mov({ cajaId: "a", importe: 110 })] });
+  assert.equal(R.sinTickets.recaudado, 150); assert.equal(R.sinTickets.beneficio, 40);
+});
+
 console.log(`\n${n} pruebas de cajas OK`);

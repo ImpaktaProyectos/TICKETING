@@ -718,6 +718,7 @@ const cajaFrom = (c) => ({
   id: c.id, eventoId: c.evento_id, nombre: c.nombre, cobro: c.cobro, fondo: n(c.fondo),
   efectivo: c.efectivo != null ? n(c.efectivo) : null, datafono: c.datafono != null ? n(c.datafono) : null, facturado: c.facturado != null ? n(c.facturado) : null,
   nota: c.nota || "", estado: c.estado, cerradaEn: c.cerrada_en || null, cerradaPor: c.cerrada_por || "", orden: c.orden || 0, creadoEn: c.creado_en,
+  salidasAntes: c.salidas_antes != null ? n(c.salidas_antes) : null, billetes: c.billetes || null, contadoEn: c.contado_en || null, contadoPor: c.contado_por || "",
 });
 const movCajaFrom = (m) => ({
   id: m.id, cajaId: m.caja_id, eventoId: m.evento_id, tipo: m.tipo, importe: n(m.importe), concepto: m.concepto || "", categoria: m.categoria || "",
@@ -769,8 +770,15 @@ export async function vincularMovCaja(id, crmGastoId) {
   const d = okCaja(await supabase.from("ticket_crm_caja_movs").update({ crm_gasto_id: crmGastoId || null }).eq("id", id).select("crm_gasto_id").single());
   if (crmGastoId && !d?.crm_gasto_id) throw Object.assign(new Error("Ese gasto del CRM no es de este evento"), { mostrar: true });
 }
-export async function cerrarCaja(id, { efectivo, datafono, facturado, por }) {
-  const v = (x) => (x == null || x === "" ? null : Math.round(Number(x) * 100) / 100);
-  return okCaja(await supabase.rpc("ticket_crm_caja_cerrar", { p_caja: id, p_efectivo: v(efectivo), p_datafono: v(datafono), p_facturado: v(facturado), p_por: por || null }));
+const v2 = (x) => (x == null || x === "" ? null : Math.round(Number(x) * 100) / 100);
+// Recuento con la caja abierta (antes de pagar al personal, por ejemplo): se guarda y la caja sigue abierta
+export async function guardarRecuento(id, { efectivo, datafono, facturado, salidasAntes, billetes, por }) {
+  const row = { efectivo: v2(efectivo), datafono: v2(datafono), facturado: v2(facturado), salidas_antes: v2(salidasAntes),
+    billetes: billetes && Object.keys(billetes).length ? billetes : null, contado_en: new Date().toISOString(),
+    contado_por: String(por || "").trim().slice(0, 60) || null, actualizado_en: new Date().toISOString() };
+  return cajaFrom(okCaja(await supabase.from("ticket_crm_cajas").update(row).eq("id", id).eq("estado", "abierta").select().single()));
+}
+export async function cerrarCaja(id, { efectivo, datafono, facturado, salidasAntes, por }) {
+  return okCaja(await supabase.rpc("ticket_crm_caja_cerrar", { p_caja: id, p_efectivo: v2(efectivo), p_datafono: v2(datafono), p_facturado: v2(facturado), p_salidas_antes: v2(salidasAntes), p_por: por || null }));
 }
 export async function reabrirCaja(id) { okCaja(await supabase.rpc("ticket_crm_caja_reabrir", { p_caja: id })); }

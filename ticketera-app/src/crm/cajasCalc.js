@@ -6,9 +6,14 @@
 //     al cerrar (ticket_crm_caja_cerrar) y deja los ingresos en el CRM: estas funciones solo enseñan y comprueban.
 //
 // Cuentas de una caja sin tickets (todo en euros, redondeado al céntimo):
-//   efectivo recaudado = contado − fondo + gastos pagados de la caja + retiradas
+//   efectivo que ha entrado = contado − fondo + lo que ya había salido del cajón AL CONTAR
+//       · se cuenta antes de pagar (lo normal): lo que había salido es 0 → entrado = contado − fondo
+//       · se cuenta después de pagar: se suman esos pagos, porque ese dinero ya no estaba en el cajón
+//       · cajas antiguas sin ese dato (salidasAntes null): se tomó todo lo apuntado como ya pagado
 //   tarjeta            = total del datáfono
-//   recaudado          = efectivo recaudado + tarjeta           → es lo que entra en Ingresos
+//   recaudado          = efectivo que ha entrado + tarjeta      → es lo que entra en Ingresos
+//   beneficio          = recaudado − gastos pagados de la caja  (las retiradas no son gasto)
+//   queda en el cajón  = fondo + efectivo que ha entrado − gastos − retiradas
 //   descuadre          = recaudado − facturado (solo si se sabe lo facturado; si no, «sin dato para comparar»)
 // Los gastos de la caja cuentan en Gastos; las retiradas no son gasto (el dinero sigue siendo del evento).
 
@@ -47,15 +52,29 @@ export function arqueoCaja(caja, movs = [], valores = null) {
   const faltan = [];
   if (usaEfectivo(cobro) && contado == null) faltan.push("efectivo");
   if (usaDatafono(cobro) && datafono == null) faltan.push("datafono");
-  const efectivo = usaEfectivo(cobro) ? r2((contado || 0) - fondo + gastos + retiradas) : 0;
+  const salidas = r2(gastos + retiradas);
+  // Lo que ya había salido del cajón cuando se contó (nunca más de lo apuntado)
+  const sa = v.salidasAntes !== undefined ? v.salidasAntes : caja.salidasAntes;
+  const antes = !usaEfectivo(cobro) ? 0 : num(sa) == null ? salidas : r2(Math.min(Math.max(0, num(sa)), salidas));
+  const efectivo = usaEfectivo(cobro) ? r2((contado || 0) - fondo + antes) : 0;
   const tarjeta = usaDatafono(cobro) ? r2(datafono || 0) : 0;
   const recaudado = r2(efectivo + tarjeta);
+  const beneficio = r2(recaudado - gastos);
+  const quedaCajon = usaEfectivo(cobro) && contado != null ? r2(fondo + efectivo - salidas) : null;
+  const pagadoDeMas = quedaCajon != null && quedaCajon < -0.004;
   const negativo = usaEfectivo(cobro) && contado != null && efectivo < 0;
   const descuadre = facturado == null || faltan.length ? null : r2(recaudado - facturado);
   // Lo que debería haber en el cajón si se sabe lo facturado (para orientar al contar)
   const esperadoCajon = facturado == null || !usaEfectivo(cobro) || datafono == null && usaDatafono(cobro) ? null
     : r2(fondo + facturado - tarjeta - gastos - retiradas);
-  return { cobro, fondo, contado, datafono, facturado, gastos, retiradas, efectivo, tarjeta, recaudado, descuadre, negativo, faltan, listo: !faltan.length && !negativo, esperadoCajon };
+  return { cobro, fondo, contado, datafono, facturado, gastos, retiradas, salidas, antes, legado: usaEfectivo(cobro) && num(sa) == null, efectivo, tarjeta, recaudado, beneficio, quedaCajon, pagadoDeMas, descuadre, negativo, faltan, listo: !faltan.length && !negativo, esperadoCajon };
+}
+
+// Conteo de billetes y monedas: { "50": 3, "20": 7, … } → total en euros
+export const BILLETES = [500, 200, 100, 50, 20, 10, 5];
+export const MONEDAS = [2, 1, 0.5, 0.2, 0.1, 0.05, 0.02, 0.01];
+export function totalBilletes(b = {}) {
+  return r2([...BILLETES, ...MONEDAS].reduce((t, d) => t + d * Math.max(0, Math.floor(Number(b[String(d)]) || 0)), 0));
 }
 
 // Los movimientos de las cajas sin tickets, con la misma forma que los gastos de caja del TPV:
@@ -121,7 +140,7 @@ export function resumenNoche({ cajas = [], movs = [], tpv = [] }) {
   const sum = (l, f) => r2(l.reduce((t, x) => t + f(x), 0));
   const descs = [...cerr.filter(x => x.a.descuadre != null).map(x => x.a.descuadre), ...tpv.filter(t => t.descuadre != null).map(t => t.descuadre)];
   return {
-    sinTickets: { n: manual.length, cerradas: cerr.length, recaudado: sum(cerr, x => x.a.recaudado), efectivo: sum(cerr, x => x.a.efectivo), tarjeta: sum(cerr, x => x.a.tarjeta), gastos: sum(manual, x => x.a.gastos), retiradas: sum(manual, x => x.a.retiradas) },
+    sinTickets: { n: manual.length, cerradas: cerr.length, recaudado: sum(cerr, x => x.a.recaudado), efectivo: sum(cerr, x => x.a.efectivo), tarjeta: sum(cerr, x => x.a.tarjeta), gastos: sum(manual, x => x.a.gastos), retiradas: sum(manual, x => x.a.retiradas), beneficio: sum(cerr, x => x.a.beneficio) },
     conTickets: { n: tpv.length, cerradas: tpv.filter(t => t.cerrada).length, recaudado: sum(tpv, t => t.total), efectivo: sum(tpv, t => t.efectivo), tarjeta: sum(tpv, t => t.tarjeta) },
     total: r2(sum(cerr, x => x.a.recaudado) + sum(tpv, t => t.total)),
     descuadre: descs.length ? r2(descs.reduce((t, d) => t + d, 0)) : null,
