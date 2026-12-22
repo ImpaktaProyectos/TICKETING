@@ -296,7 +296,7 @@ function Artista({ a, hijos, total, socioById, onEdit, onAdd, ivaOn, onPagado, b
 
 /* ---------- Formulario de gasto (normal · personal · artista · extra de un artista) ---------- */
 const catPorDefecto = () => { const v = catsGasto(true); return (v.find(c => c.k === "Producción técnica") || v[0] || { k: "Otros" }).k; };
-function GastoForm({ tipo, gasto, padre, socios, usadas, hijos, busy, ivaOn, onClose, onSave, onDelete, onFoto, onVerFoto }) {
+export function GastoForm({ tipo, gasto, padre, socios, usadas, hijos, busy, ivaOn, onClose, onSave, onDelete, onFoto, onVerFoto }) {
   const [fotoNueva, setFotoNueva] = useState(null);   // gasto nuevo: la foto se sube al guardar
   // Gastos del artista (hotel, desplazamiento…) en su misma ficha: una casilla por cada uno que ya tenga y una vacía por cada habitual que falte
   const [extras, setExtras] = useState(() => {

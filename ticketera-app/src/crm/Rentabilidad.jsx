@@ -321,7 +321,7 @@ function Ficha({ f, cfg, busy, onClose, onCoste, onConfirmar, onIrStock }) {
 function Completar({ pendientes, busy, onClose, onCoste, onConfirmar }) {
   const [valores, setValores] = useState({});
   return (
-    <Sheet title="Completar costes" onClose={onClose} footer={<button onClick={onClose} style={{ ...C.btnGhost, width: "100%", minHeight: 48 }}>Hecho</button>}>
+    <Sheet libre title="Completar costes" onClose={onClose} footer={<button onClick={onClose} style={{ ...C.btnGhost, width: "100%", minHeight: 48 }}>Hecho</button>}>
       <div style={{ fontSize: 13.5, color: "var(--muted)", marginBottom: 12 }}>Escribe lo que te cuesta una unidad (sin IVA) o confirma la receta que proponemos. Se guarda para todos los eventos.</div>
       {!pendientes.length && <div style={C.empty}>Todos los productos tienen coste.</div>}
       {pendientes.map(f => (

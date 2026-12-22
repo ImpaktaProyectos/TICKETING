@@ -1,5 +1,6 @@
 // Utilidades y estilos compartidos del CRM
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { confirmar } from "../confirmar";
 import { Capa } from "../Capa";
 
 // Siempre con separador de miles (1.380,00 €): más fácil de leer de un vistazo
@@ -213,17 +214,65 @@ export function Grupo({ id, i, c, t, n, total, totalColor, children }) {
 }
 
 // Hoja/modal con pie fijo (el botón de guardar siempre a mano en el móvil)
-export function Sheet({ title, onClose, children, footer }) {
+// Movimiento de las hojas: en el móvil suben desde abajo; en el ordenador aparecen. Sin desplazamientos si el equipo pide menos movimiento.
+const HOJA_CSS = `
+@keyframes hojaSube{from{transform:translateY(100%)}}
+@keyframes hojaEntra{from{opacity:0;transform:scale(.97)}}
+@keyframes hojaFondo{from{opacity:0}}
+.hoja-fondo{animation:hojaFondo 200ms ease-out}
+.hoja{animation:hojaEntra 200ms cubic-bezier(.23,1,.32,1)}
+.hoja.movil{animation:hojaSube 280ms cubic-bezier(.32,.72,0,1)}
+@media (prefers-reduced-motion:reduce){.hoja,.hoja.movil{animation:hojaFondo 200ms ease-out}}
+`;
+const esBuscador = (el) => el.type === "search" || /^busca/i.test(el.placeholder || el.getAttribute("aria-label") || "");
+// libre: la hoja guarda sobre la marcha, así que al cerrar no hay nada que perder
+export function Sheet({ title, onClose, children, footer, libre }) {
   const isMobile = useIsMobile();
+  const hoja = useRef(null), drag = useRef(null), preguntando = useRef(false);
+  // Si es un formulario (tiene botón de guardar abajo) y se ha cambiado algo, pregunta antes de cerrar
+  const antes = useRef(new Map()), tocado = useRef(false);
+  const mirar = (e) => { const el = e.target; if (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && !/^(file|checkbox|radio)$/.test(el.type) && !esBuscador(el) && !antes.current.has(el)) antes.current.set(el, el.value); };
+  const conCambios = () => !!footer && !libre && (tocado.current || [...antes.current].some(([el, v]) => el.value !== v));
+  const cerrar = async () => {
+    if (preguntando.current) return false;
+    if (conCambios()) {
+      preguntando.current = true;
+      const salir = await confirmar("¿Salir sin guardar? Se perderá lo que has cambiado.");
+      preguntando.current = false;
+      if (!salir) return false;
+    }
+    onClose(); return true;
+  };
+  // Móvil: se cierra deslizando la cabecera hacia abajo (o con un gesto rápido)
+  const mover = (y, ms = 0) => { const h = hoja.current; if (h) { h.style.transition = ms ? `transform ${ms}ms cubic-bezier(.32,.72,0,1)` : "none"; h.style.transform = y ? `translateY(${y}px)` : ""; } };
+  const suelta = (e, cancelado) => {
+    const d = drag.current; if (!d || e.pointerId !== d.id) return; drag.current = null;
+    const dy = Math.max(0, e.clientY - d.y), rapido = dy > 24 && dy / Math.max(1, e.timeStamp - d.t) > .5;
+    if (cancelado || !(dy > 110 || rapido)) { mover(0, 220); return; }
+    if (conCambios()) { mover(0, 220); cerrar(); return; }
+    mover(hoja.current?.offsetHeight || 600, 180);
+    setTimeout(() => { cerrar(); requestAnimationFrame(() => mover(0, 220)); }, 170);   // si la hoja no se puede cerrar (está guardando), vuelve a su sitio
+  };
+  const gesto = !isMobile ? {} : {
+    onPointerDown: (e) => { if (drag.current || !e.isPrimary || e.target.closest("button,a,input")) return; drag.current = { id: e.pointerId, y: e.clientY, t: e.timeStamp }; e.currentTarget.setPointerCapture?.(e.pointerId); },
+    onPointerMove: (e) => { const d = drag.current; if (d && e.pointerId === d.id) mover(Math.max(0, e.clientY - d.y)); },
+    onPointerUp: (e) => suelta(e), onPointerCancel: (e) => suelta(e, true),
+  };
   return (<Capa>
-    <div style={C.modalWrap} onClick={onClose}>
-      <div onClick={e => e.stopPropagation()} style={{ width: "100%", maxWidth: 540, background: "var(--surface)", border: "1px solid var(--line)", display: "flex", flexDirection: "column", boxSizing: "border-box",
+    <style>{HOJA_CSS}</style>
+    <div className="hoja-fondo" style={C.modalWrap} onClick={cerrar}>
+      <div ref={hoja} className={isMobile ? "hoja movil" : "hoja"} role="dialog" aria-modal="true" aria-label={typeof title === "string" ? title : undefined} onClick={e => e.stopPropagation()} style={{ width: "100%", maxWidth: 540, background: "var(--surface)", border: "1px solid var(--line)", display: "flex", flexDirection: "column", boxSizing: "border-box",
         ...(isMobile ? { borderRadius: "22px 22px 0 0", maxHeight: "94dvh", alignSelf: "flex-end" } : { borderRadius: 22, maxHeight: "90dvh", alignSelf: "center" }) }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "16px 18px 12px", borderBottom: "1px solid var(--line)" }}>
-          <div style={{ fontWeight: 900, fontSize: 18, minWidth: 0 }}>{title}</div>
-          <button onClick={onClose} aria-label="Cerrar" style={{ width: 44, height: 44, borderRadius: 10, border: "1px solid var(--line)", background: "var(--surface2)", color: "var(--text)", display: "grid", placeItems: "center", cursor: "pointer", flexShrink: 0 }}><Icon n="x" s={16} /></button>
+        <div {...gesto} style={{ borderBottom: "1px solid var(--line)", padding: isMobile ? "8px 18px 12px" : "16px 18px 12px", ...(isMobile ? { touchAction: "none", userSelect: "none", WebkitUserSelect: "none" } : {}) }}>
+          {isMobile && <div aria-hidden="true" style={{ width: 40, height: 4, borderRadius: 4, background: "var(--line)", margin: "0 auto 6px" }} />}
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+            <div style={{ fontWeight: 900, fontSize: 18, minWidth: 0 }}>{title}</div>
+            <button onClick={cerrar} aria-label="Cerrar" style={{ width: 44, height: 44, borderRadius: 10, border: "1px solid var(--line)", background: "var(--surface2)", color: "var(--text)", display: "grid", placeItems: "center", cursor: "pointer", flexShrink: 0 }}><Icon n="x" s={18} /></button>
+          </div>
         </div>
-        <div data-scroll style={{ overflowY: "auto", overflowX: "hidden", overscrollBehavior: "contain", padding: "16px 18px", flex: 1, minHeight: 0, WebkitOverflowScrolling: "touch" }}>{children}</div>
+        <div data-scroll onFocusCapture={mirar} onChangeCapture={(e) => { if (/^(file|checkbox|radio)$/.test(e.target.type) || e.target.tagName === "SELECT") tocado.current = true; }}
+          onClickCapture={(e) => { const b = e.target.closest?.("button[aria-pressed]"); if (b && b.getAttribute("aria-pressed") === "false") tocado.current = true; }}
+          style={{ overflowY: "auto", overflowX: "hidden", overscrollBehavior: "contain", padding: "16px 18px", flex: 1, minHeight: 0, WebkitOverflowScrolling: "touch" }}>{children}</div>
         {footer && <div style={{ padding: "12px 18px", paddingBottom: "calc(12px + env(safe-area-inset-bottom))", borderTop: "1px solid var(--line)", background: "var(--surface)", borderRadius: isMobile ? 0 : "0 0 22px 22px" }}>{footer}</div>}
       </div>
     </div>

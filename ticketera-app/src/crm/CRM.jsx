@@ -23,7 +23,8 @@ import { aplicarCaja } from "../gastosPrevistos";
 import { Cajas } from "./Cajas";
 import { movsComoGastosCaja, arqueoCaja } from "./cajasCalc";
 import { NuevoEvento } from "../NuevoEvento";
-import { estadoFecha, ordenarEventos } from "../eventos";
+import { estadoFecha } from "../eventos";
+import { SelectorEvento, BotonApuntar, Apuntar } from "./Rapidos";
 import { useAcceso, puede } from "../cuenta";
 import { Candado } from "../Bloqueado";
 import { Escaparate } from "../Escaparate";
@@ -50,6 +51,10 @@ const CRM_CSS = `
 .crm-raiz input[type=date],.crm-raiz input[type=datetime-local],.crm-raiz input[type=time],#crm-capas input[type=date],#crm-capas input[type=datetime-local],#crm-capas input[type=time]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;width:100%;box-sizing:border-box;min-height:44px;text-align:left}
 .crm-raiz input::-webkit-date-and-time-value,#crm-capas input::-webkit-date-and-time-value{text-align:left}
 .crm-raiz main,#crm-capas [data-scroll]{overscroll-behavior:contain;overflow-x:hidden}
+.crm-raiz button{transition:transform 140ms cubic-bezier(.23,1,.32,1)}
+.crm-raiz button:not(:disabled):active{transform:scale(.975)}
+.crm-raiz [aria-label="Más secciones"] button:active{transform:none}
+@media (prefers-reduced-motion:reduce){.crm-raiz button:not(:disabled):active{transform:none}}
 `;
 const NAV_MOVIL = NAV_TODO.filter(n => ["dashboard", "ingresos", "gastos", "cajas"].includes(n[0]));
 const NAV_MAS = NAV_TODO.filter(n => !NAV_MOVIL.includes(n));
@@ -168,6 +173,11 @@ export default function CRM({ events, sales, gastosCaja: gastosCajaTPV = [], clo
   const senalesQuien = useMemo(() => barras.find(b => b.senal)?.quien || [], [barras]);
   const L = useMemo(() => calcularLiquidacion({ ev, tpv: T.tpv, ingresos, G, participacion: data?.participacion || [], socios, senales: senalesQuien }), [ev, T.tpv, ingresos, G, data?.participacion, socios, senalesQuien]);
 
+  // Lo comparten la pestaña Gastos y el botón «＋»
+  const guardarGasto = (x) => run(async () => { const g = await crm.saveGasto({ ...x, eventoId: ev.id }); for (const e of x.__extras || []) if (e.id) await crm.setGastoImporte(e.id, e.campo, e.importe); else await crm.saveGasto({ eventoId: ev.id, tipo: "normal", padreId: g.id, categoria: "Artistas", concepto: e.concepto, previsto: e.previsto, estado: "previsto" }); if (x.__foto) { const { subirFotoGasto } = await import("../fotosGasto"); await crm.setGastoArchivo(g.id, await subirFotoGasto(ev.id, g.id, x.__foto)); } }, x.id ? "Gasto actualizado" : "Gasto añadido");
+  const marcarPagado = (g, v, importe) => run(() => crm.setGastoPagado(g.id, v, importe), v ? `✓ ${g.proveedor || g.concepto || g.categoria}: pagado${importe != null ? ` ${money(importe)}` : ""}` : `${g.proveedor || g.concepto || g.categoria}: pendiente de pago`);
+  const verFoto = async (path) => { const w = window.open("", "_blank"); try { const { verFotoGasto } = await import("../fotosGasto"); const u = await verFotoGasto(path); if (w) w.location.href = u; else window.location.assign(u); } catch (e) { w?.close(); flash(e?.mostrar ? e.message : "No se ha podido abrir", "warn"); } };
+  const [apuntar, setApuntar] = useState(false);
   const [tema, cambiarTema] = useTema();
   // Las variables de color del tema se aplican a todo el CRM (y a sus ventanas, que cuelgan de aquí)
   const [mas, setMas] = useState(false);
@@ -178,6 +188,8 @@ export default function CRM({ events, sales, gastosCaja: gastosCajaTPV = [], clo
   // Opción A: barra lateral clara agrupada (ordenador) / barra inferior con «Más» (móvil). Solo cambia el marco.
   const wrap = { position: "absolute", inset: 0, overflow: "hidden", display: "flex", flexDirection: isMobile ? "column" : "row", ...TEMAS[tema], background: "var(--bg)", color: "var(--text)" };
   const navBtn = (on) => ({ display: "flex", alignItems: "center", gap: 10, width: "100%", padding: "0 10px", minHeight: 44, boxSizing: "border-box", borderRadius: 10, border: "none", cursor: "pointer", textAlign: "left", font: "inherit", fontSize: 14.5, fontWeight: on ? 800 : 650, background: on ? "color-mix(in srgb, var(--accent) 13%, transparent)" : "transparent", color: on ? "var(--accent)" : "var(--text)" });
+  const puedeApuntar = !!data && !bloq("gastos");
+  const conBoton = isMobile && puedeApuntar && !["stock", "entradas", "rrpp", "facturacion", "ajustes"].includes(tab);   // esas pantallas ya tienen su propio botón abajo
   const enMas = NAV_MAS.some(n => n[0] === tab) || tab === "ajustes";
   return (
     <div className="crm-raiz" style={wrap}>
@@ -187,15 +199,14 @@ export default function CRM({ events, sales, gastosCaja: gastosCajaTPV = [], clo
             <img src="/brand/tixfast_isotipo_app.svg" alt="" width={32} height={32} style={{ flexShrink: 0 }} />
             <div style={{ fontWeight: 900, fontSize: 16, letterSpacing: -0.2 }}>TIXFAST <span style={{ color: "var(--muted)", fontWeight: 700 }}>CRM</span></div>
           </div>
-          <label style={{ display: "block", background: "var(--surface2)", border: "1px solid var(--line)", borderRadius: 12, padding: "9px 10px 10px" }}>
+          <div style={{ display: "block", background: "var(--surface2)", border: "1px solid var(--line)", borderRadius: 12, padding: "9px 10px 10px" }}>
             <span style={{ display: "block", fontSize: 11, fontWeight: 800, color: "var(--muted)", letterSpacing: 1, textTransform: "uppercase", padding: "0 2px" }}>Evento</span>
-            <select value={ev.id} onChange={e => onSelectEvent(e.target.value)} aria-label="Evento" style={{ width: "100%", background: "transparent", border: "none", color: "var(--text)", fontWeight: 600, fontSize: 16, padding: "0 24px 0 0", minHeight: 44, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", outline: "none", cursor: "pointer" }}>
-              {ordenarEventos(events).map(e => <option key={e.id} value={e.id}>{e.name} · {estadoFecha(e).t.toLowerCase()}</option>)}
-            </select>
+            <SelectorEvento lateral ev={ev} events={events} onElegir={onSelectEvent} />
             {subEv && <span style={{ display: "block", fontSize: 12, color: "var(--muted)", padding: "0 2px", textTransform: "capitalize" }}>{subEv}</span>}
             {(() => { const x = estadoFecha(ev); return <span style={{ display: "inline-block", marginTop: 6, fontSize: 11, fontWeight: 900, letterSpacing: .5, color: x.c, border: `1px solid ${x.c}`, borderRadius: 999, padding: "1px 8px" }}>{x.t}</span>; })()}
-          </label>
+          </div>
           {onEventoCreado && <button onClick={() => setNuevoEv(true)} style={{ ...navBtn(false), border: "1px dashed var(--line)", justifyContent: "center", marginTop: -8 }}><Icon n="plus" s={16} c="currentColor" w={2.4} />Nuevo evento</button>}
+          {puedeApuntar && <BotonApuntar lateral onClick={() => setApuntar(true)} />}
           <nav aria-label="Secciones del CRM" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
             {NAV_GRUPOS.map(([g, items]) => (
               <div key={g} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
@@ -216,9 +227,7 @@ export default function CRM({ events, sales, gastosCaja: gastosCajaTPV = [], clo
           <header style={{ ...C.head, flexDirection: "column", alignItems: "stretch", gap: 8, padding: "max(10px, env(safe-area-inset-top)) 12px 10px" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
               <img src="/brand/tixfast_isotipo_app.svg" alt="TIXFAST" width={30} height={30} style={{ flexShrink: 0 }} />
-              <select value={ev.id} onChange={e => onSelectEvent(e.target.value)} style={C.headSelect} aria-label="Evento">
-                {ordenarEventos(events).map(e => <option key={e.id} value={e.id}>{e.name} · {estadoFecha(e).t.toLowerCase()}</option>)}
-              </select>
+              <SelectorEvento ev={ev} events={events} onElegir={onSelectEvent} />
               {onEventoCreado && <button onClick={() => setNuevoEv(true)} style={C.backBtn} aria-label="Nuevo evento">＋</button>}
               <button onClick={onExit} style={C.backBtn}>← TPV</button>
             </div>
@@ -229,7 +238,7 @@ export default function CRM({ events, sales, gastosCaja: gastosCajaTPV = [], clo
           </header>
         )}
 
-      <main style={{ flex: 1, overflow: "auto", padding: isMobile ? 12 : "26px 34px 40px", WebkitOverflowScrolling: "touch" }}>
+      <main style={{ flex: 1, minHeight: 0, overflow: "auto", padding: isMobile ? (conBoton ? "12px 12px 88px" : 12) : "26px 34px 40px", WebkitOverflowScrolling: "touch" }}>
         <Escaparate activo={bloq(tab)} funcion={FUNC_TAB[tab]}>
         <div style={{ maxWidth: 1180, margin: "0 auto" }}>
           {!isMobile && (
@@ -242,7 +251,7 @@ export default function CRM({ events, sales, gastosCaja: gastosCajaTPV = [], clo
           {!data && !error && tab !== "facturacion" && tab !== "rrpp" && <Esqueleto />}
           {tab === "facturacion" && <Suspense fallback={<div style={{ color: "var(--muted)", padding: 30, textAlign: "center" }}>Cargando facturación…</div>}><Facturacion flash={flash} /></Suspense>}
           {data && tab === "dashboard" && (
-            <Dashboard ev={ev} events={events} sales={sales} gastosCaja={gastosCaja} ajustes={data.ajustes} onSelectEvent={onSelectEvent} refreshKey={data} onIr={irA} onIrTPV={onExit} />
+            <Dashboard ev={ev} events={events} sales={sales} gastosCaja={gastosCaja} ajustes={data.ajustes} onSelectEvent={onSelectEvent} refreshKey={data} onIr={irA} onIrTPV={onExit} flash={flash} />
           )}
           {data && tab === "ingresos" && (
             <Ingresos ev={ev} T={T} F={F} barras={barras} ingresos={ingresos} socios={socios} socioById={socioById} isMobile={isMobile}
@@ -255,10 +264,10 @@ export default function CRM({ events, sales, gastosCaja: gastosCajaTPV = [], clo
           )}
           {data && tab === "gastos" && (
             <Gastos ev={ev} events={events} gastos={gastosEv} G={G} F={F} onAjustes={() => abrirAjustes("fiscal")} socios={socios} socioById={socioById} ingresosTotal={T.total} isMobile={isMobile} busy={busy}
-              onSave={(x) => run(async () => { const g = await crm.saveGasto({ ...x, eventoId: ev.id }); for (const e of x.__extras || []) if (e.id) await crm.setGastoImporte(e.id, e.campo, e.importe); else await crm.saveGasto({ eventoId: ev.id, tipo: "normal", padreId: g.id, categoria: "Artistas", concepto: e.concepto, previsto: e.previsto, estado: "previsto" }); if (x.__foto) { const { subirFotoGasto } = await import("../fotosGasto"); await crm.setGastoArchivo(g.id, await subirFotoGasto(ev.id, g.id, x.__foto)); } }, x.id ? "Gasto actualizado" : "Gasto añadido")}
-              onPagado={(g, v, importe) => run(() => crm.setGastoPagado(g.id, v, importe), v ? `✓ ${g.proveedor || g.concepto || g.categoria}: pagado${importe != null ? ` ${money(importe)}` : ""}` : `${g.proveedor || g.concepto || g.categoria}: pendiente de pago`)}
+              onSave={guardarGasto}
+              onPagado={marcarPagado}
               onFoto={(g, file) => run(async () => { const F = await import("../fotosGasto"); if (!file) { await crm.setGastoArchivo(g.id, null); await F.borrarFotoGasto(g.archivoPath); return; } const path = await F.subirFotoGasto(ev.id, g.id, file); await crm.setGastoArchivo(g.id, path); if (g.archivoPath) await F.borrarFotoGasto(g.archivoPath); }, file ? "Foto guardada" : "Foto quitada")}
-              onVerFoto={async (path) => { const w = window.open("", "_blank"); try { const { verFotoGasto } = await import("../fotosGasto"); const u = await verFotoGasto(path); if (w) w.location.href = u; else window.location.assign(u); } catch (e) { w?.close(); flash(e?.mostrar ? e.message : "No se ha podido abrir", "warn"); } }}
+              onVerFoto={verFoto}
               onDelete={(x) => run(() => crm.deleteGasto(x.id), "Gasto borrado")}
               onCopiar={(desde) => run(async () => { const nn = await crm.copiarPresupuesto(desde.id, ev.id); if (!nn) throw new Error("vacío"); }, `Presupuesto de ${desde.name} copiado`)} />
           )}
@@ -321,6 +330,7 @@ export default function CRM({ events, sales, gastosCaja: gastosCajaTPV = [], clo
         </div>
         </Escaparate>
       </main>
+        {conBoton && <div style={{ position: "relative", height: 0, flexShrink: 0 }}><BotonApuntar onClick={() => setApuntar(true)} /></div>}
 
         {isMobile && (
           <nav aria-label="Secciones del CRM" style={{ display: "flex", background: "var(--surface)", borderTop: "1px solid var(--line)", paddingBottom: "env(safe-area-inset-bottom)", flexShrink: 0 }}>
@@ -350,6 +360,8 @@ export default function CRM({ events, sales, gastosCaja: gastosCajaTPV = [], clo
         onClose={() => setEditVenta(null)}
         onSave={async (x) => { const ok = await run(() => crm.saveIngreso({ ...x, eventoId: ev.id }), x.id ? "Ventas actualizadas" : `${x.unidades} entradas añadidas`); if (ok) setEditVenta(null); }}
         onDelete={async (x) => { const ok = await run(() => crm.deleteIngreso(x.id), "Ventas borradas"); if (ok) setEditVenta(null); }} />}
+      {apuntar && <Apuntar ev={ev} gastos={gastosEv} socios={socios.filter(s => s.activo)} ivaOn={!!F?.iva?.activo} busy={busy} onGasto={guardarGasto} onPagado={marcarPagado} onVerFoto={verFoto}
+        onIngreso={() => { setApuntar(false); setEditIng({}); }} onCerrar={() => setApuntar(false)} />}
       {editIng && <IngresoForm ev={ev} ingreso={editIng} socios={socios.filter(s => s.activo || s.id === editIng.cobradoPor)} usadas={ingresos.map(i => i.categoria)} busy={busy}
         onClose={() => setEditIng(null)}
         onSave={async (x) => { const ok = await run(() => crm.saveIngreso({ ...x, eventoId: ev.id }), x.id ? "Ingreso actualizado" : "Ingreso añadido"); if (ok) setEditIng(null); }}

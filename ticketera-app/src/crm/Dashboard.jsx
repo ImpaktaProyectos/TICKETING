@@ -5,6 +5,8 @@ import * as crm from "./crmdb";
 import { money, r2, fechaCorta, useIsMobile, C, Icon, Tile } from "./ui";
 import { GRUPOS_VISTA, resumenEvento } from "./modelo";
 import { gcatInfo } from "./Gastos";
+import { estadoFecha } from "../eventos";
+import { ListaEventos } from "./Rapidos";
 import { useDatosOnline, AvisosEvento, VentaOnline, RankingRRPP } from "./PanelExtra";
 
 const MESES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
@@ -13,13 +15,18 @@ const mesTxt = (k) => `${MESES[Number(k.slice(5, 7)) - 1]} ${k.slice(2, 4)}`;
 const compact = (v) => { const a = Math.abs(v); return (v < 0 ? "−" : "") + (a >= 1000 ? (Math.round(a / 100) / 10).toString().replace(".", ",") + "k" : Math.round(a).toString()); };
 const pct = (a, b) => (b ? Math.round((a - b) / Math.abs(b) * 100) : null);
 
-export function Dashboard({ ev, events, sales, gastosCaja, ajustes, onSelectEvent, refreshKey, onIr = () => {}, onIrTPV = () => {} }) {
+const K_COMP = "tixfast_comparar_";
+export function Dashboard({ ev, events, sales, gastosCaja, ajustes, onSelectEvent, refreshKey, onIr = () => {}, onIrTPV = () => {}, flash }) {
   const isMobile = useIsMobile();
   const [modo, setModo] = useState("evento");       // evento | todos
   const [periodo, setPeriodo] = useState("anio");   // anio | pasado | 12m | todo
   const [cuenta, setCuenta] = useState(null);
   const [error, setError] = useState(false);
   const online = useDatosOnline(ev);
+  const [comparar, setCompararV] = useState(null);
+  const [eligiendo, setEligiendo] = useState(false);
+  useEffect(() => { try { setCompararV(localStorage.getItem(K_COMP + ev.id)); } catch { setCompararV(null); } setEligiendo(false); }, [ev.id]);
+  const setComparar = (id) => { setCompararV(id); try { id ? localStorage.setItem(K_COMP + ev.id, id) : localStorage.removeItem(K_COMP + ev.id); } catch {} };
   useEffect(() => { let vivo = true; setError(false); crm.loadCuenta().then(d => vivo && setCuenta(d)).catch(() => vivo && setError(true)); return () => { vivo = false; }; }, [refreshKey]);
 
   const resumenes = useMemo(() => {
@@ -33,7 +40,8 @@ export function Dashboard({ ev, events, sales, gastosCaja, ajustes, onSelectEven
 
   const R = resumenes.find(r => r.ev.id === ev.id);
   const conDatos = resumenes.filter(r => r.ingresos > 0 || r.gastos > 0);
-  const anterior = R ? conDatos.find(r => r.ev.id !== R.ev.id && String(r.ev.date || "") < String(R.ev.date || "")) : null;
+  // Solo se compara si se elige un evento (se recuerda en este equipo hasta que se quita)
+  const anterior = R && comparar ? conDatos.find(r => r.ev.id === comparar && r.ev.id !== ev.id) || null : null;
 
   return (
     <div>
@@ -41,15 +49,56 @@ export function Dashboard({ ev, events, sales, gastosCaja, ajustes, onSelectEven
         <button onClick={() => setModo("evento")} style={{ ...C.seg, padding: "10px 16px", fontSize: 14, ...(modo === "evento" ? C.segOn : {}) }}><Icon n="calendar" s={16} c="currentColor" style={{ verticalAlign: "-3px", marginRight: 6 }} />{ev.name}</button>
         <button onClick={() => setModo("todos")} style={{ ...C.seg, padding: "10px 16px", fontSize: 14, ...(modo === "todos" ? C.segOn : {}) }}><Icon n="chart" s={16} c="currentColor" style={{ verticalAlign: "-3px", marginRight: 6 }} />Todos los eventos</button>
       </div>
-      {modo === "evento" && R && <VistaEvento R={R} anterior={anterior} isMobile={isMobile} ev={ev} sales={sales} online={online} onIr={onIr} onIrTPV={onIrTPV} />}
+      {modo === "evento" && R && <VistaEvento R={R} anterior={anterior} isMobile={isMobile} ev={ev} sales={sales} online={online} onIr={onIr} onIrTPV={onIrTPV} flash={flash} onComparar={() => setEligiendo(true)} onQuitarComp={() => setComparar(null)} />}
+      {eligiendo && <ListaEventos titulo="¿Con qué evento comparas?" vacio="No hay otros eventos con ingresos o gastos para comparar." actual={comparar} events={conDatos.filter(r => r.ev.id !== ev.id).map(r => r.ev)} onCerrar={() => setEligiendo(false)} onElegir={(id) => { setComparar(id); setEligiendo(false); }} />}
       {modo === "todos" && <VistaTodos resumenes={resumenes} periodo={periodo} setPeriodo={setPeriodo} isMobile={isMobile} onAbrir={(id) => { onSelectEvent(id); setModo("evento"); }} />}
     </div>
   );
 }
 
+/* ---------- Lo primero que se quiere saber: ¿se gana o se pierde? ---------- */
+function ResumenGrande({ R, anterior, isMobile, onComparar, onQuitarComp }) {
+  const b = R.beneficio, k = estadoFecha(R.ev).k, vacio = !R.ingresos && !R.gastos;
+  const gana = b >= 0, max = Math.max(1, R.ingresos, R.gastos);
+  const frase = vacio ? "Aún no hay nada apuntado" : k === "pasado" ? (gana ? "Has ganado" : "Has perdido") : k === "curso" || k === "hoy" ? (gana ? "Vas ganando" : "Vas perdiendo") : gana ? "Con lo apuntado, ganas" : "Con lo apuntado, faltan";
+  const Linea = ({ t, v, c }) => (
+    <div>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 15, marginBottom: 5 }}><span style={{ color: "var(--muted)", fontWeight: 700 }}>{t}</span><b>{money(v)}</b></div>
+      <div style={{ height: 14, borderRadius: 7, background: "var(--surface2)", overflow: "hidden" }}><div style={{ width: `${Math.max(0, v) / max * 100}%`, height: "100%", borderRadius: 7, background: c }} /></div>
+    </div>);
+  return (
+    <section aria-label="Resultado del evento" style={{ ...C.hero, padding: isMobile ? 18 : 24, marginBottom: 14, display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: isMobile ? 18 : 32, alignItems: "center" }}>
+      <div>
+        <div style={{ fontSize: 16, fontWeight: 700, color: "var(--muted)" }}>{frase}</div>
+        <div style={{ fontSize: isMobile ? 44 : 56, fontWeight: 900, letterSpacing: "-.03em", lineHeight: 1.1, marginTop: 2, color: vacio ? "var(--muted)" : gana ? "var(--green)" : "var(--red)", whiteSpace: "nowrap" }}>{money(Math.abs(b))}</div>
+        {!vacio && <div style={{ fontSize: 13.5, color: "var(--muted)", marginTop: 6, lineHeight: 1.5 }}>
+          {R.margen != null && gana && <>De cada 100 € que entran, te quedan <b style={{ color: "var(--text)" }}>{R.margen} €</b>. </>}Cuenta también lo pendiente de cobrar y de pagar.
+        </div>}
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+        <Linea t="Entra" v={R.ingresos} c="var(--green)" />
+        <Linea t="Sale" v={R.gastos} c="var(--accent)" />
+      </div>
+      <div style={{ gridColumn: "1 / -1", borderTop: "1px solid var(--line)", paddingTop: 12 }}>
+        {!anterior ? <button type="button" onClick={onComparar} style={C.btnSm}><Icon n="scale" s={16} />Comparar con otro evento</button> : <>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
+            <span style={{ flex: 1, minWidth: 0, fontSize: 14, color: "var(--muted)", overflowWrap: "anywhere" }}>Comparado con <b style={{ color: "var(--text)" }}>{anterior.ev.name}</b></span>
+            <button type="button" onClick={onComparar} style={C.btnSm}>Cambiar</button>
+            <button type="button" onClick={onQuitarComp} aria-label="Quitar la comparación" style={{ ...C.btnSm, minWidth: 44, justifyContent: "center" }}><Icon n="x" s={16} /></button>
+          </div>
+          {[["Entra", R.ingresos, anterior.ingresos, true], ["Sale", R.gastos, anterior.gastos, false], ["Resultado", b, anterior.beneficio, true]].map(([t, v, o, masEsBueno]) => { const dif = r2(v - o), igual = Math.abs(dif) < 0.01; return (
+            <div key={t} style={{ display: "flex", alignItems: "baseline", gap: 10, padding: "7px 0", fontSize: 14.5 }}>
+              <span style={{ flex: 1, color: "var(--muted)" }}>{t} <span style={{ fontSize: 13 }}>(allí {money(o)})</span></span>
+              <b style={{ whiteSpace: "nowrap", color: igual ? "var(--muted)" : (dif > 0) === masEsBueno ? "var(--green)" : "var(--red)" }}>{igual ? "Igual" : `${money(Math.abs(dif))} ${dif > 0 ? "más" : "menos"}`}</b>
+            </div>); })}
+        </>}
+      </div>
+    </section>
+  );
+}
+
 /* ---------- Un evento ---------- */
-function VistaEvento({ R, anterior, isMobile, ev, sales, online, onIr, onIrTPV }) {
-  const d = anterior ? pct(R.beneficio, anterior.beneficio) : null;
+function VistaEvento({ R, anterior, isMobile, ev, sales, online, onIr, onIrTPV, flash, onComparar, onQuitarComp }) {
   const grupos = GRUPOS_VISTA.map(g => ({ ...g, v: R.porGrupo[g.k] || 0 })).filter(g => g.v > 0);
   const cats = Object.entries(R.G.porCat).sort((a, b) => b[1].total - a[1].total).slice(0, 8);
   const maxCat = Math.max(1, ...cats.map(([, v]) => Math.max(v.total, v.previsto)));
@@ -66,17 +115,11 @@ function VistaEvento({ R, anterior, isMobile, ev, sales, online, onIr, onIrTPV }
   const pico = horas.reduce((a, h) => (R.horas[h] > (R.horas[a] || 0) ? h : a), horas[0]);
   return (
     <div>
+      <ResumenGrande R={R} anterior={anterior} isMobile={isMobile} onComparar={onComparar} onQuitarComp={onQuitarComp} />
       <AvisosEvento R={R} anterior={anterior} ev={ev} sales={sales} online={online} onIr={onIr} onIrTPV={onIrTPV} />
-      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "repeat(4,minmax(0,1fr))", gap: 10, marginBottom: 14 }}>
-        <Big l="Ingresos" v={money(R.ingresos)} sub={anterior ? vs(R.ingresos, anterior.ingresos, anterior.ev.name) : null} />
-        <Big l="Gastos" v={money(R.gastos)} sub={R.G.previsto ? `Previsto ${money(R.G.previsto)}` : null} />
-        <Big l="Resultado previsto" v={money(R.beneficio)} c={R.beneficio >= 0 ? "var(--green)" : "var(--red)"} sub={d != null ? <Delta d={d} txt={`vs ${anterior.ev.name}`} /> : "Incluye lo pendiente de cobrar"} />
-        <Big l="Margen" v={R.margen != null ? `${R.margen} %` : "—"} c={R.margen != null ? (R.margen >= 0 ? "var(--green)" : "var(--red)") : undefined} sub="del total ingresado" />
-      </div>
-
       {(online.web || (online.rrpp || []).length > 0) && (
         <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 12, marginBottom: 12 }}>
-          <VentaOnline online={online} />
+          <VentaOnline online={online} flash={flash} />
           <RankingRRPP online={online} onIr={onIr} />
         </div>
       )}
@@ -235,5 +278,3 @@ function GraficoMeses({ meses, porMes, isMobile }) {
 const Big = ({ l, v, c, sub }) => <div style={C.card}><div style={C.label}>{l}</div><div style={{ fontSize: 24, fontWeight: 900, color: c || "var(--text)", lineHeight: 1.1 }}>{v}</div>{sub && <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 4 }}>{sub}</div>}</div>;
 const Fila = ({ l, v, c }) => <div style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "7px 0", borderTop: "1px solid var(--line)", fontSize: 14 }}><span style={{ color: "var(--muted)" }}>{l}</span><b style={{ color: c || "var(--text)" }}>{v}</b></div>;
 const Ley = ({ c, t, linea }) => <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><span style={{ width: linea ? 14 : 10, height: linea ? 3 : 10, borderRadius: 2, background: c }} />{t}</span>;
-const Delta = ({ d, txt }) => <span style={{ color: d >= 0 ? "var(--green)" : "var(--red)", fontWeight: 800 }}>{d >= 0 ? "▲" : "▼"} {Math.abs(d)} % {txt}</span>;
-const vs = (a, b, nombre) => { const d = pct(a, b); return d == null ? null : <Delta d={d} txt={`vs ${nombre}`} />; };

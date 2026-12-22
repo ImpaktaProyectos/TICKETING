@@ -20,18 +20,22 @@ const diasHasta = (ev) => {
 
 // Datos online del evento: RRPP, visitas y estado de la web. Las visitas se refrescan cada 30 s.
 export function useDatosOnline(ev) {
-  const [d, setD] = useState({ rrpp: null, visitas: null, web: undefined });
+  const [d, setD] = useState({ rrpp: null, visitas: null, ventas: null, web: undefined });
   useEffect(() => {
     let vivo = true;
     const sinErr = (p) => p.then(r => (r.error ? null : r.data), () => null);
+    // Entradas vendidas en la página (todas, no solo las de RRPP): sin pruebas, invitaciones, anuladas ni las cobradas en efectivo
+    const ventas = () => supabase.from("ticket_web_entradas").select("id, ticket_web_pedidos!inner(estado)", { count: "exact", head: true })
+      .eq("evento_id", ev.id).eq("estado", "valida").eq("prueba", false).in("ticket_web_pedidos.estado", ["pagado", "gratis"]).eq("ticket_web_pedidos.rrpp_efectivo", false)
+      .then(r => vivo && setD(x => ({ ...x, ventas: r.error ? false : r.count ?? 0 })), () => vivo && setD(x => ({ ...x, ventas: false })));
     const visitas = () => sinErr(supabase.rpc("web_visitas_resumen", { p_evento: ev.id })).then(v => vivo && setD(x => ({ ...x, visitas: v || false })));
-    setD({ rrpp: null, visitas: null, web: undefined });
+    setD({ rrpp: null, visitas: null, ventas: null, web: undefined });
     Promise.all([
       sinErr(supabase.rpc("rrpp_resumen", { p_evento: ev.id })),
       sinErr(supabase.from("ticket_web_eventos").select("slug, estado").eq("evento_id", ev.id).maybeSingle()),
     ]).then(([rrpp, web]) => vivo && setD(x => ({ ...x, rrpp: Array.isArray(rrpp) ? rrpp : null, web: web || null })));
-    visitas();
-    const t = setInterval(() => { if (document.visibilityState !== "hidden") visitas(); }, 30000);
+    visitas(); ventas();
+    const t = setInterval(() => { if (document.visibilityState !== "hidden") { visitas(); ventas(); } }, 30000);
     return () => { vivo = false; clearInterval(t); };
   }, [ev.id]);
   return d;
@@ -57,7 +61,7 @@ export function AvisosEvento({ R, anterior, ev, sales, online, onIr, onIrTPV }) 
   if (online.web !== undefined && !fin && dias != null && dias >= 0 && dias <= 21 && online.web?.estado !== "publicado")
     lista.push({ c: "var(--amber)", i: "globe", t: online.web ? "La venta online no está publicada" : "Este evento aún no tiene venta online", sub: dias === 0 ? "El evento es hoy." : `Faltan ${dias} ${dias === 1 ? "día" : "días"} para el evento.`, b: "Ir a Entradas", f: () => onIr("entradas") });
   const personas = Number(online.visitas?.personas) || 0;
-  const vendidasOnline = rr.reduce((a, r) => a + (Number(r.online) || 0), 0);
+  const vendidasOnline = online.ventas;   // si no se sabe, no se avisa
   if (!fin && personas >= 50 && R.ingresos === 0 && vendidasOnline === 0)
     lista.push({ c: "var(--amber)", i: "eye", t: `${personas} personas han visto la página y nadie ha comprado`, sub: "Revisa el precio, las fotos o el texto de la venta.", b: "Ir a Entradas", f: () => onIr("entradas") });
   const d = anterior ? pct(R.ingresos, anterior.ingresos) : null;
@@ -85,33 +89,40 @@ export function AvisosEvento({ R, anterior, ev, sales, online, onIr, onIrTPV }) 
   );
 }
 
-/* ---------- Venta online en directo ---------- */
-export function VentaOnline({ online }) {
+/* ---------- Venta online en directo: visitas, ventas y el enlace para compartir ---------- */
+export function VentaOnline({ online, flash }) {
+  const [copiado, setCopiado] = useState(false);
+  useEffect(() => { if (!copiado) return; const t = setTimeout(() => setCopiado(false), 2000); return () => clearTimeout(t); }, [copiado]);
   const v = online.visitas;
-  if (online.web === undefined) return null;
   if (!online.web) return null;
-  const rr = online.rrpp || [];
-  const vendidas = rr.reduce((a, r) => a + (Number(r.online) || 0), 0);
-  const personas = Number(v?.personas) || 0;
-  const conv = personas > 0 && vendidas > 0 ? Math.round(vendidas / personas * 1000) / 10 : null;
-  const ult = Number(v?.ultimos15) || 0;
-  const Dato = ({ n, l, c }) => <div style={{ minWidth: 0 }}><div style={{ fontSize: 26, fontWeight: 900, color: c, lineHeight: 1.1 }}>{n}</div><div style={{ fontSize: 13, color: "var(--muted)", fontWeight: 600 }}>{l}</div></div>;
+  const ventas = online.ventas, publicada = online.web.estado === "publicado";
+  const personas = Number(v?.personas) || 0, ult = Number(v?.ultimos15) || 0;
+  const conv = personas > 0 && ventas > 0 ? Math.round(ventas / personas * 1000) / 10 : null;
+  const url = `${window.location.origin}/e/${online.web.slug}`;
+  const copiar = async () => { try { await navigator.clipboard.writeText(url); setCopiado(true); flash?.("Enlace copiado"); } catch { window.prompt("Copia el enlace", url); } };
+  const cifra = (x) => (x === null ? "…" : x === false ? "—" : Number(x).toLocaleString("es-ES", { useGrouping: "always" }));
+  const Grande = ({ i, c, n, l }) => (
+    <div style={{ minWidth: 0, background: "var(--surface2)", borderRadius: 14, padding: "12px 14px" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 14, fontWeight: 700, color: "var(--muted)" }}><Icon n={i} s={17} c={c} />{l}</div>
+      <div style={{ fontSize: 36, fontWeight: 900, letterSpacing: "-.02em", lineHeight: 1.15, marginTop: 2 }}>{n}</div>
+    </div>);
   return (
     <div style={C.panel}>
-      <div style={{ fontWeight: 900, display: "flex", alignItems: "center", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
-        <Icon n="eye" s={17} c="var(--accent)" />Visitas de la página de venta
-        {ult > 0 && <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12.5, fontWeight: 800, color: "var(--green)" }}><span style={{ width: 8, height: 8, borderRadius: 4, background: "var(--green)" }} />{ult} ahora</span>}
+      <div style={{ fontWeight: 900, marginBottom: 12 }}>Página de venta</div>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+        <Grande i="eye" c="var(--blue)" n={cifra(v && Number(v.total ?? v.personas) || (v ? 0 : v))} l="Visitas" />
+        <Grande i="ticket" c="var(--green)" n={cifra(ventas)} l="Ventas" />
       </div>
-      {v === null ? <div style={{ color: "var(--muted)", fontSize: 13.5 }}>Cargando visitas…</div> : v === false ? <div style={{ color: "var(--muted)", fontSize: 13.5 }}>Las visitas aún no están disponibles.</div> : (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 10 }}>
-          <Dato n={personas} l="Personas" />
-          <Dato n={Number(v.hoy) || 0} l="Hoy" />
-          <Dato n={ult} l="Últimos 15 min" c={ult > 0 ? "var(--green)" : undefined} />
-        </div>
-      )}
-      <div style={{ marginTop: 12, paddingTop: 10, borderTop: "1px solid var(--line)", fontSize: 13.5, color: "var(--muted)" }}>
-        {conv != null ? <>De cada 100 personas que entran, compran <b style={{ color: "var(--text)" }}>{String(conv).replace(".", ",")}</b>.</> : online.web.estado === "publicado" ? "Comparte el enlace de venta para empezar a recibir visitas." : "La página de venta no está publicada todavía."}
-      </div>
+      {v && <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 16px", marginTop: 10, fontSize: 14, color: "var(--muted)" }}>
+        <span>Hoy <b style={{ color: "var(--text)" }}>{Number(v.hoy) || 0}</b></span>
+        <span>Últimos 15 min <b style={{ color: ult > 0 ? "var(--green)" : "var(--text)" }}>{ult}</b></span>
+      </div>}
+      {conv != null && <div style={{ marginTop: 6, fontSize: 13.5, color: "var(--muted)" }}>Por cada 100 personas que entran, vendes <b style={{ color: "var(--text)" }}>{String(conv).replace(".", ",")}</b> entradas.</div>}
+      <button type="button" onClick={copiar} aria-label={`Copiar el enlace de venta ${url}`} style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", minHeight: 52, marginTop: 12, padding: "6px 6px 6px 14px", borderRadius: 12, border: "1px solid var(--line)", background: "transparent", color: "var(--text)", font: "inherit", textAlign: "left", cursor: "pointer" }}>
+        <span style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 700, color: copiado ? "var(--green)" : "var(--text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{copiado ? "Enlace copiado" : url.replace(/^https?:\/\//, "")}</span>
+        <span style={{ width: 40, height: 40, borderRadius: 10, display: "grid", placeItems: "center", flexShrink: 0, background: copiado ? "color-mix(in srgb, var(--green) 18%, transparent)" : "var(--surface2)" }}><Icon n={copiado ? "check" : "copy"} s={19} c={copiado ? "var(--green)" : "var(--accent)"} w={2.2} /></span>
+      </button>
+      {!publicada && <div style={{ marginTop: 8, fontSize: 13.5, color: "var(--amber)", fontWeight: 700 }}>La página todavía no está publicada: nadie puede comprar con este enlace.</div>}
     </div>
   );
 }
