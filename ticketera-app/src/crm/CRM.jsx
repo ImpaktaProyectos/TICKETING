@@ -21,7 +21,7 @@ import { DineroSocios } from "./DineroSocios";
 import { CambioSocios } from "./CambioSocios";
 import { aplicarCaja } from "../gastosPrevistos";
 import { Cajas } from "./Cajas";
-import { movsComoGastosCaja } from "./cajasCalc";
+import { movsComoGastosCaja, arqueoCaja } from "./cajasCalc";
 import { NuevoEvento } from "../NuevoEvento";
 import { estadoFecha, ordenarEventos } from "../eventos";
 import { useAcceso, puede } from "../cuenta";
@@ -282,6 +282,7 @@ export default function CRM({ events, sales, gastosCaja: gastosCajaTPV = [], clo
           )}
           {data && tab === "stock" && (
             <Stock ev={ev} events={events} sales={sales} ajustes={data.ajustes || {}} flash={flash} onRecargarCRM={cargar}
+              cajas={(cajasData?.cajas || []).filter(c => c.eventoId === ev.id && c.estado === "cerrada").map(c => ({ nombre: c.nombre, recaudado: arqueoCaja(c, cajasData.movs).recaudado || 0 }))}
               onGuardarAjustes={async (datos) => { await crm.saveAjustes(datos); await cargar(); }} />
           )}
           {data && tab === "liquidacion" && (

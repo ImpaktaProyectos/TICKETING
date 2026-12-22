@@ -2,6 +2,7 @@
 // Solo tablas ticket_crm_* (nuevas). El CRM NUNCA escribe en las tablas del TPV:
 // las ventas de las barras se leen del estado que ya carga la app.
 import { supabase } from "../supabase";
+import { aplicarVacias } from "./stockModelo";
 
 const n = (v) => (v == null ? 0 : Number(v));
 const ok = (r) => { if (r.error) throw r.error; return r.data; };
@@ -258,7 +259,7 @@ const movFrom = (m) => ({ id: m.id, eventoId: m.evento_id, articuloId: m.articul
 const docFrom = (x) => ({ id: x.id, eventoId: x.evento_id, proveedor: x.proveedor, numero: x.numero || "", fecha: x.fecha, tipo: x.tipo, estado: x.estado,
   base: x.base != null ? n(x.base) : null, total: x.total != null ? n(x.total) : null, ivas: x.ivas || [], lineas: x.lineas || [], huella: x.huella || null,
   gastos: x.gastos || [], vinculoId: x.vinculo_id || null, nota: x.nota || "", creadoEn: x.creado_en, actualizadoEn: x.actualizado_en });
-const lineaFrom = (l) => ({ id: l.id, articuloId: l.articulo_id, cajas: n(l.cajas), sueltas: n(l.sueltas), abierta: n(l.abierta), total: n(l.total), contadoPor: l.contado_por || "", actualizadoEn: l.actualizado_en });
+const lineaFrom = (l) => ({ id: l.id, articuloId: l.articulo_id, cajas: n(l.cajas), sueltas: n(l.sueltas), abierta: n(l.abierta), total: n(l.total), vacias: l.vacias != null ? n(l.vacias) : null, contadoPor: l.contado_por || "", actualizadoEn: l.actualizado_en });
 const claveNueva = () => (crypto?.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
 
 export async function loadStock(eventoId) {
@@ -271,11 +272,12 @@ export async function loadStock(eventoId) {
   ]);
   const conteo = ok(cs);
   const lineas = conteo ? ok(await supabase.from("ticket_crm_stock_conteo_lineas").select("*").eq("conteo_id", conteo.id)).map(lineaFrom) : [];
+  const articulos = ok(as).map(artFrom), movimientos = ok(ms).map(movFrom);
   return {
-    articulos: ok(as).map(artFrom), movimientos: ok(ms).map(movFrom).sort((x, y) => String(y.creadoEn).localeCompare(String(x.creadoEn))),
+    articulos, movimientos: movimientos.sort((x, y) => String(y.creadoEn).localeCompare(String(x.creadoEn))),
     recetas: ok(rs).map(r => ({ id: r.id, producto: r.producto, items: Array.isArray(r.items) ? r.items : [] })),
     conteo: conteo ? { id: conteo.id, estado: conteo.estado, empezadoEn: conteo.empezado_en, selladoEn: conteo.sellado_en, selladoPor: conteo.sellado_por || "" } : null,
-    lineas,
+    lineas: aplicarVacias(lineas, movimientos, articulos),
     documentos: ok(ds).map(docFrom).sort((x, y) => String(y.creadoEn).localeCompare(String(x.creadoEn))),
   };
 }
@@ -292,13 +294,14 @@ export async function loadHistoricoStock() {
     todasLasFilas(() => supabase.from("ticket_crm_stock_conteos").select("id, evento_id, estado").order("id", { ascending: true })),
   ]);
   const sellados = cs.filter(c => c.estado === "sellado");
-  const ls = sellados.length ? await todasLasFilas(() => supabase.from("ticket_crm_stock_conteo_lineas").select("conteo_id, articulo_id, total").in("conteo_id", sellados.map(c => c.id)).order("conteo_id", { ascending: true }).order("articulo_id", { ascending: true })) : [];
+  const ls = sellados.length ? await todasLasFilas(() => supabase.from("ticket_crm_stock_conteo_lineas").select("conteo_id, articulo_id, total, vacias").in("conteo_id", sellados.map(c => c.id)).order("conteo_id", { ascending: true }).order("articulo_id", { ascending: true })) : [];
   const porEv = {};
   const ev = (id) => porEv[id] = porEv[id] || { eventoId: id, sellado: false, movimientos: [], lineas: [] };
   ms.forEach(m => ev(m.evento_id).movimientos.push({ id: m.id, articuloId: m.articulo_id, tipo: m.tipo, cantidad: m.cantidad != null ? n(m.cantidad) : 0, anulaId: m.anula_id || null, trasRecuento: !!m.tras_recuento }));
   const conteoEv = Object.fromEntries(sellados.map(c => [c.id, c.evento_id]));
   sellados.forEach(c => { ev(c.evento_id).sellado = true; });
-  ls.forEach(l => ev(conteoEv[l.conteo_id]).lineas.push({ articuloId: l.articulo_id, total: n(l.total) }));
+  ls.forEach(l => ev(conteoEv[l.conteo_id]).lineas.push({ articuloId: l.articulo_id, total: n(l.total), vacias: l.vacias != null ? n(l.vacias) : null }));
+  Object.values(porEv).forEach(e => { e.lineas = aplicarVacias(e.lineas, e.movimientos); });
   return Object.values(porEv);
 }
 
@@ -382,8 +385,9 @@ export async function asegurarConteo(eventoId) {
   const c = ok(await supabase.from("ticket_crm_stock_conteos").select("id, estado").eq("evento_id", eventoId).single());
   return { id: c.id, estado: c.estado };
 }
-export async function saveLinea(conteoId, articuloId, { cajas, sueltas, abierta, total }, contadoPor) {
-  ok(await supabase.from("ticket_crm_stock_conteo_lineas").upsert({ conteo_id: conteoId, articulo_id: articuloId, cajas: n(cajas), sueltas: n(sueltas), abierta: n(abierta), total: Math.round(n(total) * 1000) / 1000, contado_por: contadoPor || null, actualizado_en: new Date().toISOString() }, { onConflict: "conteo_id,articulo_id" }));
+// Si se cuenta por vacíos: cajas y sueltas son las vacías, vacias = unidades gastadas y total = lo que queda
+export async function saveLinea(conteoId, articuloId, { cajas, sueltas, abierta, total, vacias = null }, contadoPor) {
+  ok(await supabase.from("ticket_crm_stock_conteo_lineas").upsert({ conteo_id: conteoId, articulo_id: articuloId, cajas: n(cajas), sueltas: n(sueltas), abierta: n(abierta), total: Math.round(n(total) * 1000) / 1000, vacias: vacias == null ? null : Math.round(n(vacias) * 1000) / 1000, contado_por: contadoPor || null, actualizado_en: new Date().toISOString() }, { onConflict: "conteo_id,articulo_id" }));
 }
 export async function borrarLinea(conteoId, articuloId) { ok(await supabase.from("ticket_crm_stock_conteo_lineas").delete().eq("conteo_id", conteoId).eq("articulo_id", articuloId)); }
 export async function sellarConteo(conteoId, por) { ok(await supabase.from("ticket_crm_stock_conteos").update({ estado: "sellado", sellado_en: new Date().toISOString(), sellado_por: por || null }).eq("id", conteoId)); }

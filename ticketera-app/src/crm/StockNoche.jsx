@@ -50,7 +50,9 @@ export function CatalogoNoche({ ev, d, busy, run, isMobile, sala, guardarSala, i
     <section style={{ ...C.hero, padding: isMobile ? 16 : 22 }}>
       <div style={C.label}>Catálogo de la noche · {ev.name}</div>
       <div style={{ fontSize: isMobile ? 34 : 44, fontWeight: 900, letterSpacing: "-.02em", lineHeight: 1.05, marginTop: 4 }}>{noche.length ? money(valor) : "Sin productos"}</div>
+      <div style={{ marginTop: 8 }}><Badge c="var(--accent)"><Icon n="lock" s={12} w={2.2} />Solo de esta fiesta</Badge></div>
       <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 6 }}>{noche.length ? `Stock inicial a precio de la noche, sin IVA · ${noche.length} ${noche.length === 1 ? "producto" : "productos"}` : "Pega lo que hay al empezar y pon los precios de esta fiesta."}</div>
+      <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 4 }}>Este stock y estos precios son solo de <b style={{ color: "var(--text)" }}>{ev.name}</b>: no cambian los de otras fiestas.</div>
       {sinPrecio.length > 0 && <div style={{ fontSize: 13, color: "var(--amber)", fontWeight: 800, marginTop: 6 }}>{sinPrecio.length} sin precio: sin él no se puede calcular lo consumido.</div>}
     </section>
 
@@ -362,7 +364,9 @@ export function PegarNoche({ modo, ev, d, busy, run, sala, guardarSala, onClose 
         for (const x of porArt) {
           const antes = sumar ? (lineaDe[x.articuloId]?.total || 0) : 0;
           const total = Math.round((antes + x.unidades) * 1000) / 1000;
-          const sueltas = Math.floor(total + 1e-9), abierta = Math.round((total - sueltas) * 1000) / 1000;
+          const resto = Math.round((total - Math.floor(total + 1e-9)) * 1000) / 1000;
+          // La botella abierta solo se guarda en cuartos; «2,3 jagger» va entero en sueltas
+          const abierta = [0.25, 0.5, 0.75].includes(resto) ? resto : 0, sueltas = Math.round((total - abierta) * 1000) / 1000;
           await crm.saveLinea(c.id, x.articuloId, { cajas: 0, sueltas, abierta, total }, QUIEN);
         }
       } else {

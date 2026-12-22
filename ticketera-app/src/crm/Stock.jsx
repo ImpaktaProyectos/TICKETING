@@ -5,10 +5,11 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import * as crm from "./crmdb";
 import { money, r2, parseImporte, fechaCorta, useIsMobile, C, Icon, Tile, Badge, Seg, Head, Sheet, Field, IconGrid, MoneyInput } from "./ui";
 import { Vacio, Switch } from "./Ingresos";
-import { repartoSobrante, FAMILIAS, famInfo, UNIDADES, uniTxt, TIPOS_MOV, tipoInfo, claseMov, agruparPorBebida, ordenarPorBebida, buscaArticulo, compararArticulos, bebidaExistente, alcoholConsumido, entradasNoche, stockCfg, num, medidaTxt, cantTxt, factor, formato, materialDe, FORMATOS_TIPICOS, sugerirReceta, recetaTxt, calcularStock, CATALOGO_MONTEAGUDO, cuentasPedido, mezclaDe, normalizarMezcla, recomendarMezcla, botellasPorMezcla, costeMlMezcla, propuestaDevolucion, consumoPorArticulo } from "./stockModelo";
+import { repartoSobrante, FAMILIAS, famInfo, UNIDADES, uniTxt, TIPOS_MOV, tipoInfo, claseMov, agruparPorBebida, ordenarPorBebida, buscaArticulo, compararArticulos, bebidaExistente, mediasNoche, entreLlenasYVacias, POR_VACIOS, entradasNoche, stockCfg, num, medidaTxt, cantTxt, factor, formato, materialDe, FORMATOS_TIPICOS, sugerirReceta, recetaTxt, calcularStock, CATALOGO_MONTEAGUDO, cuentasPedido, mezclaDe, normalizarMezcla, recomendarMezcla, botellasPorMezcla, costeMlMezcla, propuestaDevolucion, consumoPorArticulo } from "./stockModelo";
 import { SubirFactura, Documentos, Sobrante, Almacen, TraerAlmacen, useAlmacen, CuentasPedido } from "./StockDocs";
 import { CatalogoNoche, PegarStock, PegarNoche, Accion, PrecioNoche, BebidasRepetidas } from "./StockNoche";
 import { articulosNoche } from "./stockNoche";
+import { MediasNoche, Dato, mediaCfg } from "./StockMedias";
 
 const QUIEN = "Admin";
 const horaMov = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }); };
@@ -24,7 +25,7 @@ const ESTADO_FAM = {
 };
 const NIVEL = { alta: { t: "Fiabilidad alta", c: "var(--green)" }, media: { t: "Fiabilidad media", c: "var(--amber)" }, baja: { t: "Fiabilidad baja", c: "var(--red)" } };
 
-export function Stock({ ev, events = [], sales, ajustes, onGuardarAjustes, onRecargarCRM, flash }) {
+export function Stock({ ev, events = [], sales, ajustes, onGuardarAjustes, onRecargarCRM, flash, cajas = [] }) {
   const isMobile = useIsMobile();
   const [d, setD] = useState(null);
   const [error, setError] = useState(null);
@@ -60,8 +61,8 @@ export function Stock({ ev, events = [], sales, ajustes, onGuardarAjustes, onRec
   if (error) return <div style={{ ...C.panel, borderColor: "var(--amber)", color: "var(--amber)", fontWeight: 700, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}><span style={{ display: "flex", alignItems: "center", gap: 8 }}><Icon n="alert" s={18} />{error}</span><button onClick={cargar} style={C.ghost}>Reintentar</button></div>;
   if (!d || !S) return <div style={{ color: "var(--muted)", padding: 30, textAlign: "center" }}>Cargando stock…</div>;
 
-  const props = { ev, events, d, S, cfg, busy, run, isMobile, ir: setVista, ajustes, onGuardarAjustes, alm, recargarAlm, onRecargarCRM, sala, guardarSala, Cn };
-  const titulo = { entradas: ["Entradas y salidas", "plus"], recetas: ["Recetas", "glass"], recuento: ["Recuento final", "clipboard"], catalogo: ["Catálogo", "box"], sobrante: ["Qué hacer con lo que sobra", "truck"], almacen: ["Almacén general", "box"], consumido: ["Lo consumido", "receipt"], noche: ["Catálogo de la noche", "box"] }[vista];
+  const props = { ev, events, d, S, cfg, busy, run, isMobile, ir: setVista, ajustes, onGuardarAjustes, alm, recargarAlm, onRecargarCRM, sala, guardarSala, Cn, cajas };
+  const titulo = { entradas: [sala ? "Stock inicial" : "Entradas y salidas", "plus"], recetas: ["Recetas", "glass"], recuento: ["Recuento final", "clipboard"], catalogo: ["Catálogo", "box"], sobrante: ["Qué hacer con lo que sobra", "truck"], almacen: ["Almacén general", "box"], consumido: ["Lo consumido", "receipt"], noche: ["Catálogo de la noche", "box"] }[vista];
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       {vista !== "resumen" && (
@@ -84,7 +85,10 @@ export function Stock({ ev, events = [], sales, ajustes, onGuardarAjustes, onRec
 }
 
 /* ===================== RESUMEN ===================== */
-function Resumen({ ev, d, S, isMobile, ir, alm, sala, guardarSala, Cn, busy, run }) {
+function Resumen({ ev, d, S, cfg, isMobile, ir, alm, sala, guardarSala, Cn, busy, run, ajustes, onGuardarAjustes, cajas }) {
+  // Medias de la noche: si la bebida la compras tú salen aquí enteras; si la pone la sala, el detalle está en «Lo consumido»
+  const consumo = useMemo(() => d.conteo ? (Cn || consumoPorArticulo({ articulos: d.articulos, movimientos: d.movimientos, lineas: d.lineas })) : null, [d, Cn]);
+  const M = consumo && sala ? mediasNoche(consumo.filas, mediaCfg(cfg, ev.id).medidas) : null;
   const F = S.fiabilidad;
   const activos = d.articulos.filter(a => a.activo);
   const enRecuento = S.enJuego.filter(f => (f.entrada - f.devolucion) > 0);
@@ -186,7 +190,15 @@ function Resumen({ ev, d, S, isMobile, ir, alm, sala, guardarSala, Cn, busy, run
       </section>
     )}
 
-    {d.conteo && <AlcoholConsumido filas={consumoPorArticulo({ articulos: d.articulos, movimientos: d.movimientos, lineas: d.lineas }).filas} isMobile={isMobile} />}
+    {M && M.botellas > 0 && (
+      <button onClick={() => ir("consumido")} style={{ ...C.panel, display: "block", cursor: "pointer", textAlign: "left", color: "var(--text)", width: "100%", font: "inherit" }}>
+        <span style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}><Tile n="glass" c="#a855f7" s={36} /><span style={{ flex: 1, minWidth: 0 }}><b style={{ display: "block", fontSize: 15.5 }}>Medias de la noche</b><span style={{ fontSize: 12.5, color: "var(--muted)" }}>Copas, refresco, hielo y lo que se ha podido ganar</span></span><Icon n="right" s={18} c="var(--muted)" /></span>
+        <span style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "repeat(4,minmax(0,1fr))", gap: 8 }}>
+          <Dato l="Alcohol" v={`${num(M.botellas)} bot.`} /><Dato l="Copas" v={`≈ ${num(M.copas, 0)}`} c="var(--accent)" /><Dato l="Refresco" v={`≈ ${num(M.refresco.litros, 0)} L`} /><Dato l="Hielo" v={`≈ ${num(M.hielo.compra, 0)} kg`} />
+        </span>
+      </button>
+    )}
+    {consumo && !sala && <MediasNoche ev={ev} filas={consumo.filas} coste={consumo.conIva} cfg={cfg} ajustes={ajustes} onGuardarAjustes={onGuardarAjustes} cajas={cajas} busy={busy} run={run} isMobile={isMobile} />}
 
     {(() => { const xs = alm ? d.articulos.filter(a => (alm.saldo[a.id] || 0) > 0.0001) : []; const v = xs.reduce((t, a) => t + (alm.saldo[a.id] || 0) * (alm.costeMedio[a.id] ?? a.coste ?? 0), 0); return (
       <button onClick={() => ir("almacen")} style={{ ...C.panel, display: "flex", alignItems: "center", gap: 12, cursor: "pointer", textAlign: "left", color: "var(--text)", width: "100%" }}>
@@ -207,41 +219,6 @@ function Resumen({ ev, d, S, isMobile, ir, alm, sala, guardarSala, Cn, busy, run
     )}
   </>);
 }
-const Dato = ({ l, v, c, sub }) => <div style={{ padding: "9px 11px", borderRadius: 12, background: "var(--surface2)", border: "1px solid var(--line)", minWidth: 0 }}><div style={{ fontSize: 12, color: "var(--muted)", fontWeight: 800, textTransform: "uppercase", letterSpacing: .8 }}>{l}</div><div style={{ fontWeight: 900, fontSize: 17, marginTop: 2, color: c || "var(--text)", whiteSpace: "nowrap" }}>{v}</div>{sub && <div style={{ fontSize: 12, color: "var(--muted)" }}>{sub}</div>}</div>;
-// Alcohol consumido: las botellas exactas y, con lo que cabe en cada una, cuántas copas y chupitos salen (orientativo)
-function AlcoholConsumido({ filas, isMobile }) {
-  const r = useMemo(() => alcoholConsumido(filas), [filas]);
-  if (!(r.botellas > 0) && !r.sinContar.length) return null;
-  const n0 = (v) => num(v, 0);
-  const que = (t) => t.como === "chupito" ? (t.uds === 1 ? "chupito" : "chupitos") : t.como === "vino" ? (t.uds === 1 ? "copa de vino" : "copas de vino") : (t.uds === 1 ? "copa" : "copas");
-  return (
-    <section style={C.panel}>
-      <Head i="glass" c="#a855f7" t="Alcohol consumido" sub="Botellas exactas según el recuento; las copas son una cifra orientativa." />
-      <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
-        <span style={{ fontSize: isMobile ? 36 : 44, fontWeight: 900, letterSpacing: "-.02em", lineHeight: 1.05 }}>{num(r.botellas)}</span>
-        <span style={{ fontSize: 16, fontWeight: 800 }}>{r.botellas === 1 ? "botella" : "botellas"} de alcohol</span>
-        <span style={{ fontSize: 13, color: "var(--muted)", fontWeight: 700 }}>{num(r.ml / 1000, 1)} L</span>
-      </div>
-      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "repeat(3,minmax(0,1fr))", gap: 8, marginTop: 12 }}>
-        {r.mlCopas > 0 && <Dato l="Copas" v={`≈ ${n0(r.copas)}`} c="var(--accent)" sub={`entre ${n0(r.copasMin)} y ${n0(r.copasMax)}`} />}
-        {r.mlChupitos > 0 && <Dato l="Chupitos" v={`≈ ${n0(r.chupitos)}`} sub={`entre ${n0(r.chupitosMin)} y ${n0(r.chupitosMax)}`} />}
-        {r.mlVino > 0 && <Dato l="Copas de vino" v={`≈ ${n0(r.vinos)}`} />}
-      </div>
-      {r.tipos.length > 0 && <div style={{ marginTop: 10 }}>
-        {r.tipos.map(t => (
-          <div key={t.k} style={{ ...C.row, gap: 10, fontSize: 14 }}>
-            <span style={{ fontWeight: 700, minWidth: 0 }}>{t.t}</span>
-            <span style={{ textAlign: "right", flexShrink: 0 }}><b>{num(t.botellas)} {t.botellas === 1 ? "botella" : "botellas"}</b><span style={{ color: "var(--muted)", fontWeight: 600 }}> · ≈ {n0(t.uds)} {que(t)}</span></span>
-          </div>))}
-      </div>}
-      <div style={{ fontSize: 12.5, color: "var(--muted)", lineHeight: 1.5, marginTop: 10 }}>
-        Copa: vaso de tubo normal con 2 hielos y su refresco ≈ <b style={{ color: "var(--text)" }}>{r.copaMl} ml</b> de alcohol (entre 50 y 70 ml según quién sirva; una botella de 70 cl da unas {n0(700 / r.copaMl)}). Chupito ≈ {r.chupitoMl} ml. Chupitos, licores y tequila cuentan como chupitos.
-      </div>
-      {r.sinContar.length > 0 && <div style={{ fontSize: 12.5, color: "var(--amber)", fontWeight: 700, marginTop: 8 }}>Sin contar (no entran en la cuenta): {r.sinContar.map(a => a.nombre).join(", ")}</div>}
-      {r.negativos.length > 0 && <div style={{ fontSize: 12.5, color: "var(--red)", fontWeight: 700, marginTop: 6 }}>Quedan más de los que entraron (revisa el recuento): {r.negativos.map(a => a.nombre).join(", ")}</div>}
-    </section>
-  );
-}
 const Check = ({ ok, t, accion }) => (
   <div style={{ ...C.row }}>
     <span style={{ display: "flex", alignItems: "center", gap: 10, fontWeight: 700, fontSize: 14 }}><span style={{ width: 26, height: 26, borderRadius: 8, display: "grid", placeItems: "center", background: ok ? "color-mix(in srgb, var(--green) 18%, transparent)" : "color-mix(in srgb, var(--amber) 18%, transparent)", color: ok ? "var(--green)" : "var(--amber)" }}><Icon n={ok ? "check" : "alert"} s={15} w={2.4} /></span>{t}</span>
@@ -256,7 +233,7 @@ function FamiliaCard({ f, conRecuento }) {
   const barra = (v, c, t) => <div style={{ marginTop: 8 }}><div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "var(--muted)", fontWeight: 700, marginBottom: 4 }}><span>{t}</span><span style={{ color: "var(--text)" }}>{medidaTxt(f.k, v)}</span></div><div style={{ height: 9, borderRadius: 5, background: "var(--surface2)", overflow: "hidden" }}><div style={{ width: `${Math.max(0, v) / max * 100}%`, height: "100%", background: c, borderRadius: 5 }} /></div></div>;
   return (
     <div style={{ border: `1px solid ${f.estado === "falta" ? "color-mix(in srgb, var(--amber) 55%, transparent)" : "var(--line)"}`, borderRadius: 14, padding: 14, background: "var(--surface)" }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
         <span style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}><Tile n={f.i} c={f.c} s={34} /><b style={{ fontSize: 15 }}>{f.t}</b></span>
         <Badge c={e.c}><Icon n={e.i} s={11} w={2.4} />{e.t}</Badge>
       </div>
@@ -293,6 +270,7 @@ function Entradas({ ev, d, S, busy, run, isMobile, ir, alm, recargarAlm, onRecar
   const [filtro, setFiltro] = useState("todos");
   const [q, setQ] = useState("");
   const [vista, setVista] = useState("totales");
+  const [bebida, setBebida] = useState(null);   // bebida abierta: su stock inicial, sus reposiciones y sus apuntes
   const E = useMemo(() => entradasNoche(d.movimientos), [d.movimientos]);
   const artById = Object.fromEntries(d.articulos.map(a => [a.id, a]));
   const anulados = new Set(d.movimientos.filter(m => m.tipo === "anulacion").map(m => m.anulaId));
@@ -321,19 +299,9 @@ function Entradas({ ev, d, S, busy, run, isMobile, ir, alm, recargarAlm, onRecar
         <span><span style={{ display: "block", fontWeight: 900, fontSize: 15 }}>Traer del almacén</span><span style={{ display: "block", fontSize: 12, color: "var(--muted)" }}>{enAlmacen} {enAlmacen === 1 ? "artículo guardado" : "artículos guardados"}</span></span>
       </button>}
     </div>
-    <div style={{ ...C.label, marginBottom: -6 }}>O apúntalo a mano</div>
-    <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "repeat(4,minmax(0,1fr))", gap: 8 }}>
-      {[...TIPOS_MOV].sort((x, y) => (y.k === "reposicion") - (x.k === "reposicion")).map((t) => { const repo = t.k === "reposicion"; return (
-        <button key={t.k} onClick={() => setForm({ tipo: t.k })} style={{ display: "flex", alignItems: "center", gap: 10, padding: repo ? "14px 14px" : "12px 12px", borderRadius: 14, cursor: "pointer", textAlign: "left", minWidth: 0, gridColumn: repo ? "1 / -1" : "auto",
-          border: repo ? `1px solid color-mix(in srgb, ${t.c} 55%, var(--line))` : "1px solid var(--line)", background: repo ? `color-mix(in srgb, ${t.c} 10%, var(--surface))` : "var(--surface)", color: "var(--text)" }}>
-          <span style={{ width: 34, height: 34, borderRadius: 10, display: "grid", placeItems: "center", flexShrink: 0, background: `color-mix(in srgb, ${t.c} 18%, transparent)`, color: t.c }}><Icon n={t.i} s={17} w={2.2} /></span>
-          <span style={{ minWidth: 0 }}><span style={{ display: "block", fontWeight: 900, fontSize: 14 }}>{t.t}</span><span style={{ display: "block", fontSize: 12, opacity: .8, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: repo ? "normal" : "nowrap" }}>{SUB_TIPO[t.k]}</span></span>
-        </button>); })}
-    </div>
     <button onClick={() => setPegarRepo(true)} style={{ ...C.btnGhost, width: "100%", minHeight: 50, borderColor: "color-mix(in srgb, #14b8a6 55%, var(--line))" }}><Icon n="clipboard" s={17} />Pegar reposición (mensaje de WhatsApp)</button>
-    <Documentos ev={ev} d={d} busy={busy} run={run} onRecargarCRM={onRecargarCRM} />
     <section style={C.panel}>
-      <Head i="receipt" t="Apuntes del evento" sub="Toca el lápiz para cambiar un apunte (una más, una menos…) o anularlo. Nada se borra: el cambio queda en la lista." right={<b style={{ fontSize: 17 }}>{money(S.valorEntrada)}</b>} />
+      <Head i="receipt" t="Apuntes del evento" sub={vista === "totales" ? "Toca una bebida para sumar una reposición o corregir lo que había al empezar." : "Toca el lápiz para cambiar un apunte o anularlo. Nada se borra: el cambio queda en la lista."} right={<b style={{ fontSize: 17 }}>{money(S.valorEntrada)}</b>} />
       {d.movimientos.length > 0 && <>
         <Buscar q={q} setQ={setQ} />
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 6 }}>
@@ -347,14 +315,15 @@ function Entradas({ ev, d, S, busy, run, isMobile, ir, alm, recargarAlm, onRecar
         const arts = d.articulos.filter(a => E[a.id] && (E[a.id].total > 0 || E[a.id].devuelto || E[a.id].merma || E[a.id].interno) && buscaArticulo(a, q));
         if (!arts.length) return <Vacio i="search" t={q ? `Nada con «${q}».` : "Todavía no hay apuntes."} />;
         return <PorBebida items={arts} render={(a) => { const e = E[a.id], fam = famInfo(a.familia); return (
-          <div key={a.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 0", borderTop: "1px solid var(--line)" }}>
+          <button key={a.id} onClick={() => setBebida(a.id)} aria-label={`Abrir ${a.nombre}`} style={{ ...C.listBtn, gap: 10, minHeight: 56, padding: "8px 0" }}>
             <Tile n={fam.i} c={fam.c} s={34} />
             <span style={{ minWidth: 0, flex: 1 }}>
               <b style={{ display: "block" }}>{a.nombre}</b>
               <span style={{ display: "block", fontSize: 12.5, color: "var(--muted)" }}>Inicial <b style={{ color: "var(--text)" }}>{num(e.inicial)}</b>{e.repuesto ? <> + repuesto <b style={{ color: "#14b8a6" }}>{num(e.repuesto)}</b></> : ""}{e.devuelto ? ` · devuelto ${num(e.devuelto)}` : ""}{e.merma ? ` · merma ${num(e.merma)}` : ""}{e.interno ? ` · interno ${num(e.interno)}` : ""}</span>
             </span>
             <span style={{ textAlign: "right", flexShrink: 0 }}><b style={{ display: "block", fontSize: 16 }}>{num(e.total)}</b><span style={{ fontSize: 11.5, color: "var(--muted)" }}>{uniTxt(a.unidad, e.total)}</span></span>
-          </div>); }} />;
+            <Icon n="right" s={16} c="var(--muted)" />
+          </button>); }} />;
       })() : (() => { const filaMov = m => { const a = artById[m.articuloId], t = tipoInfo(claseMov(m)), fam = famInfo(a?.familia), anul = anulados.has(m.id), sus = anul ? sustitutoDe(m.id) : null, orig = m.sustituyeId ? movPorId[m.sustituyeId] : null; return (
         <div key={m.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 0", borderTop: "1px solid var(--line)", opacity: anul ? .5 : 1 }}>
           <Tile n={fam.i} c={fam.c} s={34} />
@@ -370,11 +339,23 @@ function Entradas({ ev, d, S, busy, run, isMobile, ir, alm, recargarAlm, onRecar
         if (lista.length && !vis.length) return <Vacio i="search" t={`Nada con «${q}».`} sub="Prueba con otra palabra: el nombre, «ron», «ginebra», «refrescos»…" />;
         return vista === "hora" ? vis.map(filaMov) : <PorBebida items={vis} art={m => artById[m.articuloId]} render={filaMov} />; })()}
     </section>
+    <div style={{ ...C.label, marginBottom: -6 }}>Apuntar a mano otra cosa</div>
+    <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "repeat(4,minmax(0,1fr))", gap: 8 }}>
+      {[...TIPOS_MOV].sort((x, y) => (y.k === "reposicion") - (x.k === "reposicion")).map((t) => { const repo = t.k === "reposicion"; return (
+        <button key={t.k} onClick={() => setForm({ tipo: t.k })} style={{ display: "flex", alignItems: "center", gap: 10, padding: repo ? "14px 14px" : "12px 12px", borderRadius: 14, cursor: "pointer", textAlign: "left", minWidth: 0, gridColumn: repo ? "1 / -1" : "auto",
+          border: repo ? `1px solid color-mix(in srgb, ${t.c} 55%, var(--line))` : "1px solid var(--line)", background: repo ? `color-mix(in srgb, ${t.c} 10%, var(--surface))` : "var(--surface)", color: "var(--text)" }}>
+          <span style={{ width: 34, height: 34, borderRadius: 10, display: "grid", placeItems: "center", flexShrink: 0, background: `color-mix(in srgb, ${t.c} 18%, transparent)`, color: t.c }}><Icon n={t.i} s={17} w={2.2} /></span>
+          <span style={{ minWidth: 0 }}><span style={{ display: "block", fontWeight: 900, fontSize: 14 }}>{t.t}</span><span style={{ display: "block", fontSize: 12, opacity: .8, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: repo ? "normal" : "nowrap" }}>{SUB_TIPO[t.k]}</span></span>
+        </button>); })}
+    </div>
+    <Documentos ev={ev} d={d} busy={busy} run={run} onRecargarCRM={onRecargarCRM} />
+    {bebida && artById[bebida] && <BebidaSheet a={artById[bebida]} ev={ev} e={E[bebida]} movs={d.movimientos.filter(m => m.articuloId === bebida)} sellado={d.conteo?.estado === "sellado"} busy={busy} run={run} onClose={() => setBebida(null)}
+      onMov={(f) => { setBebida(null); setForm(f); }} />}
     {subir && <SubirFactura ev={ev} d={d} busy={busy} run={run} pagoConsumo={!!sala} onClose={() => setSubir(false)} onAplicada={(conGasto) => { if (conGasto) onRecargarCRM?.(); }} />}
     {pegarRepo && <PegarNoche modo="reposicion" ev={ev} d={d} busy={busy} run={run} sala={sala} guardarSala={guardarSala} onClose={() => setPegarRepo(false)} />}
     {traer && <TraerAlmacen ev={ev} d={d} alm={alm} busy={busy} run={run} onClose={() => setTraer(false)} onHecho={recargarAlm} />}
     {pegarSheet}
-    {form && <MovForm tipo0={form.tipo} editar={form.editar} onAnular={form.editar ? async () => { const ok = await run(() => crm.anularMovimiento(form.editar, QUIEN), "Apunte anulado (queda en la lista tachado)"); if (ok) setForm(null); } : null} articulos={form.editar ? d.articulos.filter(a => a.id === form.editar.articuloId) : activos} busy={busy} onClose={() => setForm(null)}
+    {form && <MovForm tipo0={form.tipo} art0={form.articuloId} editar={form.editar} onAnular={form.editar ? async () => { const ok = await run(() => crm.anularMovimiento(form.editar, QUIEN), "Apunte anulado (queda en la lista tachado)"); if (ok) setForm(null); } : null} articulos={form.editar ? d.articulos.filter(a => a.id === form.editar.articuloId) : activos} busy={busy} onClose={() => setForm(null)}
       onSave={async (x, otro, artNuevo, clave) => { const ok = await run(async () => {
           if (form.editar) await crm.cambiarMovimiento(form.editar, x, QUIEN, clave); else await crm.addMovimiento({ ...x, eventoId: ev.id, creadoPor: QUIEN });
           if (artNuevo) await crm.saveArticulo(artNuevo);
@@ -460,13 +441,76 @@ function ArtPicker({ articulos, valor, onChange, fijo }) {
   );
 }
 
-function MovForm({ tipo0, editar, articulos, busy, onClose, onSave, onAnular }) {
+// Una bebida: lo que había al empezar, lo repuesto y sus apuntes. Se suma una reposición o se corrige el stock inicial sin salir de aquí.
+function BebidaSheet({ a, ev, e, movs, sellado, busy, run, onClose, onMov }) {
+  const pc = a.porCaja || 1, f = famInfo(a.familia), rep = tipoInfo("reposicion");
+  const [modo, setModo] = useState("reponer");   // "reponer" | "inicial"
+  const anulados = new Set(movs.filter(m => m.tipo === "anulacion").map(m => m.anulaId));
+  const vivos = movs.filter(m => m.tipo !== "anulacion" && !anulados.has(m.id));
+  const iniciales = vivos.filter(m => claseMov(m) === "entrada");
+  const uno = iniciales.length === 1 ? iniciales[0] : null;
+  const partir = (q) => pc > 1 ? [Math.floor(q / pc + 1e-9), r2(q - Math.floor(q / pc + 1e-9) * pc)] : [0, q];
+  const [rc, setRc] = useState(0), [rs, setRs] = useState(0);
+  const [ic, setIc] = useState(() => partir(uno?.cantidad || 0)[0]), [is, setIs] = useState(() => partir(uno?.cantidad || 0)[1]);
+  const [nota, setNota] = useState("");
+  const [clave] = useState(() => `beb-${a.id}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`);
+  const mas = r2(rc * pc + rs), ini = r2(ic * pc + is), ut = (q) => `${num(q)} ${uniTxt(a.unidad, q)}`;
+  const inicial = e?.inicial || 0, repuesto = e?.repuesto || 0, reponer = modo === "reponer";
+  const puede = reponer ? mas > 0 : iniciales.length > 1 ? false : ini > 0 && ini !== (uno?.cantidad || 0);
+  const guardar = async () => {
+    const cs = (c, s) => pc > 1 ? { cajas: c, sueltas: s } : { cajas: null, sueltas: null };
+    const ok = reponer
+      ? await run(() => crm.addMovimiento({ eventoId: ev.id, articuloId: a.id, tipo: "reposicion", cantidad: mas, ...cs(rc, rs), costeUnidad: null, nota, creadoPor: QUIEN, clave: `${clave}-r` }), `Reposición apuntada: +${ut(mas)} de ${a.nombre}`)
+      : await run(() => uno ? crm.cambiarMovimiento(uno, { cantidad: ini, ...cs(ic, is), costeUnidad: uno.costeUnidad, documento: uno.documento, nota: uno.nota }, QUIEN, `${clave}-i`)
+          : crm.addMovimiento({ eventoId: ev.id, articuloId: a.id, tipo: "entrada", cantidad: ini, ...cs(ic, is), costeUnidad: a.coste ?? null, creadoPor: QUIEN, clave: `${clave}-i` }), `Stock inicial de ${a.nombre}: ${ut(ini)}`);
+    if (ok) onClose();
+  };
+  const steppers = (c, setC, s, setS) => (
+    <div style={{ display: "grid", gridTemplateColumns: pc > 1 ? "1fr 1fr" : "1fr", gap: 12 }}>
+      {pc > 1 && <Stepper l={`Cajas de ${pc}`} v={c} onChange={setC} big />}
+      <Stepper l={pc > 1 ? `${uniTxt(a.unidad, 2)} sueltas` : uniTxt(a.unidad, 2)} v={s} onChange={setS} big />
+    </div>);
+  return (
+    <Sheet title={a.nombre} onClose={onClose}
+      footer={<button disabled={!puede || busy} onClick={guardar} style={{ ...C.btnPrimary, width: "100%", minHeight: 54, fontSize: 16, opacity: puede && !busy ? 1 : .45 }}>{busy ? "Guardando…" : reponer ? (mas > 0 ? `Sumar ${ut(mas)} de reposición` : "Pon cuántas has metido") : iniciales.length > 1 ? "Elige abajo cuál corregir" : puede ? `Dejar el inicial en ${ut(ini)}` : ini > 0 ? "Sin cambios" : "Pon la cantidad"}</button>}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 8, marginBottom: 14 }}>
+        <Dato l="Inicial" v={num(!reponer && iniciales.length < 2 ? r2(inicial - (uno?.cantidad || 0) + ini) : inicial)} />
+        <Dato l="Repuesto" v={reponer && mas > 0 ? `${num(repuesto)} + ${num(mas)}` : num(repuesto)} c={rep.c} />
+        <Dato l="Total" v={num(reponer ? r2(inicial + repuesto + mas) : iniciales.length < 2 ? r2(inicial - (uno?.cantidad || 0) + ini + repuesto) : r2(inicial + repuesto))} c={f.c} />
+      </div>
+      <div style={{ marginBottom: 14 }}><Seg full valor={modo} onChange={setModo} opciones={[{ k: "reponer", t: "Reponer", i: "plus", c: rep.c, ink: rep.ink }, { k: "inicial", t: "Corregir inicial", i: "edit" }]} /></div>
+      {reponer ? <>
+        <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 12 }}>Lo que habéis metido de más durante la noche. Se anota aparte del stock inicial.</div>
+        {steppers(rc, setRc, rs, setRs)}
+        <div style={{ height: 14 }} />
+        <Field l="¿De dónde viene? (opcional)"><input value={nota} maxLength={300} onChange={x => setNota(x.target.value)} placeholder="Ej.: almacén de la sala, a la barra 1" style={C.input} /></Field>
+      </> : iniciales.length > 1
+        ? <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 14 }}>El stock inicial de esta bebida son {iniciales.length} apuntes. Toca abajo el lápiz del que esté mal.</div>
+        : <><div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 12 }}>Solo si te equivocaste al apuntar lo que había al empezar. Si habéis metido más durante la noche, usa «Reponer».</div>{steppers(ic, setIc, is, setIs)}<div style={{ height: 14 }} /></>}
+      {sellado && <div style={{ fontSize: 13, fontWeight: 700, color: "var(--amber)", marginBottom: 14 }}>El recuento ya está sellado: este cambio modifica lo consumido y lo que se paga.</div>}
+      {vivos.length > 0 && <Field l="Sus apuntes">
+        {[...vivos].reverse().map(m => { const t = tipoInfo(claseMov(m)); return (
+          <div key={m.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 0", borderTop: "1px solid var(--line)" }}>
+            <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", fontSize: 14 }}><b style={{ color: t.c }}>{t.t}</b> · <b>{cantTxt(a, m.cantidad)}</b></span><span style={{ display: "block", fontSize: 12, color: "var(--muted)" }}>{[`${fechaCorta(m.creadoEn.slice(0, 10))} ${horaMov(m.creadoEn)}`.trim(), m.documento, m.nota].filter(Boolean).join(" · ")}</span></span>
+            <button disabled={busy} onClick={() => onMov({ tipo: claseMov(m), editar: m })} aria-label={`Cambiar o anular: ${t.t} de ${cantTxt(a, m.cantidad)}`} style={{ ...C.btnSm, width: 44, minHeight: 44, padding: 0, justifyContent: "center", flexShrink: 0 }}><Icon n="edit" s={16} /></button>
+          </div>); })}
+      </Field>}
+      <Field l="¿Otra cosa?" mb={0}>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          {[["merma", "Se ha roto"], ["interno", "Invitación o artistas"], ["devolucion", "Devolver al proveedor"]].map(([k, t]) => <button key={k} onClick={() => onMov({ tipo: k, articuloId: a.id })} style={{ ...C.btnSm, minHeight: 44 }}><Icon n={tipoInfo(k).i} s={14} c={tipoInfo(k).c} />{t}</button>)}
+        </div>
+      </Field>
+    </Sheet>
+  );
+}
+
+function MovForm({ tipo0, art0, editar, articulos, busy, onClose, onSave, onAnular }) {
   const isMobile = useIsMobile();
   const E = editar || null;
   const a0 = E ? articulos.find(x => x.id === E.articuloId) : null;
   const pc0 = a0?.porCaja || 1;
   const [tipo, setTipo] = useState(tipo0);
-  const [artId, setArtId] = useState(E ? E.articuloId : null);
+  const [artId, setArtId] = useState(E ? E.articuloId : art0 || null);
   // Al editar: se parte de lo apuntado (cajas y sueltas tal cual; si no se guardaron, todo en sueltas)
   const [cajas, setCajas] = useState(E && pc0 > 1 && E.cajas != null ? E.cajas : 0);
   const [sueltas, setSueltas] = useState(E ? (pc0 > 1 && E.cajas != null ? (E.sueltas || 0) : E.cantidad) : 0);
@@ -713,6 +757,8 @@ function Recuento({ ev, d, S, busy, run, isMobile, ir, sala, guardarSala, Cn }) 
   const [q, setQ] = useState("");
   const [extra, setExtra] = useState(false);
   const [pegarFin, setPegarFin] = useState(false);
+  const [porVacios, setPorVacios] = useState(false);   // última forma usada en refrescos y cervezas: se mantiene al pasar a la siguiente
+  const hay = useMemo(() => entreLlenasYVacias(d.movimientos), [d.movimientos]);
   const pegarFinSheet = pegarFin && <PegarNoche modo="final" ev={ev} d={d} busy={busy} run={run} sala={sala} guardarSala={guardarSala} onClose={() => setPegarFin(false)} />;
   const [confirmSellar, setConfirmSellar] = useState(false);
   const c = d.conteo;
@@ -741,7 +787,7 @@ function Recuento({ ev, d, S, busy, run, isMobile, ir, sala, guardarSala, Cn }) 
     <section style={{ ...C.hero, padding: isMobile ? 18 : 26 }}>
       <Tile n="clipboard" s={52} />
       <div style={{ fontWeight: 900, fontSize: 22, marginTop: 12 }}>Recuento final</div>
-      <div style={{ fontSize: 14, color: "var(--muted)", marginTop: 6, lineHeight: 1.5, maxWidth: 560 }}>Al cerrar el evento, cuenta lo que queda de cada artículo: cajas cerradas, botellas sueltas y la abierta (¼, ½ o ¾). No se enseña lo que debería haber, para que el recuento sea limpio.</div>
+      <div style={{ fontSize: 14, color: "var(--muted)", marginTop: 6, lineHeight: 1.5, maxWidth: 560 }}>Al cerrar el evento, cuenta lo que queda de cada artículo: cajas cerradas, botellas sueltas y la abierta (¼, ½ o ¾). En refrescos, cervezas y aguas puedes contar las cajas vacías si te es más fácil. No se enseña lo que debería haber, para que el recuento sea limpio.</div>
       <div style={{ fontSize: 13.5, marginTop: 12 }}><b>{lista.length}</b> {lista.length === 1 ? "artículo entró" : "artículos entraron"} en este evento.</div>
       <button disabled={busy || lista.length === 0} onClick={() => run(() => crm.empezarConteo(ev.id), "Recuento empezado")} style={{ ...C.btnPrimary, marginTop: 16, minHeight: 52, fontSize: 16, padding: "0 22px", opacity: lista.length ? 1 : .45 }}><Icon n="clipboard" s={18} />Empezar recuento</button>
       {lista.length > 0 && <button disabled={busy} onClick={() => setPegarFin(true)} style={{ ...C.btnGhost, marginTop: 10, minHeight: 50, padding: "0 18px" }}><Icon n="clipboard" s={17} />O pega el mensaje con lo que queda</button>}
@@ -772,7 +818,7 @@ function Recuento({ ev, d, S, busy, run, isMobile, ir, sala, guardarSala, Cn }) 
       {lista.length > 0 && !visibles.length ? <Vacio i="search" t={q ? `Nada con «${q}».` : "Nada en este grupo."} /> : <PorBebida items={visibles} render={a => { const f = famInfo(a.familia), l = lineaDe[a.id]; return (
         <button key={a.id} disabled={sellado} onClick={() => setAbierto(a)} style={{ ...C.listBtn, cursor: sellado ? "default" : "pointer" }}>
           <Tile n={f.i} c={f.c} s={38} />
-          <span style={{ flex: 1, minWidth: 0 }}><b style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.nombre}</b><span style={{ fontSize: 12, color: "var(--muted)" }}>{formato(a) || f.t}</span></span>
+          <span style={{ flex: 1, minWidth: 0 }}><b style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.nombre}</b><span style={{ fontSize: 12, color: "var(--muted)" }}>{l?.vacias != null ? <b style={{ color: l.vaciasDeMas ? "var(--red)" : "var(--muted)" }}>{l.vaciasDeMas ? `Hay ${num(l.vaciasDeMas)} vacías de más: ¿falta una reposición?` : `Por vacíos: ${num(l.vacias)} ${uniTxt(a.unidad, l.vacias)} gastadas`}</b> : formato(a) || f.t}</span></span>
           <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4, flexShrink: 0 }}>
             {l ? <><b style={{ fontSize: 15 }}>{num(l.total)} {uniTxt(a.unidad, l.total)}</b><Badge c="var(--green)"><Icon n="check" s={11} w={2.6} />Contado</Badge></> : <Badge c="var(--amber)">Sin contar</Badge>}
           </span>
@@ -787,7 +833,7 @@ function Recuento({ ev, d, S, busy, run, isMobile, ir, sala, guardarSala, Cn }) 
     )}
 
     {pegarFinSheet}
-    {abierto && <ContarSheet a={abierto} linea={lineaDe[abierto.id]} busy={busy} onClose={() => setAbierto(null)}
+    {abierto && <ContarSheet key={abierto.id} a={abierto} linea={lineaDe[abierto.id]} hay={hay[abierto.id] || 0} porVacios={porVacios} setPorVacios={setPorVacios} busy={busy} onClose={() => setAbierto(null)}
       onSave={async (v, seguir) => { const ok = await run(() => crm.saveLinea(c.id, abierto.id, v, QUIEN), "Contado"); if (ok) setAbierto(seguir ? siguiente(abierto) : null); }}
       onQuitar={lineaDe[abierto.id] ? async () => { const ok = await run(() => crm.borrarLinea(c.id, abierto.id), "Vuelve a sin contar"); if (ok) setAbierto(null); } : null} />}
     {extra && (
@@ -806,29 +852,39 @@ function Recuento({ ev, d, S, busy, run, isMobile, ir, sala, guardarSala, Cn }) 
   </>);
 }
 
-function ContarSheet({ a, linea, busy, onClose, onSave, onQuitar }) {
-  const [cajas, setCajas] = useState(linea?.cajas || 0);
-  const [sueltas, setSueltas] = useState(linea?.sueltas || 0);
-  const [abierta, setAbierta] = useState(linea?.abierta || 0);
-  useEffect(() => { setCajas(linea?.cajas || 0); setSueltas(linea?.sueltas || 0); setAbierta(linea?.abierta || 0); }, [a.id]);
+function ContarSheet({ a, linea, hay, porVacios, setPorVacios, busy, onClose, onSave, onQuitar }) {
   const f = famInfo(a.familia);
   const porCaja = a.porCaja || 1;
-  const conAbierta = a.unidad === "botella" && (a.ml || 0) >= 500;
-  const total = r2(cajas * porCaja + sueltas + abierta);
+  // Refrescos, cervezas, aguas y energéticas: se cuenta lo que queda lleno o lo gastado (vacías), como sea más fácil
+  const dosFormas = POR_VACIOS.has(a.familia) && hay > 0;
+  const [vacios, setVacios] = useState(dosFormas && (linea ? linea.vacias != null : porVacios));
+  const deLinea = (v) => !linea || (linea.vacias != null) !== v ? [0, 0] : v ? [linea.cajasVacias || 0, linea.sueltasVacias || 0] : [linea.cajas || 0, linea.sueltas || 0];
+  const [cajas, setCajas] = useState(() => deLinea(vacios)[0]);
+  const [sueltas, setSueltas] = useState(() => deLinea(vacios)[1]);
+  const [abierta, setAbierta] = useState(linea?.vacias == null ? linea?.abierta || 0 : 0);
+  const cambiar = (v) => { if (v === vacios) return; setVacios(v); setPorVacios(v); setCajas(deLinea(v)[0]); setSueltas(deLinea(v)[1]); setAbierta(0); };
+  const conAbierta = !vacios && a.unidad === "botella" && (a.ml || 0) >= 500;
+  const contado = r2(cajas * porCaja + sueltas + (vacios ? 0 : abierta));
+  const total = vacios ? r2(hay - contado) : contado;
+  const deMas = vacios && total < -0.001;
   return (
     <Sheet title={a.nombre} onClose={onClose}
       footer={<div style={{ display: "flex", gap: 8 }}>
         <button disabled={busy} onClick={() => onSave({ cajas: 0, sueltas: 0, abierta: 0, total: 0 }, true)} style={C.btnGhost}>No queda nada</button>
-        <button disabled={busy} onClick={() => onSave({ cajas, sueltas, abierta, total }, true)} style={{ ...C.btnPrimary, flex: 1, minHeight: 54, fontSize: 16 }}>{busy ? "Guardando…" : "Guardar y siguiente"}</button>
+        <button disabled={busy || deMas} onClick={() => onSave(vacios ? { cajas, sueltas, abierta: 0, total, vacias: contado } : { cajas, sueltas, abierta, total }, true)} style={{ ...C.btnPrimary, flex: 1, minHeight: 54, fontSize: 16, opacity: deMas ? .45 : 1 }}>{busy ? "Guardando…" : "Guardar y siguiente"}</button>
       </div>}>
       <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16 }}><Tile n={f.i} c={f.c} s={44} /><span style={{ fontSize: 13, color: "var(--muted)" }}>{formato(a) || f.t}</span></div>
+      {dosFormas && <Field l="¿Qué estás contando?"><Seg full valor={vacios ? "vacias" : "llenas"} onChange={(k) => cambiar(k === "vacias")} opciones={[{ k: "llenas", t: "Lo que queda" }, { k: "vacias", t: "Lo gastado (vacías)" }]} />
+        <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 6 }}>{vacios ? `Cuenta las ${porCaja > 1 ? "cajas vacías y las sueltas vacías" : `${uniTxt(a.unidad, 2)} vacías`}. Lo que queda se calcula solo.` : `Cuenta ${porCaja > 1 ? "las cajas completas y las sueltas" : "lo"} que ${porCaja > 1 ? "siguen llenas" : "queda"}.`}</div></Field>}
       <div style={{ display: "grid", gap: 16, marginBottom: 16 }}>
-        {porCaja > 1 && <Stepper l={`Cajas cerradas (de ${porCaja})`} v={cajas} onChange={setCajas} big />}
-        <Stepper l={porCaja > 1 ? `${uniTxt(a.unidad, 2)} sueltas llenas` : `${uniTxt(a.unidad, 2)} llenas`} v={sueltas} onChange={setSueltas} big />
+        {porCaja > 1 && <Stepper l={vacios ? `Cajas vacías (de ${porCaja})` : `Cajas cerradas (de ${porCaja})`} v={cajas} onChange={setCajas} big />}
+        <Stepper l={`${uniTxt(a.unidad, 2)} ${porCaja > 1 ? "sueltas " : ""}${vacios ? "vacías" : "llenas"}`} v={sueltas} onChange={setSueltas} big />
         {conAbierta && <Field l="Botella abierta" mb={0}><Seg full valor={String(abierta)} onChange={(k) => setAbierta(Number(k))} opciones={[{ k: "0", t: "Ninguna" }, { k: "0.25", t: "¼" }, { k: "0.5", t: "½" }, { k: "0.75", t: "¾" }]} /></Field>}
       </div>
       <div style={{ textAlign: "center", padding: "12px", borderRadius: 14, background: `color-mix(in srgb, ${f.c} 12%, var(--surface2))` }}>
-        <span style={{ fontSize: 13, color: "var(--muted)", fontWeight: 700 }}>Queda </span><b style={{ fontSize: 26 }}>{num(total)} {uniTxt(a.unidad, total)}</b>
+        {deMas ? <span style={{ fontSize: 14, fontWeight: 800, color: "var(--red)" }}>Hay {num(contado)} vacías y solo entraron {num(hay)}. Repasa la cuenta o apunta antes la reposición que falta.</span> : <>
+          {vacios && <div style={{ fontSize: 13.5, marginBottom: 4 }}>Entraron {num(hay)} − gastado <b>{num(contado)}</b></div>}
+          <span style={{ fontSize: 13, color: "var(--muted)", fontWeight: 700 }}>Queda </span><b style={{ fontSize: 26 }}>{num(total)} {uniTxt(a.unidad, total)}</b></>}
       </div>
       {onQuitar && <button disabled={busy} onClick={onQuitar} style={{ ...C.btnSm, marginTop: 12, color: "var(--muted)" }}>Dejar como sin contar</button>}
     </Sheet>
@@ -867,7 +923,7 @@ async function pasarBebidaAGastos({ ev, sala, Cn, conGasto = [], quitarAlbaran =
   return aPagar;
 }
 
-function Consumido({ ev, d, busy, run, isMobile, ir, sala, guardarSala, Cn, onRecargarCRM }) {
+function Consumido({ ev, d, cfg, busy, run, isMobile, ir, sala, guardarSala, Cn, onRecargarCRM, ajustes, onGuardarAjustes, cajas }) {
   const [precio, setPrecio] = useState(null);     // artículo al que se le pone precio
   const [quitarAlbaran, setQuitarAlbaran] = useState(true);
   const [qc, setQc] = useState("");
@@ -936,8 +992,6 @@ function Consumido({ ev, d, busy, run, isMobile, ir, sala, guardarSala, Cn, onRe
       {Cn.filas.length > 0 && <div style={{ display: "flex", justifyContent: "space-between", padding: "12px 0 0", borderTop: "2px solid var(--text)", marginTop: 4, fontWeight: 900, fontSize: 16 }}><span>Total sin IVA</span><span>{money(Cn.base)}</span></div>}
     </section>
 
-    <AlcoholConsumido filas={Cn.filas} isMobile={isMobile} />
-
     <section style={C.panel}>
       <Head i="wallet" t="Pasar a Gastos" sub="Se crea (o se actualiza) el gasto «Bebida consumida» en Barra y producto. Los ingresos y las cajas siguen como siempre." />
       {conGasto.length > 0 && !enGastos && (
@@ -949,6 +1003,8 @@ function Consumido({ ev, d, busy, run, isMobile, ir, sala, guardarSala, Cn, onRe
             <Icon n="wallet" s={18} />{busy ? "Guardando…" : sala.pasado != null ? `Actualizar en Gastos: ${money(aPagar)}` : `Pasar ${money(aPagar)} a Gastos`}</button>}
       {!listo && !enGastos && <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 8, textAlign: "center" }}>Se activa con el recuento sellado y todo contado y con precio.</div>}
     </section>
+
+    {d.conteo && <MediasNoche ev={ev} filas={Cn.filas} coste={aPagar} conIva={conIva} cfg={cfg} ajustes={ajustes} onGuardarAjustes={onGuardarAjustes} cajas={cajas} busy={busy} run={run} isMobile={isMobile} />}
 
     {precio && <PrecioNoche a={precio} actual={sala.precios?.[precio.id]} busy={busy} onClose={() => setPrecio(null)}
       onSave={async (p) => { const ok = await run(() => guardarSala({ precios: { ...(sala.precios || {}), [precio.id]: { ...(sala.precios?.[precio.id] || {}), precio: p } } }), "Precio de la noche guardado"); if (ok) setPrecio(null); }} />}
