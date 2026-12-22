@@ -2,7 +2,7 @@
 // Presupuesto vivo: cada gasto tiene importe previsto y real, quién lo pagó y su estado.
 // Los gastos de caja del TPV se muestran aquí en solo lectura (se registran en la barra).
 import React, { useMemo, useState } from "react";
-import { money, r2, fechaCorta, parseImporte, useIsMobile, C, Icon, Tile, Avatar, Badge, Seg, Head, Sheet, Field, IconGrid, MoneyInput, Seccion, Grupo, usePlegado } from "./ui";
+import { money, r2, fechaCorta, parseImporte, useIsMobile, C, Icon, Tile, Avatar, Badge, Seg, Head, Sheet, Field, IconGrid, CategoriaDesplegable, MoneyInput, Seccion, Grupo, usePlegado } from "./ui";
 import { Vacio, Pill } from "./Ingresos";
 import { GCATS, CAJA_CAT, COMIS_CAT, IVA_CAT, gcatInfo, catsGasto, esAuto } from "./categorias";
 import { importe, ivaGasto, ivaDe, TIPOS_IVA } from "./fiscal";
@@ -14,6 +14,10 @@ export { GCATS, CAJA_CAT, gcatInfo } from "./categorias";
 export { importe } from "./fiscal";
 const ESTADOS = [{ k: "previsto", t: "Previsto", i: "edit", c: "#838aa0", ink: "#fff" }, { k: "confirmado", t: "Confirmado", i: "hand", c: "#3b82f6", ink: "#fff" }, { k: "pagado", t: "Pagado", i: "check", c: "var(--green)", ink: "#04241b" }];
 const HIJOS = [{ k: "Transporte", i: "truck", c: "#8b5cf6" }, { k: "Alojamiento", i: "home", c: "#f97316" }, { k: "Dietas", i: "bottle", c: "#ff5a3c" }, { k: "Hospitalidad (rider)", t: "Rider", i: "sparkle", c: "#eab308" }, { k: "Otros", i: "dots", c: "#838aa0" }];
+// Un artista puede estar guardado como «artista» o como gasto normal en la categoría Artistas
+const esArtistaG = (g) => g.tipo === "artista" || g.categoria === "Artistas";
+// Gastos habituales de un artista, siempre a la vista en su ficha
+const EXTRAS = [["Transporte", "Desplazamiento"], ["Alojamiento", "Hotel"], ["Dietas", "Dietas"], ["Hospitalidad (rider)", "Rider"], ["Otros", "Otros gastos"]];
 const isEntrada = (g) => g && g.tipo === "entrada";
 const numTxt = (v) => (v == null ? "" : String(v).replace(".", ","));
 const cleanNum = (t, max = 12) => t.replace(/[^\d.,]/g, "").slice(0, max);
@@ -66,7 +70,7 @@ export function Gastos({ ev, events, gastos, G, F, socios, socioById, ingresosTo
   const cuentaCat = (k, items) => {
     if (k === CAJA_CAT) return { total: G.caja.length, pagados: G.caja.length };
     if (esAuto(k)) return { total: 0, pagados: 0 };
-    const todos = items.flatMap(g => g.tipo === "artista" ? [g, ...hijosDe(g.id)] : [g]);
+    const todos = items.flatMap(g => [g, ...hijosDe(g.id)]);
     return { total: todos.length, pagados: todos.filter(g => g.estado === "pagado").length };
   };
 
@@ -122,8 +126,8 @@ export function Gastos({ ev, events, gastos, G, F, socios, socioById, ingresosTo
               <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4 }}><b style={{ fontSize: 15.5 }}>{money(g.importe)}</b><Badge><Icon n="lock" s={11} w={2.2} />{g.origen === "cajas" ? "Desde Cajas" : "Desde el TPV"}</Badge></span>
             </div>))}
           {(k === COMIS_CAT || k === IVA_CAT) && G.auto.filter(a => a.categoria === k).map((a, ix) => <Auto key={ix} a={a} onAjustes={onAjustes} />)}
-          {items.map(g => g.tipo === "artista"
-            ? <Artista key={g.id} a={g} ivaOn={ivaOn} hijos={hijosDe(g.id)} total={totalArtista(g)} socioById={socioById} onPagado={pedirPago} busy={busy} onEdit={(x, padre) => setForm(padre ? { tipo: "normal", gasto: x, padre } : { tipo: "artista", gasto: x })} onAdd={() => setForm({ tipo: "normal", gasto: { categoria: "Artistas" }, padre: g })} />
+          {items.map(g => esArtistaG(g)
+            ? <Artista key={g.id} a={g} ivaOn={ivaOn} hijos={hijosDe(g.id)} total={totalArtista(g)} socioById={socioById} onPagado={pedirPago} busy={busy} onEdit={(x, padre) => setForm(padre ? { tipo: "normal", gasto: x, padre } : { tipo: x.tipo, gasto: x })} onAdd={() => setForm({ tipo: "normal", gasto: { categoria: "Artistas" }, padre: g })} />
             : <Fila key={g.id} g={g} ivaOn={ivaOn} socioById={socioById} onPagado={pedirPago} busy={busy} onClick={() => setForm({ tipo: g.tipo, gasto: g })} />)}
           {!esAuto(k) && k !== CAJA_CAT && <button onClick={() => setForm(k === "Artistas" ? { tipo: "artista", gasto: {} } : { tipo: "normal", gasto: { categoria: k } })} style={{ ...C.btnSm, margin: "10px 0 4px", borderStyle: "dashed" }}><Icon n="plus" s={14} w={2.4} />Añadir en {k}</button>}
         </CategoriaGastos>); })}
@@ -146,7 +150,7 @@ export function Gastos({ ev, events, gastos, G, F, socios, socioById, ingresosTo
       )}
 
       {pagar && <ConfirmarPago g={pagar} nombre={nombreGasto(pagar)} onCerrar={() => setPagar(null)} onConfirmar={async (importe) => { const ok = await onPagado(pagar, true, importe); if (ok !== false) setPagar(null); }} />}
-      {form && <GastoForm {...form} onFoto={onFoto} onVerFoto={onVerFoto} socios={socios.filter(s => s.activo || s.id === form.gasto?.pagadoPor)} usadas={gastos.map(g => g.categoria)} ivaOn={ivaOn} hijos={form.gasto?.id ? hijosDe(form.gasto.id).length : 0} busy={busy}
+      {form && <GastoForm {...form} onFoto={onFoto} onVerFoto={onVerFoto} socios={socios.filter(s => s.activo || s.id === form.gasto?.pagadoPor)} usadas={gastos.map(g => g.categoria)} ivaOn={ivaOn} hijos={form.gasto?.id ? hijosDe(form.gasto.id) : []} busy={busy}
         onClose={() => setForm(null)}
         onSave={async (x) => { const ok = await onSave(x); if (ok) setForm(null); }}
         onDelete={async (x) => { const ok = await onDelete(x); if (ok) setForm(null); }} />}
@@ -294,8 +298,12 @@ function Artista({ a, hijos, total, socioById, onEdit, onAdd, ivaOn, onPagado, b
 const catPorDefecto = () => { const v = catsGasto(true); return (v.find(c => c.k === "Producción técnica") || v[0] || { k: "Otros" }).k; };
 function GastoForm({ tipo, gasto, padre, socios, usadas, hijos, busy, ivaOn, onClose, onSave, onDelete, onFoto, onVerFoto }) {
   const [fotoNueva, setFotoNueva] = useState(null);   // gasto nuevo: la foto se sube al guardar
-  // Artista nuevo: sus gastos habituales en el mismo formulario (se crean como extras del artista)
-  const [extras, setExtras] = useState({ Transporte: "", Alojamiento: "", Dietas: "", "Hospitalidad (rider)": "" });
+  // Gastos del artista (hotel, desplazamiento…) en su misma ficha: una casilla por cada uno que ya tenga y una vacía por cada habitual que falte
+  const [extras, setExtras] = useState(() => {
+    const suyo = (h, t) => ({ key: h.id, id: h.id, concepto: h.concepto, t, campo: h.real != null ? "real" : "previsto", ini: numTxt(h.real != null ? h.real : h.previsto), v: numTxt(h.real != null ? h.real : h.previsto), pagado: h.estado === "pagado", caja: h.cajaPagado != null });
+    const habituales = EXTRAS.flatMap(([k, t]) => { const l = hijos.filter(h => h.concepto === k); return l.length ? l.map(h => suyo(h, t)) : [{ key: k, concepto: k, t, ini: "", v: "" }]; });
+    return [...habituales, ...hijos.filter(h => !EXTRAS.some(([k]) => k === h.concepto)).map(h => suyo(h, h.concepto || "Gasto"))];
+  });
   const [subiendo, setSubiendo] = useState(false);
   const isMobile = useIsMobile();
   const nuevo = !gasto.id;
@@ -318,25 +326,29 @@ function GastoForm({ tipo, gasto, padre, socios, usadas, hijos, busy, ivaOn, onC
   const previstoNum = tipo === "personal" ? calcPersonal : (f.previsto === "" ? null : parseImporte(f.previsto));
   const realNum = f.real === "" ? null : parseImporte(f.real);
   const catFinal = otra ? otraCat.trim() : f.categoria;
-  const valido = (tipo === "personal" ? (calcPersonal > 0 || realNum != null) : (previstoNum != null || realNum != null)) && (tipo !== "artista" || f.concepto.trim()) && !!catFinal;
+  const esArtista = !esHijo && (tipo === "artista" || (tipo === "normal" && catFinal === "Artistas"));
+  const sumaExtras = esArtista ? r2(extras.reduce((t, e) => t + (e.v === "" ? 0 : parseImporte(e.v) || 0), 0)) : 0;
+  const valido = (tipo === "personal" ? (calcPersonal > 0 || realNum != null) : (previstoNum != null || realNum != null || sumaExtras > 0)) && (tipo !== "artista" || f.concepto.trim()) && !!catFinal;
   const visibles = catsGasto(true);
   const extra = Array.from(new Set([...usadas, f.categoria])).filter(c => c && !esAuto(c) && !visibles.some(x => x.k === c));
   const items = [...visibles.map(c => ({ k: c.k, i: c.i, c: c.c })), ...extra.map(k => { const c = gcatInfo(k); return { k, i: c.i, c: c.c }; }), { k: "__otra", t: "Nueva…", i: "plus", c: "var(--muted)" }];
   const titulo = tipo === "artista" ? (nuevo ? "Nuevo artista" : "Editar artista") : tipo === "personal" ? (nuevo ? "Nuevo puesto de personal" : "Editar personal") : esHijo ? `Gasto de ${padre.concepto || "artista"}` : (nuevo ? "Nuevo gasto" : "Editar gasto");
-  const guardar = () => { if (!valido || busy) return; onSave({ ...f, __foto: fotoNueva, __extras: tipo === "artista" && nuevo ? Object.entries(extras).map(([concepto, v]) => ({ concepto, previsto: v === "" ? null : parseImporte(v) })).filter(e => e.previsto > 0) : [], categoria: esHijo || tipo === "artista" ? "Artistas" : catFinal, previsto: previstoNum, real: realNum, personas: tipo === "personal" ? f.personas : null, precioHora: tipo === "personal" ? parseImporte(f.precioHora) : null, horas: tipo === "personal" ? parseImporte(f.horas) : null, iva: fx.iva, factura: fx.factura }); };
-  const sumaExtras = tipo === "artista" && nuevo ? Object.values(extras).reduce((t, v) => t + (v === "" ? 0 : parseImporte(v) || 0), 0) : 0;
-  const cuenta = r2((realNum != null ? realNum : previstoNum || 0) + sumaExtras);
+  const guardar = () => { if (!valido || busy) return; onSave({ ...f, __foto: fotoNueva, __extras: !esArtista ? [] : extras.filter(e => e.id ? !e.caja && e.v !== e.ini : parseImporte(e.v) > 0).map(e => e.id ? { id: e.id, campo: e.campo, importe: e.v === "" ? 0 : parseImporte(e.v) } : { concepto: e.concepto, previsto: parseImporte(e.v) }), categoria: esHijo || tipo === "artista" ? "Artistas" : catFinal, previsto: previstoNum, real: realNum, personas: tipo === "personal" ? f.personas : null, precioHora: tipo === "personal" ? parseImporte(f.precioHora) : null, horas: tipo === "personal" ? parseImporte(f.horas) : null, iva: fx.iva, factura: fx.factura }); };
+  const propio = r2(realNum != null ? realNum : previstoNum || 0);   // sin los extras: cada uno lleva su propio IVA
+  const cuenta = r2(propio + sumaExtras);
   return (
     <Sheet title={titulo} onClose={onClose}
       footer={<div style={{ display: "flex", gap: 8 }}>
         {!nuevo && (confirmDel
-          ? <><button onClick={() => onDelete(f)} style={{ ...C.btnGhost, color: "var(--red)", borderColor: "var(--red)" }}><Icon n="trash" s={16} />{hijos ? `Borrar (y ${hijos} más)` : "Sí, borrar"}</button><button onClick={() => setConfirmDel(false)} style={C.btnGhost}>No</button></>
+          ? <><button onClick={() => onDelete(f)} style={{ ...C.btnGhost, color: "var(--red)", borderColor: "var(--red)" }}><Icon n="trash" s={16} />{hijos.length ? `Borrar (y ${hijos.length} más)` : "Sí, borrar"}</button><button onClick={() => setConfirmDel(false)} style={C.btnGhost}>No</button></>
           : <button onClick={() => setConfirmDel(true)} style={{ ...C.btnGhost, color: "var(--red)", padding: "0 14px" }} aria-label="Borrar"><Icon n="trash" s={18} /></button>)}
         <button disabled={!valido || busy} onClick={guardar} style={{ ...C.btnPrimary, flex: 1, minHeight: 52, fontSize: 16, opacity: valido && !busy ? 1 : .45 }}>{busy ? "Guardando…" : valido ? `Guardar ${money(cuenta)}` : tipo === "artista" && !f.concepto.trim() ? "Escribe el nombre" : "Escribe un importe"}</button>
       </div>}>
       {tipo === "normal" && !esHijo && (
         <Field l="Categoría">
-          <IconGrid items={items} valor={otra ? "__otra" : f.categoria} onChange={(k) => { if (k === "__otra") setOtra(true); else { setOtra(false); set({ categoria: k }); } }} />
+          {hijos.length > 0 && f.categoria === "Artistas"
+            ? <div style={{ ...C.card, padding: 12, display: "flex", alignItems: "center", gap: 10 }}><Tile n={gcatInfo("Artistas").i} c={gcatInfo("Artistas").c} s={32} /><span style={{ minWidth: 0 }}><b style={{ display: "block" }}>Artistas</b><span style={{ fontSize: 12.5, color: "var(--muted)" }}>Para cambiar la categoría, borra antes sus gastos extra.</span></span></div>
+            : <CategoriaDesplegable abierto={nuevo && !gasto.categoria} items={items} valor={otra ? "__otra" : f.categoria} onChange={(k) => { if (k === "__otra") setOtra(true); else { setOtra(false); set({ categoria: k }); } }} />}
           {otra && <input autoFocus value={otraCat} maxLength={60} onChange={e => setOtraCat(e.target.value)} placeholder="Nombre de la categoría nueva" style={{ ...C.input, marginTop: 8 }} />}
         </Field>
       )}
@@ -348,10 +360,10 @@ function GastoForm({ tipo, gasto, padre, socios, usadas, hijos, busy, ivaOn, onC
       {tipo === "personal" && <Field l="Tipo"><Seg full valor={f.categoria} onChange={(k) => set({ categoria: k })} opciones={[{ k: "Personal", t: "Personal", i: "users" }, { k: "Técnicos", t: "Técnicos", i: "wrench" }]} /></Field>}
       {esHijo && <Field l="¿Qué es?"><IconGrid cols={isMobile ? 3 : 5} items={HIJOS} valor={f.concepto} onChange={(k) => set({ concepto: k })} /></Field>}
 
-      {!esHijo && <Field l={tipo === "artista" ? "Nombre del artista" : tipo === "personal" ? "Puesto" : "Concepto"}>
-        <input value={f.concepto} maxLength={160} onChange={e => set({ concepto: e.target.value })} placeholder={tipo === "artista" ? "Ej.: DJ invitado" : tipo === "personal" ? "Ej.: Camareros" : "Ej.: Equipo de sonido"} style={C.input} />
+      {!esHijo && <Field l={esArtista ? "Nombre del artista" : tipo === "personal" ? "Puesto" : "Concepto"}>
+        <input value={f.concepto} maxLength={160} onChange={e => set({ concepto: e.target.value })} placeholder={esArtista ? "Ej.: DJ invitado" : tipo === "personal" ? "Ej.: Camareros" : "Ej.: Equipo de sonido"} style={C.input} />
       </Field>}
-      {tipo !== "personal" && !esHijo && <Field l={tipo === "artista" ? "Agencia o representante (opcional)" : "Proveedor (opcional)"}><input value={f.proveedor} maxLength={120} onChange={e => set({ proveedor: e.target.value })} style={C.input} /></Field>}
+      {tipo !== "personal" && !esHijo && <Field l={esArtista ? "Agencia o representante (opcional)" : "Proveedor (opcional)"}><input value={f.proveedor} maxLength={120} onChange={e => set({ proveedor: e.target.value })} style={C.input} /></Field>}
 
       {tipo === "personal" && (
         <div style={{ background: "var(--surface2)", border: "1px solid var(--line)", borderRadius: 14, padding: 12, marginBottom: 16 }}>
@@ -370,18 +382,22 @@ function GastoForm({ tipo, gasto, padre, socios, usadas, hijos, busy, ivaOn, onC
       )}
 
       <div style={{ display: "grid", gridTemplateColumns: tipo === "personal" ? "1fr" : "1fr 1fr", gap: 10, marginBottom: 6 }}>
-        {tipo !== "personal" && <Field l={tipo === "artista" ? "Caché" : "Previsto"} mb={0}><MoneyInput value={f.previsto} onChange={(v) => set({ previsto: v })} /></Field>}
+        {tipo !== "personal" && <Field l={esArtista ? "Caché" : "Previsto"} mb={0}><MoneyInput value={f.previsto} onChange={(v) => set({ previsto: v })} /></Field>}
         <Field l={tipo === "personal" ? "Coste real (si ya lo sabes)" : "Real"} mb={0}><MoneyInput value={f.real} onChange={(v) => set({ real: v })} /></Field>
       </div>
       <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 16 }}>Importe que pagas, con el IVA incluido si lo lleva. Para el beneficio cuenta el real; mientras no lo haya, el previsto.</div>
-      {tipo === "artista" && nuevo && (
+      {esArtista && (
         <div style={{ background: "var(--surface2)", border: "1px solid var(--line)", borderRadius: 14, padding: 12, marginBottom: 16 }}>
           <div style={{ fontWeight: 800, marginBottom: 2 }}>Gastos del artista <span style={{ color: "var(--muted)", fontWeight: 600 }}>(opcional)</span></div>
-          <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 10 }}>Se guardan dentro del artista. Después puedes añadir más con «Añadir extra».</div>
+          <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 10 }}>Rellena solo los que tenga: se guardan dentro del artista y suman a su total.</div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 8 }}>
-            {[["Transporte", "Desplazamiento"], ["Alojamiento", "Hotel"], ["Dietas", "Dietas"], ["Hospitalidad (rider)", "Rider"]].map(([k, t]) => (
-              <Field key={k} l={t} mb={0}><MoneyInput value={extras[k]} onChange={(v) => setExtras(o => ({ ...o, [k]: v }))} /></Field>))}
+            {extras.map(e => (
+              <Field key={e.key} l={e.pagado ? <>{e.t} <span style={{ color: "var(--green)" }}>✓ pagado</span></> : e.t} mb={0}>
+                {e.caja ? <div style={{ ...C.input, fontWeight: 900, fontSize: 18, textAlign: "right", color: "var(--muted)" }} title="Pagado desde la caja del TPV">{money(parseImporte(e.v))}</div>
+                  : <MoneyInput value={e.v} onChange={(v) => setExtras(l => l.map(x => x.key === e.key ? { ...x, v } : x))} />}
+              </Field>))}
           </div>
+          {sumaExtras > 0 && <div style={{ display: "flex", justifyContent: "space-between", marginTop: 12, paddingTop: 10, borderTop: "1px solid var(--line)", fontSize: 14 }}><span style={{ color: "var(--muted)", fontWeight: 700 }}>Total del artista</span><b>{money(cuenta)}</b></div>}
         </div>
       )}
 
@@ -390,9 +406,9 @@ function GastoForm({ tipo, gasto, padre, socios, usadas, hijos, busy, ivaOn, onC
           <Field l="¿Tiene factura?" mb={0}><Seg full valor={fx.factura ? "si" : "no"} onChange={(k) => setFx(v => ({ ...v, factura: k === "si", tocado: true }))} opciones={[{ k: "si", t: "Con factura", i: "file", c: "var(--green)", ink: "#04241b" }, { k: "no", t: "Sin factura", i: "x", c: "var(--amber)", ink: "#1a1205" }]} /></Field>
           <Field l="IVA del importe" mb={0}><Seg full valor={String(fx.iva)} onChange={(k) => setFx(v => ({ ...v, iva: Number(k), tocado: true }))} opciones={TIPOS_IVA.map(t => ({ k: String(t), t: t ? `${t} %` : "Sin IVA" }))} /></Field>
         </div>
-        {cuenta > 0 && fx.iva > 0 && <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", marginTop: 10, fontSize: 13 }}>
-          <span style={{ color: "var(--muted)" }}>Base <b style={{ color: "var(--text)" }}>{money(r2(cuenta - ivaDe(cuenta, fx.iva)))}</b> + IVA <b style={{ color: "var(--text)" }}>{money(ivaDe(cuenta, fx.iva))}</b></span>
-          {ivaOn && <span style={{ fontWeight: 800, color: fx.factura ? "var(--green)" : "var(--amber)" }}>{fx.factura ? `Recuperas ${money(ivaDe(cuenta, fx.iva))} de IVA` : "Sin factura no se recupera el IVA"}</span>}
+        {propio > 0 && fx.iva > 0 && <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", marginTop: 10, fontSize: 13 }}>
+          <span style={{ color: "var(--muted)" }}>Base <b style={{ color: "var(--text)" }}>{money(r2(propio - ivaDe(propio, fx.iva)))}</b> + IVA <b style={{ color: "var(--text)" }}>{money(ivaDe(propio, fx.iva))}</b></span>
+          {ivaOn && <span style={{ fontWeight: 800, color: fx.factura ? "var(--green)" : "var(--amber)" }}>{fx.factura ? `Recuperas ${money(ivaDe(propio, fx.iva))} de IVA` : "Sin factura no se recupera el IVA"}</span>}
         </div>}
         {!ivaOn && <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 8 }}>Queda apuntado. El IVA solo se descuenta del beneficio si activas «Calcular IVA» en Ajustes.</div>}
       </div>

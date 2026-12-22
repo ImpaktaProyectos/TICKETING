@@ -247,6 +247,23 @@ export function IconGrid({ items, valor, onChange, cols }) {
   );
 }
 // Campo de importe grande con "€"
+// Selector de categoría como desplegable: cerrado enseña la elegida; se abre al tocar y se cierra al elegir
+export function CategoriaDesplegable({ items, valor, onChange, abierto: inicial = false }) {
+  const [abierto, setAbierto] = useState(inicial);
+  const it = items.find(x => x.k === valor);
+  return (
+    <div>
+      <button type="button" onClick={() => setAbierto(a => !a)} aria-expanded={abierto} style={{ width: "100%", minHeight: 52, display: "flex", alignItems: "center", gap: 10, padding: "8px 12px", borderRadius: 12, border: "1px solid var(--line)", background: "var(--surface2)", color: "var(--text)", cursor: "pointer", font: "inherit", textAlign: "left" }}>
+        {it && <Tile n={it.i} c={it.c} s={32} />}
+        <b style={{ flex: 1, minWidth: 0, fontSize: 15.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{it ? it.t || it.k : "Elige una categoría"}</b>
+        <span style={{ fontSize: 13, color: "var(--muted)", fontWeight: 700 }}>{abierto ? "Cerrar" : "Cambiar"}</span>
+        <span style={{ color: "var(--muted)", flexShrink: 0, transition: "transform .18s", transform: abierto ? "none" : "rotate(-90deg)" }}><Icon n="chev" s={18} w={2.2} /></span>
+      </button>
+      {abierto && <div style={{ marginTop: 8 }}><IconGrid items={items} valor={valor} onChange={(k) => { onChange(k); setAbierto(false); }} /></div>}
+    </div>
+  );
+}
+
 export const MoneyInput = ({ value, onChange, big, autoFocus, color, placeholder = "0,00" }) => (
   <div style={{ position: "relative" }}>
     <input autoFocus={autoFocus} inputMode="decimal" value={value} onChange={e => onChange(e.target.value.replace(/[^\d.,]/g, "").slice(0, 12))} placeholder={placeholder}

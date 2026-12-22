@@ -1,7 +1,7 @@
 // ===================== CRM · INGRESOS =====================
 // De un vistazo: total, de dónde viene, qué tienen los socios, ventas del TPV en directo y lo apuntado a mano.
 import React, { useState } from "react";
-import { money, r2, hoy, fechaCorta, parseImporte, useIsMobile, C, Icon, Tile, Avatar, Badge, Seg, Head, Sheet, Field, IconGrid, MoneyInput, Seccion, Grupo } from "./ui";
+import { money, r2, hoy, fechaCorta, parseImporte, useIsMobile, C, Icon, Tile, Avatar, Badge, Seg, Head, Sheet, Field, CategoriaDesplegable, MoneyInput, Seccion, Grupo } from "./ui";
 import { GRUPOS_VISTA, catInfo, grupoInfo, catsIngreso, TICKETERA_CAT } from "./categorias";
 import { DineroEntradas } from "./DineroEntradas";
 
@@ -217,7 +217,7 @@ export function IngresoForm({ ingreso, socios, usadas, busy, onClose, onSave, on
       </div>}>
       <Field l="Importe"><MoneyInput big autoFocus={nuevo} value={f.importe} onChange={(v) => set({ importe: v })} color={imp > 0 ? "var(--green)" : undefined} /></Field>
       <Field l="Categoría">
-        <IconGrid items={items} valor={otra ? "__otra" : f.categoria} onChange={(k) => { if (k === "__otra") setOtra(true); else { setOtra(false); set({ categoria: k }); } }} />
+        <CategoriaDesplegable abierto={nuevo && !ingreso.categoria} items={items} valor={otra ? "__otra" : f.categoria} onChange={(k) => { if (k === "__otra") setOtra(true); else { setOtra(false); set({ categoria: k }); } }} />
         {otra && <input autoFocus value={otraCat} maxLength={60} onChange={e => setOtraCat(e.target.value)} placeholder="Nombre de la categoría nueva" style={{ ...C.input, marginTop: 8 }} />}
       </Field>
       {esEntradas && <Field l="Nº de entradas (opcional)"><input inputMode="numeric" value={f.unidades} onChange={e => set({ unidades: e.target.value.replace(/\D/g, "").slice(0, 7) })} placeholder="Ej. 20" style={C.input} /></Field>}

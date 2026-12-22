@@ -138,6 +138,10 @@ export async function loadGastosEvento(eventoId) {
 export async function setGastoPagado(id, pagado, importe) {
   ok(await supabase.from("ticket_crm_gastos").update({ estado: pagado ? "pagado" : "confirmado", ...(pagado && importe != null ? { real: Math.round(Number(importe) * 100) / 100 } : {}), actualizado_en: new Date().toISOString() }).eq("id", id));
 }
+// Cambia solo el importe de un gasto (extras de un artista desde su ficha): campo = "previsto" | "real"
+export async function setGastoImporte(id, campo, importe) {
+  ok(await supabase.from("ticket_crm_gastos").update({ [campo === "real" ? "real" : "previsto"]: optNum(importe), actualizado_en: new Date().toISOString() }).eq("id", id));
+}
 export async function setGastoArchivo(id, path) {
   ok(await supabase.from("ticket_crm_gastos").update({ archivo_path: path || null, actualizado_en: new Date().toISOString() }).eq("id", id));
 }
