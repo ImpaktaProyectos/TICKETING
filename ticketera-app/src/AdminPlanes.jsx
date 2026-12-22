@@ -6,6 +6,7 @@
 // · El precio solo afecta a las altas nuevas: Stripe mantiene el suyo a las suscripciones en marcha.
 // · Los planes del sistema: «Fundador» (todo, sin cuota) y «Sin suscripción» (lo que tiene quien
 //   no paga; se puede ajustar qué ve gratis).
+import { confirmar } from "./confirmar";
 import React, { useEffect, useMemo, useState } from "react";
 import { Capa } from "./Capa";
 import { supabase } from "./supabase";
@@ -49,9 +50,9 @@ export function Planes({ avisar }) {
   const aStripe = (p) => hacer(p.id + "s", () => servidor({ accion: "plan_stripe", plan: p.id }), `✓ ${p.nombre} actualizado en Stripe`);
   const mover = (p, d) => { const i = venta.findIndex(x => x.id === p.id), j = i + d; if (j < 0 || j >= venta.length) return;
     const otro = venta[j]; hacer(p.id + "o", async () => { await rpc("admin_plan_guardar", { p: { ...formularioAPlan(planAFormulario(p)).datos, orden: otro.orden } }); await rpc("admin_plan_guardar", { p: { ...formularioAPlan(planAFormulario(otro)).datos, orden: p.orden } }); }); };
-  const archivar = (p) => {
+  const archivar = async (p) => {
     const q = p.referencias ? `¿Archivar ${p.nombre}? Nadie nuevo podrá contratarlo. Las ${p.referencias} cuentas que lo tienen lo conservan con sus permisos.` : `¿Borrar ${p.nombre}? Ninguna cuenta lo usa.`;
-    if (window.confirm(q)) hacer(p.id + "a", () => rpc("admin_plan_archivar", { p_plan: p.id }), (r) => r?.resultado === "borrado" ? `✓ ${p.nombre} borrado` : `✓ ${p.nombre} archivado`);
+    if (await confirmar(q)) hacer(p.id + "a", () => rpc("admin_plan_archivar", { p_plan: p.id }), (r) => r?.resultado === "borrado" ? `✓ ${p.nombre} borrado` : `✓ ${p.nombre} archivado`);
   };
   const duplicar = (p) => setEditando({ ...p, id: null, nombre: `${p.nombre} (copia)`.slice(0, 40), publico: false, destacado: false, sistema: false, cuentas: 0, pagando: 0, referencias: 0, stripe_price_id: null });
 
@@ -165,7 +166,7 @@ function Editor({ plan, stripe, avisar, onCerrar }) {
     const avisos = [];
     if (quitadas.length && plan.cuentas) avisos.push(`${plan.cuentas} ${plan.cuentas === 1 ? "cuenta deja" : "cuentas dejan"} de poder usar ${quitadas.map(k => CATALOGO[k].corto).join(", ")} desde ya (sus datos no se borran).`);
     if (precioCambia && plan.pagando) avisos.push(`Las ${plan.pagando} suscripciones en marcha seguirán pagando ${eurosTxt(plan.precio_mes)}. El nuevo precio es para las altas nuevas.`);
-    if (!window.confirm(`¿${nuevo ? "Crear" : "Guardar"} ${datos.nombre}?${avisos.length ? "\n\n" + avisos.join("\n\n") : ""}`)) return;
+    if (!await confirmar(`¿${nuevo ? "Crear" : "Guardar"} ${datos.nombre}?${avisos.length ? "\n\n" + avisos.join("\n\n") : ""}`)) return;
     setBusy(true); setErrores([]);
     try {
       const r = await rpc("admin_plan_guardar", { p: { ...datos, id: nuevo ? null : plan.id, orden: plan.orden ?? null } });

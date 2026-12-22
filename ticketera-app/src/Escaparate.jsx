@@ -5,6 +5,7 @@
 // Si la cuenta ya paga un plan que no incluye esta función (prop «funcion»), en lugar de la
 // suscripción se ofrecen los planes que sí la incluyen, para cambiar de plan en un toque.
 // Zonas libres (se pueden tocar): cabeceras, menús y lo marcado con data-libre.
+import { confirmar } from "./confirmar";
 import React, { useState } from "react";
 import { Capa } from "./Capa";
 import { Suscripcion } from "./Suscripcion";
@@ -17,7 +18,7 @@ function MejorarPlan({ funcion, acc, onHecho }) {
   const nombre = CATALOGO[funcion]?.corto || "Esta función";
   const con = (planes || []).filter(p => p.id !== acc?.plan_id && !(p.limites?.bloquea || []).includes(funcion));
   const pasar = async (p) => {
-    if (busy || !window.confirm(`¿Pasar a ${p.nombre} por ${eurosTxt(p.precio_mes)} al mes? Este mes solo se cobra la diferencia.`)) return;
+    if (busy || !await confirmar(`¿Pasar a ${p.nombre} por ${eurosTxt(p.precio_mes)} al mes? Este mes solo se cobra la diferencia.`)) return;
     setBusy(true); setMsg(null);
     try { await cambiarPlan(p.id); onHecho(); } catch (e) { setMsg(e?.mostrar ? e.message : "No se ha podido cambiar de plan"); setBusy(false); }
   };

@@ -1,6 +1,7 @@
 // ===================== TU CUENTA: suscripción, privacidad y cancelación =====================
 // La cancelación pasa siempre por aquí: se pregunta el motivo y, según el motivo, se ofrece
 // quedarse con descuento o pausar unos meses (temporada baja) antes de cancelar de verdad.
+import { confirmar } from "./confirmar";
 import React, { useEffect, useState } from "react";
 import { cargarCuenta, cargarOfertas, irAStripe, retener, cambiarPlan, resumenPlan, sinSuscripcion, diasRestantes, ESTADO_CUENTA, eurosTxt } from "./cuenta";
 import { Suscripcion } from "./Suscripcion";
@@ -69,7 +70,7 @@ export function TuCuenta({ inicial = null }) {
     <section style={K.panel}>
       <div style={{ fontWeight: 800 }}>Cerrar sesión</div>
       <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 2, marginBottom: 10 }}>Sales de tu cuenta en este equipo. Para volver a entrar necesitarás tu correo y contraseña.</div>
-      <button onClick={() => { if (window.confirm("¿Cerrar sesión en este equipo?")) logout(); }} style={{ ...K.btn, color: "var(--red)", borderColor: "var(--red)", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
+      <button onClick={async () => { if (await confirmar("¿Cerrar sesión en este equipo?")) logout(); }} style={{ ...K.btn, color: "var(--red)", borderColor: "var(--red)", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16.5L5.5 12 10 7.5M5.5 12H16" /></svg>
         Cerrar sesión
       </button>
@@ -91,7 +92,7 @@ function CambiarPlan({ actual, planes, busy, hacer }) {
         <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "baseline", flexWrap: "wrap" }}><b style={{ fontSize: 16 }}>{p.nombre}</b><b>{eurosTxt(p.precio_mes)} <span style={{ fontWeight: 600, color: "var(--muted)", fontSize: 13 }}>al mes</span></b></div>
         {p.descripcion && <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 3 }}>{p.descripcion}</div>}
         <div style={{ fontSize: 13, marginTop: 6, lineHeight: 1.45 }}>{r.incluye.join(" · ")}{r.limites.length ? <span style={{ color: "var(--muted)" }}> · hasta {r.limites.join(", ")}</span> : null}</div>
-        <button disabled={busy} onClick={() => { if (window.confirm(`¿Pasar a ${p.nombre} por ${eurosTxt(p.precio_mes)} al mes? Este mes solo se cobra o se descuenta la diferencia.${r.noIncluye.length ? `\n\nOjo: ${p.nombre} no incluye ${r.noIncluye.join(", ")}. Lo que ya tengas guardado no se borra.` : ""}`)) hacer(() => cambiarPlan(p.id), `✓ Ya tienes ${p.nombre}`); }} style={{ ...K.btn, marginTop: 10 }}>Pasar a {p.nombre}</button>
+        <button disabled={busy} onClick={async () => { if (await confirmar(`¿Pasar a ${p.nombre} por ${eurosTxt(p.precio_mes)} al mes? Este mes solo se cobra o se descuenta la diferencia.${r.noIncluye.length ? `\n\nOjo: ${p.nombre} no incluye ${r.noIncluye.join(", ")}. Lo que ya tengas guardado no se borra.` : ""}`)) hacer(() => cambiarPlan(p.id), `✓ Ya tienes ${p.nombre}`); }} style={{ ...K.btn, marginTop: 10 }}>Pasar a {p.nombre}</button>
       </div>); })}
     </div>}
   </section>);
@@ -136,7 +137,7 @@ function Retencion({ paso, setPaso, busy, hacer }) {
             <button key={n} onClick={() => setMeses(n)} style={{ minHeight: 42, padding: "0 14px", borderRadius: 12, border: `1px solid ${meses === n ? "var(--accent)" : "var(--line)"}`, background: meses === n ? "rgba(255,90,60,.12)" : "var(--surface2)", color: "var(--text)", fontWeight: 800, cursor: "pointer" }}>{n} {n === 1 ? "mes" : "meses"}</button>)}</div>
           <button disabled={busy} onClick={() => hacer(() => retener("pausa", { ...datos, meses }), `✓ Suscripción en pausa ${meses} ${meses === 1 ? "mes" : "meses"}`)} style={{ ...K.btn, marginTop: 10 }}>Pausar {meses} {meses === 1 ? "mes" : "meses"}</button>
         </div>}
-        <button disabled={busy} onClick={() => { if (window.confirm("¿Seguro que quieres cancelar? Seguirás teniendo acceso hasta el final del periodo pagado y no se te volverá a cobrar.")) hacer(() => retener("cancelar", datos), "Suscripción cancelada. Seguirás teniendo acceso hasta el final del periodo."); }}
+        <button disabled={busy} onClick={async () => { if (await confirmar("¿Seguro que quieres cancelar? Seguirás teniendo acceso hasta el final del periodo pagado y no se te volverá a cobrar.")) hacer(() => retener("cancelar", datos), "Suscripción cancelada. Seguirás teniendo acceso hasta el final del periodo."); }}
           style={{ ...K.btn, background: "transparent", color: "var(--muted)" }}>No, cancelar igualmente</button>
       </div>}
     </>}

@@ -4,6 +4,7 @@ import { guardarCodigoRP } from "./web/rrppEnlace.js";
 import App from "./App.jsx";
 import { RequireSession } from "./auth.jsx";
 import { registrarError } from "./errores";
+import { Icono as IcoUI, enTexto as ikUI } from "./iconos";
 
 // Los fallos llegan al panel de administración de TIXFAST
 window.addEventListener("error", (e) => registrarError("pantalla", e.error || e.message));
@@ -60,8 +61,9 @@ if (!PUBLICA && "serviceWorker" in navigator) {   // la página pública no inst
     try {
       const reg = await navigator.serviceWorker.register("/sw.js");
       // Busca actualización al abrir y cada 60s mientras esté abierta
-      reg.update();
-      setInterval(() => reg.update(), 60000);
+      const buscar = () => reg.update().catch(() => {});   // sin conexión no pasa nada: se vuelve a mirar en un minuto
+      buscar();
+      setInterval(buscar, 60000);
       reg.addEventListener("updatefound", () => {
         const nuevo = reg.installing;
         if (!nuevo) return;

@@ -3,7 +3,7 @@
    Los archivos con huella en el nombre (/assets/…) no cambian nunca: salen de la copia del equipo.
    Si la red no contesta en 3 s (wifi «conectado» sin internet), se abre la copia para poder vender.
    Nunca intercepta Supabase (login, datos, tiempo real). */
-const CACHE = "ticketera-v5";
+const CACHE = "ticketera-v6";
 
 // Al instalar se guarda YA todo lo necesario para abrir sin internet (no hace falta una segunda visita)
 self.addEventListener("install", (e) => {
@@ -15,7 +15,7 @@ self.addEventListener("install", (e) => {
         const html = await res.clone().text();
         await cache.put("/", res);
         const assets = [...html.matchAll(/(?:src|href)="(\/[^"]+)"/g)].map(m => m[1]);
-        const extra = ["/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/brand/tixfast_isotipo_app.svg", "/brand/tixfast_logo_horizontal_oscuro.svg", "/brand/tixfast_logo_horizontal_claro.svg", "/brand/tixfast_logo_ticket_1bit.svg"];
+        const extra = ["/fuentes/fuentes.css", "/fuentes/inter-1.woff2", "/fuentes/roboto-mono-1.woff2", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/brand/tixfast_isotipo_app.svg", "/brand/tixfast_logo_horizontal_oscuro.svg", "/brand/tixfast_logo_horizontal_claro.svg", "/brand/tixfast_logo_ticket_1bit.svg"];
         await Promise.all([...new Set([...assets, ...extra])].map(u => cache.add(new Request(u, { cache: "reload" })).catch(() => {})));
       }
     } catch {}
@@ -37,7 +37,7 @@ self.addEventListener("message", (e) => { if (e.data === "SKIP_WAITING") self.sk
 
 // Archivos de la app con huella en el nombre (/assets/app-AbC123.js): nunca cambian, cada versión
 // tiene nombres nuevos. Se sirven desde la copia del equipo (al momento, también con wifi sin internet).
-const esFijo = (url) => url.origin === self.location.origin && url.pathname.startsWith("/assets/");
+const esFijo = (url) => url.origin === self.location.origin && (url.pathname.startsWith("/assets/") || url.pathname.endsWith(".woff2"));
 const esPagina = (req) => req.mode === "navigate" || (req.headers.get("accept") || "").includes("text/html");
 const ESPERA_PAGINA_MS = 3000;
 
@@ -52,8 +52,7 @@ self.addEventListener("fetch", (e) => {
     const guardar = (net) => {
       if (net && net.status === 200) {
         const sameOrigin = url.origin === self.location.origin;
-        const fonts = /gstatic|googleapis/.test(url.hostname);
-        if (sameOrigin || fonts) cache.put(req, net.clone()).catch(() => {});
+        if (sameOrigin) cache.put(req, net.clone()).catch(() => {});
       }
       return net;
     };

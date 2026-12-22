@@ -2,6 +2,7 @@
 // Dibuja la sala a escala: medidas, mesas VIP (enlazadas a los reservados), cabina, escenario,
 // barras, pista, escaleras, entradas, aseos, carpa, zonas, árboles… Arrastrar para mover,
 // tirador redondo para girar, tirador cuadrado para cambiar el tamaño. Deshacer y rehacer.
+import { confirmar } from "../confirmar";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Capa } from "../Capa";
 import { Icono } from "../iconos";
@@ -73,14 +74,14 @@ export function EditorPlano({ plano: inicial, reservados, isMobile, nombreSugeri
     anadir("mesa", r ? { reservadoId: r.id, ref: r.nombre } : {});
   };
   const borrar = () => { if (!sel) return; const prev = pRef.current; aplicar({ ...prev, elementos: prev.elementos.filter(e => e.id !== sel) }); setSel(null); setPanel("anadir"); };
-  const usarPlantilla = (k) => {
-    if (p?.elementos.length && !window.confirm("¿Empezar con esta plantilla? Se sustituye lo que hay dibujado (puedes deshacer).")) return;
+  const usarPlantilla = async (k) => {
+    if (p?.elementos.length && !await confirmar("¿Empezar con esta plantilla? Se sustituye lo que hay dibujado (puedes deshacer).")) return;
     const pl = plantilla(k); aplicar(colocarReservados(pl, reservados)); setSel(null); setPanel("anadir");
   };
   // Usar en este evento un plano guardado en la cuenta: las mesas se enlazan por nombre con los
   // reservados del evento y se crean las que falten; los reservados que no estén se colocan aparte
   const cargarGuardado = async (x) => {
-    if (pRef.current?.elementos.length && !window.confirm(`¿Usar «${x.nombre}» en este evento? Se sustituye el plano actual (puedes deshacer).`)) return;
+    if (pRef.current?.elementos.length && !await confirmar(`¿Usar «${x.nombre}» en este evento? Se sustituye el plano actual (puedes deshacer).`)) return;
     const creados = [];
     if (onCrearReservado) for (const e of mesasQueFaltan(x.plano, reservados)) {
       const r = await onCrearReservado({ nombre: e.ref, tamano: e.forma === "sofa" || e.w * e.h >= 4.5 ? "grande" : "pequeno" });
@@ -91,7 +92,7 @@ export function EditorPlano({ plano: inicial, reservados, isMobile, nombreSugeri
     setSel(null); setPanel("anadir"); setVerPlanos(false);
   };
   const guardar = async () => { setGuardando(true); try { await onGuardar(normalizar(p)); cambiado.current = false; onCerrar(); } finally { setGuardando(false); } };
-  const cerrar = () => { if (cambiado.current && !window.confirm("Tienes cambios sin guardar. ¿Salir igualmente?")) return; onCerrar(); };
+  const cerrar = async () => { if (cambiado.current && !await confirmar("Tienes cambios sin guardar. ¿Salir igualmente?")) return; onCerrar(); };
 
   const editor = useMemo(() => ({
     onSeleccionar: (id) => { setSel(id); if (id) base.current = null; },
@@ -115,7 +116,7 @@ export function EditorPlano({ plano: inicial, reservados, isMobile, nombreSugeri
           <button key={k} type="button" onClick={() => usarPlantilla(k)} style={K.pieza}><span style={{ display: "grid", color: "var(--accent)" }}><Icono n={i} s={24} /></span>{t}</button>)}
       </div>
       {faltan.length > 0 && <button type="button" onClick={() => aplicar(colocarReservados(p, reservados))} style={{ ...K.btn, width: "100%", marginTop: 12, borderColor: "var(--accent)", color: "var(--accent)" }}>Colocar los {faltan.length} reservados que faltan</button>}
-      {p.elementos.length > 0 && <button type="button" onClick={() => { if (window.confirm("¿Vaciar el plano? (puedes deshacer)")) { aplicar({ ...p, elementos: [] }); setSel(null); } }} style={{ ...K.btn, width: "100%", marginTop: 8, color: "var(--muted)" }}>Vaciar el plano</button>}
+      {p.elementos.length > 0 && <button type="button" onClick={async () => { if (await confirmar("¿Vaciar el plano? (puedes deshacer)")) { aplicar({ ...p, elementos: [] }); setSel(null); } }} style={{ ...K.btn, width: "100%", marginTop: 8, color: "var(--muted)" }}>Vaciar el plano</button>}
     </div>
   );
   const PanelAnadir = () => (

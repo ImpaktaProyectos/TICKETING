@@ -6,6 +6,7 @@
 //     Al cierre se teclea lo contado y se ve el arqueo al momento; al cerrar, los ingresos entran solos
 //     en Ingresos («Barras sin tickets») y los gastos ya están en Gastos. Nada se cuenta dos veces.
 // Las cajas sin tickets no cuentan para el límite de barras del plan.
+import { confirmar } from "../confirmar";
 import React, { useMemo, useState } from "react";
 import { money, r2, parseImporte, useIsMobile, C, Icon, Tile, Badge, Seg, Sheet, Field, MoneyInput, Seccion } from "./ui";
 import { COBROS, cobroInfo, usaEfectivo, usaDatafono, conRecuento, arqueoCaja, salidasCaja, cajaTPV, comprobarCajas, resumenNoche, choqueConTPV, totalBilletes, BILLETES, MONEDAS } from "./cajasCalc";
@@ -114,8 +115,8 @@ export function Cajas({ ev, sales, closures, esInvitacion, socios = [], gastosCR
           {cajas.map((c, i) => <CajaCard key={c.id} c={c} color={colorCaja(i)} movs={movs} isMobile={isMobile} busy={busy} gastosCRM={gastosCRM}
             onApuntar={() => setMov({ caja: c })} onCambiar={(m) => setMov({ caja: c, editar: m })} onEditar={() => setEditar(c)}
             onContar={() => setCierre({ id: c.id, modo: "contar" })} onCerrar={() => setCierre({ id: c.id, modo: c.estado === "cerrada" ? "ver" : "cerrar" })}
-            onApuntarCerrada={() => { if (window.confirm(`«${c.nombre}» está cerrada. Para apuntar o cambiar un pago hay que reabrirla: sus ingresos salen del CRM hasta que la vuelvas a cerrar (lo contado se conserva). ¿Reabrir?`)) hacer(() => crm.reabrirCaja(c.id), "Caja reabierta: apunta el pago y vuelve a cerrarla").then(ok => ok && setMov({ caja: { ...c, estado: "abierta" } })); }}
-            onAnular={(m) => { if (window.confirm(`¿Eliminar «${m.concepto || "este pago"}» de ${money(m.importe)}? Deja de contar, pero queda en la lista tachado con quién y cuándo lo eliminó.`)) hacer(() => crm.anularMovCaja(m.id, quienGuardado()), "Pago eliminado (queda en el historial)"); }} />)}
+            onApuntarCerrada={async () => { if (await confirmar(`«${c.nombre}» está cerrada. Para apuntar o cambiar un pago hay que reabrirla: sus ingresos salen del CRM hasta que la vuelvas a cerrar (lo contado se conserva). ¿Reabrir?`)) hacer(() => crm.reabrirCaja(c.id), "Caja reabierta: apunta el pago y vuelve a cerrarla").then(ok => ok && setMov({ caja: { ...c, estado: "abierta" } })); }}
+            onAnular={async (m) => { if (await confirmar(`¿Eliminar «${m.concepto || "este pago"}» de ${money(m.importe)}? Deja de contar, pero queda en la lista tachado con quién y cuándo lo eliminó.`)) hacer(() => crm.anularMovCaja(m.id, quienGuardado()), "Pago eliminado (queda en el historial)"); }} />)}
         </div>
       </Seccion>
 
@@ -163,7 +164,7 @@ export function Cajas({ ev, sales, closures, esInvitacion, socios = [], gastosCR
           }, `Recuento de «${c.nombre}» guardado · ya puedes ir pagando desde esta caja`);
           if (ok) setCierre(null);
         }}
-        onReabrir={() => { const c = cajas.find(x => x.id === cierre.id); if (window.confirm(`¿Reabrir «${c.nombre}»? Sus ingresos salen del CRM hasta que la vuelvas a cerrar. Lo contado se conserva para corregirlo.`)) hacer(() => crm.reabrirCaja(c.id), "Caja reabierta: corrige y vuelve a cerrarla").then(ok => ok && setCierre(null)); }} />}
+        onReabrir={async () => { const c = cajas.find(x => x.id === cierre.id); if (await confirmar(`¿Reabrir «${c.nombre}»? Sus ingresos salen del CRM hasta que la vuelvas a cerrar. Lo contado se conserva para corregirlo.`)) hacer(() => crm.reabrirCaja(c.id), "Caja reabierta: corrige y vuelve a cerrarla").then(ok => ok && setCierre(null)); }} />}
       {editar && <EditarCaja caja={editar} nMovs={movs.filter(m => m.cajaId === editar.id).length} busy={busy} onClose={() => setEditar(null)}
         onGuardar={(x) => hacer(() => crm.saveCaja({ id: editar.id, ...x }), "Guardado").then(ok => ok && setEditar(null))}
         onBorrar={() => hacer(() => crm.deleteCaja(editar.id), "Caja borrada").then(ok => ok && setEditar(null))} />}
@@ -562,7 +563,7 @@ function EditarCaja({ caja, nMovs, busy, onClose, onGuardar, onBorrar }) {
       {usaEfectivo(caja.cobro) && !cerrada && <Field l="Fondo de cambio"><MoneyInput value={fondo} onChange={setFondo} /></Field>}
       {cerrada
         ? <div style={{ fontSize: 12.5, color: "var(--muted)" }}>Está cerrada: para borrarla o cambiar el fondo, reábrela primero.</div>
-        : <button disabled={busy} onClick={() => { if (window.confirm(`¿Borrar «${caja.nombre}»${nMovs ? ` y sus ${nMovs} movimientos apuntados` : ""}? No se puede deshacer.`)) onBorrar(); }} style={{ ...C.btnGhost, width: "100%", minHeight: 46, color: "var(--red)" }}><Icon n="trash" s={16} />Borrar caja</button>}
+        : <button disabled={busy} onClick={async () => { if (await confirmar(`¿Borrar «${caja.nombre}»${nMovs ? ` y sus ${nMovs} movimientos apuntados` : ""}? No se puede deshacer.`)) onBorrar(); }} style={{ ...C.btnGhost, width: "100%", minHeight: 46, color: "var(--red)" }}><Icon n="trash" s={16} />Borrar caja</button>}
     </Sheet>
   );
 }

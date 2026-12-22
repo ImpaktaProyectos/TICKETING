@@ -3,6 +3,7 @@
 // Resumen · Planes (crear y editar los planes de suscripción) · Comisiones (y facturas a organizadores) · Cuentas · Crecimiento · Errores · Registro.
 // Los datos los dan funciones del servidor que comprueban el permiso: aunque alguien
 // abriera esta pantalla sin serlo, no recibiría nada.
+import { confirmar } from "./confirmar";
 import React, { useEffect, useMemo, useState } from "react";
 import { Capa } from "./Capa";
 import { supabase } from "./supabase";
@@ -150,7 +151,7 @@ function Ficha({ c, avisar, onCerrar }) {
   const nombrePlan = (id) => planes.find(p => p.id === id)?.nombre || id;
   const bloqueada = c.bloqueado_hasta && new Date(c.bloqueado_hasta) > new Date();
   const hacer = async (pregunta, fn, ok) => {
-    if (busy || !window.confirm(pregunta)) return;
+    if (busy || !await confirmar(pregunta)) return;
     setBusy(true);
     try { await fn(); avisar(ok); onCerrar(true); } catch (e) { avisar(e?.message || "No se ha podido completar", true); setBusy(false); }
   };
@@ -224,7 +225,7 @@ function Errores({ avisar }) {
     (lista || []).forEach(x => { const k = x.origen + "|" + x.mensaje; const g = m.get(k) || { ...x, n: 0, cuentas: new Set() }; g.n++; if (x.email) g.cuentas.add(x.email); m.set(k, g); });
     return [...m.values()];
   }, [lista]);
-  const limpiar = async () => { if (!window.confirm("¿Borrar los errores de hace más de 90 días?")) return; try { const n = await rpc("admin_limpiar_errores"); avisar(`✓ ${n} errores antiguos borrados`); cargar(); } catch { avisar("No se ha podido limpiar", true); } };
+  const limpiar = async () => { if (!await confirmar("¿Borrar los errores de hace más de 90 días?")) return; try { const n = await rpc("admin_limpiar_errores"); avisar(`✓ ${n} errores antiguos borrados`); cargar(); } catch { avisar("No se ha podido limpiar", true); } };
   if (lista === null) return <div style={{ color: "var(--muted)" }}>Cargando…</div>;
   if (lista === false) return <div style={{ color: "var(--red)" }}>No se han podido cargar los errores.</div>;
   return (<div style={{ display: "grid", gap: 8 }}>
@@ -314,7 +315,7 @@ function Crecimiento({ avisar }) {
             </div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
               {["impago", "cancela"].includes(r.motivo) && <button disabled={!!busy} onClick={() => accion(id + "c", () => servidor({ accion: "enviar_correo", cuenta: id, tipo: r.motivo }), "✓ Correo enviado")} style={{ ...K.btn, minHeight: 40 }}><IcoUI n="correo" s={16} style={ikUI} />Enviar correo</button>}
-              {r.con_stripe && r.motivo !== "impago" && <button disabled={!!busy} onClick={() => window.confirm(`¿Aplicar ${ret.descuento} % durante ${ret.meses} meses a ${r.email}?`) && accion(id + "d", () => servidor({ accion: "descuento", cuenta: id, pct: ret.descuento, meses: ret.meses }), "✓ Descuento aplicado")} style={{ ...K.btn, minHeight: 40 }}><IcoUI n="regalo" s={16} style={ikUI} />{ret.descuento} % {ret.meses} m</button>}
+              {r.con_stripe && r.motivo !== "impago" && <button disabled={!!busy} onClick={async () => await confirmar(`¿Aplicar ${ret.descuento} % durante ${ret.meses} meses a ${r.email}?`) && accion(id + "d", () => servidor({ accion: "descuento", cuenta: id, pct: ret.descuento, meses: ret.meses }), "✓ Descuento aplicado")} style={{ ...K.btn, minHeight: 40 }}><IcoUI n="regalo" s={16} style={ikUI} />{ret.descuento} % {ret.meses} m</button>}
               {r.estado === "prueba" && r.con_stripe && <button disabled={!!busy} onClick={() => accion(id + "p", () => servidor({ accion: "ampliar_prueba", cuenta: id, dias: 7 }), "✓ Prueba ampliada 7 días")} style={{ ...K.btn, minHeight: 40 }}><IcoUI n="reloj" s={16} style={ikUI} />+7 días de prueba</button>}
             </div>
           </div>); })}
@@ -368,7 +369,7 @@ function Crecimiento({ avisar }) {
       <input value={camp.boton} onChange={e => setCamp(c => ({ ...c, boton: e.target.value.slice(0, 40) }))} placeholder="Texto del botón (opcional)" style={{ ...K.input, marginTop: 8 }} aria-label="Botón" />
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 10 }}>
         <button disabled={!!busy} onClick={() => accion("cp", () => servidor({ accion: "campana", ...camp, prueba: true }), "✓ Te hemos enviado la prueba")} style={K.btn}>Enviarme una prueba</button>
-        <button disabled={!!busy} onClick={() => window.confirm(`¿Enviar «${camp.asunto}» a «${SEGMENTOS.find(x => x[0] === camp.segmento)[1]}»?`) && accion("ce", async () => { const r = await servidor({ accion: "campana", ...camp, id_campana: `${camp.segmento}-${camp.asunto}`.toLowerCase().replace(/[^a-z0-9]+/g, "-") }); avisar(`✓ ${r.enviados} enviados${r.quedan ? ` · quedan ${r.quedan}: vuelve a pulsar` : ""}`); }, null)} style={{ ...K.btn, background: "var(--accent)", border: "none", color: "#fff" }}>Enviar campaña</button>
+        <button disabled={!!busy} onClick={async () => await confirmar(`¿Enviar «${camp.asunto}» a «${SEGMENTOS.find(x => x[0] === camp.segmento)[1]}»?`) && accion("ce", async () => { const r = await servidor({ accion: "campana", ...camp, id_campana: `${camp.segmento}-${camp.asunto}`.toLowerCase().replace(/[^a-z0-9]+/g, "-") }); avisar(`✓ ${r.enviados} enviados${r.quedan ? ` · quedan ${r.quedan}: vuelve a pulsar` : ""}`); }, null)} style={{ ...K.btn, background: "var(--accent)", border: "none", color: "#fff" }}>Enviar campaña</button>
       </div>
     </section>
 

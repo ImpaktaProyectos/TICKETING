@@ -1,6 +1,7 @@
 // ===================== CÓDIGOS DESCUENTO · venta online =====================
 // Porcentaje o euros menos por entrada; para un evento o para todos; con usos totales, usos por persona,
 // mínimo de entradas, tipos de entrada y fechas de inicio y fin. El precio lo calcula siempre el servidor.
+import { confirmar } from "../confirmar";
 import React, { useEffect, useMemo, useState } from "react";
 import * as crm from "./crmdb";
 import { money, useIsMobile, C, Icon, Badge, Sheet, Field, Seccion, Seg } from "./ui";
@@ -48,7 +49,7 @@ export function Descuentos({ ev, events, flash }) {
   };
   const borrar = async (d) => {
     if (d.usos > 0) { await crm.descuentoActivar(d.id, false); flash("Ya se ha usado: queda pausado para conservar el historial"); setEd(null); cargar(); return; }
-    if (!window.confirm(`¿Borrar el código ${d.codigo}?`)) return;
+    if (!await confirmar(`¿Borrar el código ${d.codigo}?`)) return;
     try { await crm.descuentoBorrar(d.id); flash("Código borrado"); setEd(null); cargar(); } catch (e) { flash(e.message || "No se ha podido borrar", "warn"); }
   };
   const enlace = (d) => { const slug = d.evento_id ? conVenta[d.evento_id]?.slug : null; return slug ? `${window.location.origin}/e/${slug}?codigo=${d.codigo}` : null; };

@@ -2,6 +2,7 @@
 // Al acabar cada evento llega aquí solo: entradas + gastos de gestión − comisión de TIXFAST − devoluciones − la parte de los RRPP.
 // La parte de cada RRPP se le manda a él en cuanto abre su monedero; si en 60 días no lo abre, llega aquí y se la pagas tú.
 // Desde aquí se pasa al banco. El alta (DNI/CIF y cuenta bancaria) la hace Stripe; TIXFAST no guarda esos datos.
+import { confirmar } from "../confirmar";
 import React, { useEffect, useState } from "react";
 import { supabase } from "../supabase";
 import { C, Icon, Tile, Badge, money } from "./ui";
@@ -74,7 +75,7 @@ export function MonederoOrganizador({ flash }) {
     setBusy("");
   };
   const retirar = async () => {
-    if (!window.confirm(`¿Pasar ${money(m.saldo.disponible)} a tu banco?`)) return;
+    if (!await confirmar(`¿Pasar ${money(m.saldo.disponible)} a tu banco?`)) return;
     setBusy("retirar");
     try {
       const r = await pagos(supabase, "retirar", { tipo: "organizador" });

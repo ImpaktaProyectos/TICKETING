@@ -4,6 +4,7 @@
 // escanea allí mismo (15 min) o enlace que se envía (24 h), de un solo uso. La primera vez el puesto
 // crea su propio PIN (la organización no lo ve) y cada 12 h se lo pide el móvil. Si lo olvida, se
 // borra aquí y lo vuelve a crear al activar otra vez un móvil.
+import { confirmar } from "../confirmar";
 import React, { useEffect, useMemo, useState } from "react";
 import { Capa } from "../Capa";
 import { supabase } from "../supabase";
@@ -44,7 +45,7 @@ export function Puestos({ ev, flash }) {
   const nombreDe = (clave) => consumiciones.find(c => c.clave === clave)?.nombre || clave;
   const hacer = async (fn, ok) => { if (busy) return; setBusy(true); try { const r = await fn(); if (ok) flash(typeof ok === "function" ? ok(r) : ok); await cargar(); return r; } catch (e) { flash(e?.mostrar ? e.message : "No se ha podido completar", "warn"); } finally { setBusy(false); } };
   const vincular = async (p, minutos = 15) => { const r = await hacer(() => rpc("puesto_codigo_activar", { p_puesto: p.id, p_minutos: minutos })); if (r?.codigo) setActivar({ puesto: p, codigo: r.codigo, caduca_en: r.caduca_en, minutos }); };
-  const borrarPin = (p) => window.confirm(`¿Borrar el PIN de ${p.nombre}?\n\nSus móviles siguen vinculados. Cuando actives un móvil con el QR o el enlace, el puesto creará un PIN nuevo.`)
+  const borrarPin = async (p) => await confirmar(`¿Borrar el PIN de ${p.nombre}?\n\nSus móviles siguen vinculados. Cuando actives un móvil con el QR o el enlace, el puesto creará un PIN nuevo.`)
     && hacer(() => rpc("puesto_borrar_pin", { p_puesto: p.id }), "✓ PIN borrado: se creará uno nuevo al activar un móvil");
 
   return (<Escaparate activo={!puede(acc, "multipuesto", ev, hoyLocal())} funcion="multipuesto">
@@ -79,7 +80,7 @@ export function Puestos({ ev, flash }) {
             {p.activo && <button disabled={busy} onClick={() => vincular(p, 15)} style={{ ...K.btn, flex: "1 1 160px", minHeight: 50, borderColor: "var(--green)", color: "var(--green)" }}><IcoUI n="movil" s={16} style={ikUI} />Activar móvil con QR</button>}
             {p.activo && <button disabled={busy} onClick={() => vincular(p, 1440)} style={{ ...K.btn, flex: "1 1 160px", minHeight: 50 }}><IcoUI n="correo" s={16} style={ikUI} />Enviar enlace de activación</button>}
             {p.tiene_pin && <button disabled={busy} onClick={() => borrarPin(p)} style={{ ...K.btn, flex: "1 1 130px" }}>Borrar PIN</button>}
-            {p.sesiones > 0 && <button disabled={busy} onClick={() => window.confirm(`¿Desvincular ${p.sesiones === 1 ? "el móvil" : `los ${p.sesiones} móviles`} de ${p.nombre}? Para volver a usarlos hará falta activarlos otra vez.`) && hacer(() => rpc("puesto_cerrar_sesiones", { p_puesto: p.id }), "✓ Móviles desvinculados")} style={{ ...K.btn, flex: "1 1 130px" }}>Desvincular móviles</button>}
+            {p.sesiones > 0 && <button disabled={busy} onClick={async () => await confirmar(`¿Desvincular ${p.sesiones === 1 ? "el móvil" : `los ${p.sesiones} móviles`} de ${p.nombre}? Para volver a usarlos hará falta activarlos otra vez.`) && hacer(() => rpc("puesto_cerrar_sesiones", { p_puesto: p.id }), "✓ Móviles desvinculados")} style={{ ...K.btn, flex: "1 1 130px" }}>Desvincular móviles</button>}
           </div>
         </div>))}
       <button disabled={busy || lista === null || lista === false} onClick={() => setEditar({})} style={K.prim}>+ Añadir puesto</button>
@@ -107,13 +108,13 @@ function EditorPuesto({ ev, puesto, consumiciones, flash, onCerrar }) {
   const guardar = async () => {
     const { errores: e, datos } = validarPuesto({ ...f, comision_valor: f.comision_valor === "" ? "0" : f.comision_valor });
     if (e.length) { setErrores(e); return; }
-    if (!nuevo && puesto.activo && !datos.activo && !window.confirm(`¿Desactivar ${datos.nombre}? Se cierra su sesión al momento y no podrá canjear. Su registro se conserva.`)) return;
+    if (!nuevo && puesto.activo && !datos.activo && !await confirmar(`¿Desactivar ${datos.nombre}? Se cierra su sesión al momento y no podrá canjear. Su registro se conserva.`)) return;
     setBusy(true); setErrores([]);
     try { await rpc("puesto_guardar", { p: { ...datos, evento_id: ev.id } }); flash(nuevo ? `✓ ${datos.nombre} añadido. Ahora activa su móvil con el QR o envíale el enlace.` : `✓ ${datos.nombre} guardado`); onCerrar(true); }
     catch (er) { setErrores([er.message]); setBusy(false); }
   };
   const borrar = async () => {
-    if (!window.confirm(puesto.canjes ? `${puesto.nombre} ya ha canjeado tickets: se desactivará y su registro se conserva. ¿Seguir?` : `¿Borrar ${puesto.nombre}?`)) return;
+    if (!await confirmar(puesto.canjes ? `${puesto.nombre} ya ha canjeado tickets: se desactivará y su registro se conserva. ¿Seguir?` : `¿Borrar ${puesto.nombre}?`)) return;
     setBusy(true);
     try { const r = await rpc("puesto_borrar", { p_puesto: puesto.id }); flash(r?.resultado === "borrado" ? "✓ Puesto borrado" : "✓ Puesto desactivado"); onCerrar(true); }
     catch (er) { setErrores([er.message]); setBusy(false); }

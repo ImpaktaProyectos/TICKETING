@@ -15,7 +15,6 @@ const pagina = (titulo: string, texto: string) => new Response(`<!doctype html><
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 async function ejecutar() {
-  if (!sitio()) throw new Error("Falta SITE_URL");
   const [{ data: cand, error }, { data: cfg }, { data: plan }] = await Promise.all([
     admin.rpc("crecimiento_candidatos"),
     admin.from("ticket_crecimiento_config").select("ajustes").eq("id", 1).single(),
@@ -58,6 +57,12 @@ Deno.serve(async (req) => {
     if (b.accion !== "ejecutar") return json({ ok: false, motivo: "accion" }, 400);
     const { data: k } = await admin.from("ticket_pago_config").select("valor").eq("clave", "cron_clave").maybeSingle();
     if (!k?.valor || b.clave !== k.valor) return json({ ok: false, motivo: "clave" }, 403);
+    // Correos sin configurar todavía: no es un fallo. Se avisa una vez al día en el panel, no cada hora.
+    if (!sitio()) {
+      const { data: ya } = await admin.from("ticket_errores").select("id").eq("origen", "crecimiento").gt("creado_en", new Date(Date.now() - 24 * 3600e3).toISOString()).limit(1);
+      if (!ya?.length) await admin.from("ticket_errores").insert({ owner_id: null, origen: "crecimiento", mensaje: "Correos automáticos parados: falta SITE_URL en los secretos de Supabase" });
+      return json({ ok: false, motivo: "sin_configurar" });
+    }
     return json({ ok: true, ...(await ejecutar()) });
   } catch (e) {
     console.error((e as Error).message);

@@ -12,11 +12,13 @@ Todo en español de España, para usuarios no técnicos: textos claros, sin jerg
 - **Ventanas** (hojas, avisos, confirmaciones, vistas previas, pantallas sobre la app): SIEMPRE dentro de `<Capa>` (`src/Capa.jsx`)
   o del `Sheet` del CRM (que ya la usa). La capa les da la tipografía y los colores de la app y evita que en el iPhone las tape
   la barra de abajo o se quede enganchado el scroll. Nunca un `position: fixed` suelto dentro de una zona con scroll.
+- **Confirmaciones** («¿Borrar…?»): `if (!await confirmar("¿…?")) return;` (`src/confirmar.jsx`). Nunca `window.confirm`.
 - **Móvil primero**: la mayoría se usa en iPhone. Botones de al menos 44 px, nada que se salga del ancho (fechas incluidas),
   el botón principal siempre visible, y probar a tamaño de iPhone **con** `<meta name="viewport">` antes de dar algo por terminado.
 
 ## Antes de dar un cambio por terminado
-- `npm test` (dentro de `ticketera-app/`): incluye `src/estilo.test.mjs`, que falla si aparece otra tipografía o una ventana fuera de `<Capa>`.
+- `npm test` (dentro de `ticketera-app/`): pasa todos los `*.test.mjs` a la vez. `src/estilo.test.mjs` falla si aparece otra tipografía o una ventana fuera de `<Capa>`,
+  y `src/codigo.test.mjs` si se usa algo sin importar o la CSP bloquearía algo (los `<script>` van en archivos de `public/`, no escritos en el HTML).
 - `npx vite build` sin errores.
 - Subir `APP_VERSION` en `src/App.jsx` (formato `AAAA.MM.DDx`).
 - Cambios de base de datos: migración nueva en `supabase/migrations/` y probarla con una transacción que se deshace antes de publicar.

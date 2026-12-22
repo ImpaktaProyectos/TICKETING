@@ -2,6 +2,7 @@
 // Guardar el plano actual con un nombre («Sala Aula 69», «Carpa San Juan»…), cargar uno guardado
 // en este evento, renombrar o borrar. El número de planos guardados depende del plan.
 import { Icono } from "../iconos";
+import { confirmar } from "../confirmar";
 import React, { useEffect, useState } from "react";
 import { Capa } from "../Capa";
 import { useAcceso, limiteDe, cambiarPlan, cargarPlanes, planMejor } from "../cuenta";
@@ -28,13 +29,13 @@ export function MisPlanos({ planoActual, reservados, nombreSugerido = "", onCarg
   const lleno = limite != null && lista && lista.length >= limite;
   const existente = lista?.find(x => x.nombre.trim().toLowerCase() === nombre.trim().toLowerCase());
   const hacer = async (fn, ok) => { setBusy(true); setMsg(null); try { await fn(); if (ok) setMsg({ t: ok }); await cargar(); } catch (e) { setMsg({ t: e?.mostrar ? e.message : "No se ha podido completar", mal: true }); } setBusy(false); };
-  const guardar = () => {
+  const guardar = async () => {
     if (!nombre.trim()) { setMsg({ t: "Ponle un nombre al plano.", mal: true }); return; }
-    if (existente && !window.confirm(`Ya tienes «${existente.nombre}». ¿Sustituirlo por este plano?`)) return;
+    if (existente && !await confirmar(`Ya tienes «${existente.nombre}». ¿Sustituirlo por este plano?`)) return;
     hacer(() => guardarPlano(nombre, planoActual, reservados, existente?.id || null), existente ? `«${nombre.trim()}» actualizado` : "Guardado en Mis planos");
   };
   const subir = async () => {
-    if (!window.confirm(`¿Pasar a ${superior.nombre} por ${euros(superior.precio_mes)} al mes? Este mes solo se cobra la diferencia.`)) return;
+    if (!await confirmar(`¿Pasar a ${superior.nombre} por ${euros(superior.precio_mes)} al mes? Este mes solo se cobra la diferencia.`)) return;
     setBusy(true); setMsg(null);
     try { await cambiarPlan(superior.id); setMsg({ t: `Ya tienes ${superior.nombre}: ya puedes guardar más planos.` }); }
     catch (e) { setMsg({ t: e?.mostrar ? e.message : "No se ha podido cambiar de plan", mal: true }); }
@@ -78,7 +79,7 @@ export function MisPlanos({ planoActual, reservados, nombreSugerido = "", onCarg
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>
                 <button type="button" disabled={busy} onClick={async () => { setBusy(true); setMsg({ t: "Preparando el plano y sus mesas…" }); try { await onCargar(x); } catch { setMsg({ t: "No se ha podido cargar el plano.", mal: true }); } setBusy(false); }} style={{ ...K.btn, background: "var(--accent)", border: "none", color: "#fff" }}>Usar en este evento</button>
                 <button type="button" disabled={busy} onClick={() => setEditando({ id: x.id, nombre: x.nombre })} style={K.btn}>Renombrar</button>
-                <button type="button" disabled={busy} onClick={() => window.confirm(`¿Borrar «${x.nombre}» de Mis planos? Los eventos que ya lo usan no cambian.`) && hacer(() => borrarPlano(x.id), "Plano borrado")} style={{ ...K.btn, color: "var(--red)" }}>Borrar</button>
+                <button type="button" disabled={busy} onClick={async () => await confirmar(`¿Borrar «${x.nombre}» de Mis planos? Los eventos que ya lo usan no cambian.`) && hacer(() => borrarPlano(x.id), "Plano borrado")} style={{ ...K.btn, color: "var(--red)" }}>Borrar</button>
               </div>
             </div>); })}
         </div>

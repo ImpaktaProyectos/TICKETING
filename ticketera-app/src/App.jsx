@@ -1,3 +1,4 @@
+import { confirmar } from "./confirmar";
 import React, { useReducer, useState, useMemo, useEffect, useRef, lazy, Suspense } from "react";
 import { createPortal } from "react-dom";
 import { uid, supabase } from "./supabase";
@@ -68,7 +69,7 @@ const fechaHora = (v) => { if (!v) return ""; const d = new Date(v); if (isNaN(d
 // Movimientos de caja: "gasto" = dinero que sale del cajón · "entrada" = cambio que se añade
 const isEntrada = (g) => g && g.tipo === "entrada";
 const sumMov = (arr, tipo) => round2((arr || []).filter(g => !g.voided && (tipo === "entrada" ? isEntrada(g) : !isEntrada(g))).reduce((t, g) => t + g.importe, 0));
-const APP_VERSION = "2026.12.22b";   // súbela al publicar cambios para verificar la actualización
+const APP_VERSION = "2026.12.22c";   // súbela al publicar cambios para verificar la actualización
 globalThis.TIXFAST_VERSION = APP_VERSION;
 
 // Detecta pantalla pequeña (móvil) para adaptar el layout
@@ -2870,9 +2871,9 @@ function EventConfig({ state, ev, punto, evSales, role, onReset, onBorrar, onRes
         <div style={S.panel}>
           <div style={{ display: "grid", gap: 8 }}>
             {Object.entries(MODALIDADES).map(([k, m]) => { const on = (esMultipuesto(ev) ? "multipuesto" : "estandar") === k; const fijo = evSales.some(x => !x.voided); return (
-              <button key={k} type="button" role="radio" aria-checked={on} disabled={fijo && !on} onClick={() => {
+              <button key={k} type="button" role="radio" aria-checked={on} disabled={fijo && !on} onClick={async () => {
                 if (on) return;
-                if (k === "multipuesto" && !window.confirm("¿Pasar a Multipuesto? Tus cajas venderán tickets con QR y los puestos que añadas los canjearán con su móvil.")) return;
+                if (k === "multipuesto" && !await confirmar("¿Pasar a Multipuesto? Tus cajas venderán tickets con QR y los puestos que añadas los canjearán con su móvil.")) return;
                 dispatch({ type: "UPDATE_EVENT", id: ev.id, patch: k === "multipuesto" ? { qrActivo: true, style: { ...(ev.style || {}), modalidad: "multipuesto", qrDesde: ev.style?.qrDesde || Date.now() } } : { style: { ...(ev.style || {}), modalidad: "estandar" } } });
                 flash(k === "multipuesto" ? "Evento Multipuesto: añade los puestos aquí abajo" : "Evento estándar");
               }} style={{ textAlign: "left", padding: "12px 14px", minHeight: 52, borderRadius: 12, border: `1px solid ${on ? "var(--accent)" : "var(--line)"}`, background: on ? "color-mix(in srgb, var(--accent) 10%, transparent)" : "var(--surface2)", color: "var(--text)", cursor: fijo && !on ? "not-allowed" : "pointer", opacity: fijo && !on ? .5 : 1, font: "inherit" }}>
@@ -3126,7 +3127,7 @@ function Papelera({ onRestaurar, onEliminar }) {
           </div>
           <div style={{ display: "flex", gap: 8, flex: "1 1 auto", justifyContent: "flex-end" }}>
             <button disabled={!!busy} onClick={() => hacer(e, onRestaurar)} style={{ ...S.btnGhost, minHeight: 44, padding: "0 14px", color: "var(--green)", borderColor: "var(--green)" }}><Ic n="undo" s={15} style={II} />{busy === e.id ? "…" : "Rescatar"}</button>
-            <button disabled={!!busy} onClick={() => { if (window.confirm(`¿Eliminar «${e.name}» para siempre? Ya no se podrá rescatar.`)) hacer(e, onEliminar); }} style={{ ...S.btnGhost, minHeight: 44, padding: "0 12px", color: "var(--red)", borderColor: "var(--line)" }} aria-label={`Eliminar ${e.name} para siempre`}>Eliminar ya</button>
+            <button disabled={!!busy} onClick={async () => { if (await confirmar(`¿Eliminar «${e.name}» para siempre? Ya no se podrá rescatar.`)) hacer(e, onEliminar); }} style={{ ...S.btnGhost, minHeight: 44, padding: "0 12px", color: "var(--red)", borderColor: "var(--line)" }} aria-label={`Eliminar ${e.name} para siempre`}>Eliminar ya</button>
           </div>
         </div>); })}
     </div>
@@ -3975,7 +3976,6 @@ const CSS = `
 input[type=date],input[type=datetime-local],input[type=time]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;box-sizing:border-box;min-height:44px;text-align:left}
 input::-webkit-date-and-time-value{text-align:left}
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..800&family=Roboto+Mono:wght@400;700&display=swap');
 :root{--bg:#0b0c10;--surface:#14161d;--surface2:#1c1f29;--line:#2a2e3a;--text:#eceef5;--muted:#838aa0;--accent:#ff5a3c;--green:#22d3a6;--amber:#ffb400;--red:#ff4d4d;}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
 html,body,#root{height:100%;margin:0;padding:0;}

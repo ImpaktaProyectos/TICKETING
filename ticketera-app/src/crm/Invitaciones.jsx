@@ -2,6 +2,7 @@
 // Eliges evento y tipo de entrada, escribes nombre y correo, y se crea una entrada nominativa a 0 € con QR
 // de un solo uso. Se envía al correo (si el envío está configurado) y siempre se puede compartir el enlace.
 // No cuentan como ventas ni ingresos; si se marca, ocupan aforo del tipo de entrada.
+import { confirmar } from "../confirmar";
 import React, { useEffect, useMemo, useState } from "react";
 import * as crm from "./crmdb";
 import { useIsMobile, C, Icon, Badge, Sheet, Field, Seccion } from "./ui";
@@ -56,7 +57,7 @@ export function Invitaciones({ ev, events, flash }) {
     flash(CORREO[m] || "No se ha podido enviar el correo", m === "enviado" ? undefined : "warn"); cargar();
   };
   const anular = async (p) => {
-    if (!window.confirm(`¿Anular la invitación de ${p.nombre}? Sus entradas dejarán de valer en la puerta.`)) return;
+    if (!await confirmar(`¿Anular la invitación de ${p.nombre}? Sus entradas dejarán de valer en la puerta.`)) return;
     try { await crm.invitacionAnular(p.id); flash("Invitación anulada"); cargar(); } catch (e) { flash(e.message, "warn"); }
   };
   const copiar = async (texto, ok = "Enlace copiado") => { try { await navigator.clipboard.writeText(texto); flash(ok); } catch { window.prompt("Copia el enlace", texto); } };

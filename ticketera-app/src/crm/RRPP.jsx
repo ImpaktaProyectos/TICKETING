@@ -6,6 +6,7 @@
 // (sin cuenta, con un enlace personal a su panel).
 // La liquidación se paga o se cobra fuera de la app (Bizum, transferencia, efectivo) y queda apuntada,
 // con su gasto en el CRM. Todo el cálculo lo hace el servidor (rrpp_resumen / rrpp_liquidar).
+import { confirmar } from "../confirmar";
 import React, { useEffect, useMemo, useState } from "react";
 import { supabase } from "../supabase";
 import { C, Icon, Tile, Badge, Seg, Sheet, Field, money, r2, parseImporte } from "./ui";
@@ -73,7 +74,7 @@ export default function RRPP({ ev, isMobile, flash, onDatos }) {
   const enlaceCapt = capt ? `${ORIGEN}/rp/unirse/${capt.token}` : "";
   const mensajeCapt = () => `¿Quieres ser RRPP de mis eventos? 🎟️ Crea tu cuenta de RRPP y envíame tu solicitud aquí:\n${enlaceCapt}\n\nCon la misma cuenta ves todos tus eventos, tu enlace de venta de cada uno, tus ventas en directo y tu monedero.`;
   const crearCapt = () => run(async () => { ok(await supabase.from("ticket_rrpp_captacion").insert({})); }, "Enlace para RRPP creado");
-  const cambiarCapt = () => window.confirm("¿Cambiar tu enlace para RRPP? El anterior dejará de funcionar (los RRPP que ya tienes siguen igual).") &&
+  const cambiarCapt = async () => await confirmar("¿Cambiar tu enlace para RRPP? El anterior dejará de funcionar (los RRPP que ya tienes siguen igual).") &&
     run(async () => { ok(await supabase.from("ticket_rrpp_captacion").update({ token: crypto.randomUUID() }).eq("token", capt.token)); }, "Enlace cambiado");
   const responder = (f, estado) => run(async () => { const r = ok(await supabase.rpc("rrpp_responder", { p_rrpp: f.rrpp_id, p_estado: estado })); if (!r?.ok) throw new Error("No se ha podido guardar"); },
     estado === "activa" ? `${f.nombre} ya es tu RRPP` : "Solicitud rechazada");
@@ -126,7 +127,7 @@ export default function RRPP({ ev, isMobile, flash, onDatos }) {
             {f.mensaje && <div style={{ fontSize: 14, marginTop: 6, fontStyle: "italic" }}>«{f.mensaje}»</div>}
             <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
               <button onClick={() => responder(f, "activa")} disabled={busy} style={C.btnPrimary}><Icon n="check" s={16} w={2.6} />Aceptar</button>
-              <button onClick={() => window.confirm(`¿Rechazar la solicitud de ${f.nombre}?`) && responder(f, "rechazada")} disabled={busy} style={{ ...C.btnSm, color: "var(--muted)" }}><Icon n="x" s={15} />Rechazar</button>
+              <button onClick={async () => await confirmar(`¿Rechazar la solicitud de ${f.nombre}?`) && responder(f, "rechazada")} disabled={busy} style={{ ...C.btnSm, color: "var(--muted)" }}><Icon n="x" s={15} />Rechazar</button>
             </div>
           </div>))}
         <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 6 }}>Al aceptar, vende en todos tus eventos con la comisión de cada evento. Puedes quitarle de un evento o ponerle comisión propia en su ficha.</div>
@@ -168,7 +169,7 @@ export default function RRPP({ ev, isMobile, flash, onDatos }) {
         {enEvento.length ? enEvento.map(f => (
           <FilaRRPP key={f.rrpp_id} f={f} tramos={d.tramos} cfg={d.cfg} isMobile={isMobile} onFicha={() => setFicha(f)} onLiquidar={() => setLiq(f)}
             onWhatsApp={() => window.open(f.cuenta ? wa("", f.telefono) : wa(mensajePanel(f), f.telefono), "_blank", "noopener")}
-            onDeshacer={() => window.confirm(`¿Deshacer la liquidación de ${f.nombre}? Se borra también su gasto del CRM.`) && run(async () => { const r = ok(await supabase.rpc("rrpp_deshacer_liquidacion", { p_id: f.liquidacion.id })); if (!r?.ok) throw new Error("No se ha podido deshacer"); onDatos?.(); }, "Liquidación deshecha")} />
+            onDeshacer={async () => await confirmar(`¿Deshacer la liquidación de ${f.nombre}? Se borra también su gasto del CRM.`) && run(async () => { const r = ok(await supabase.rpc("rrpp_deshacer_liquidacion", { p_id: f.liquidacion.id })); if (!r?.ok) throw new Error("No se ha podido deshacer"); onDatos?.(); }, "Liquidación deshecha")} />
         )) : <div style={{ ...C.empty, marginTop: 8 }}>
           <div style={{ fontWeight: 800, color: "var(--text)", marginBottom: 6 }}>Aún no hay RRPP</div>
           Manda tu enlace para RRPP: cada uno crea su cuenta y te pide colaborar. Cuando le aceptes, verá tus eventos con su enlace de venta y su QR, y sus ventas en directo. También puedes añadir uno a mano.
@@ -181,7 +182,7 @@ export default function RRPP({ ev, isMobile, flash, onDatos }) {
 
       {ficha && <FichaRRPP key={ficha.rrpp_id || "nuevo"} f={ficha} ev={ev} tramos={d.tramos} busy={busy} onClose={() => setFicha(null)} mensaje={mensajePanel}
         onGuardar={async (x) => { const r = await run(() => guardarRRPP(x, ev.id), x.rrpp_id ? "RRPP actualizado" : "RRPP añadido"); if (r) setFicha(x.rrpp_id ? null : { ...r, rrpp_id: r.id, en_evento: true, propia: false, recien: true }); }}
-        onNuevoEnlace={(x) => window.confirm(`¿Cambiar el enlace de ${x.nombre}? El anterior dejará de funcionar y tendrás que mandarle el nuevo.`) && run(async () => { ok(await supabase.from("ticket_rrpp").update({ acceso: crypto.randomUUID(), actualizado_en: new Date().toISOString() }).eq("id", x.rrpp_id)); setFicha(null); }, "Enlace cambiado: mándale el nuevo")} />}
+        onNuevoEnlace={async (x) => await confirmar(`¿Cambiar el enlace de ${x.nombre}? El anterior dejará de funcionar y tendrás que mandarle el nuevo.`) && run(async () => { ok(await supabase.from("ticket_rrpp").update({ acceso: crypto.randomUUID(), actualizado_en: new Date().toISOString() }).eq("id", x.rrpp_id)); setFicha(null); }, "Enlace cambiado: mándale el nuevo")} />}
       {liq && <Liquidar f={liq} busy={busy} onClose={() => setLiq(null)}
         onConfirmar={async (metodo, nota) => { const r = await run(async () => { const x = ok(await supabase.rpc("rrpp_liquidar", { p_evento: ev.id, p_rrpp: liq.rrpp_id, p_metodo: metodo, p_nota: nota })); if (!x?.ok) throw new Error(x?.motivo === "ya_liquidado" ? "Ya estaba liquidado" : "No se ha podido liquidar"); onDatos?.(); return x; }, "Liquidación apuntada"); if (r) setLiq(null); }} />}
     </div>
