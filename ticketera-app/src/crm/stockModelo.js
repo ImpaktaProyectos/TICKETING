@@ -686,16 +686,17 @@ export function valorAlmacen(lineas = []) {
 // Copa típica de discoteca o festival, en vaso de unos 350 ml: 60 ml de alcohol + 200 ml de refresco + 2 hielos de unos 40 g.
 // Cada camarero sirve distinto: por eso cada cifra lleva su horquilla (copa cargada, 10 ml más; copa corta, 10 ml menos).
 // Chupitos, licores y tequila se cuentan en chupitos (sin refresco ni hielo); vermut y vino, en copas de vino.
-export const COPA = { copaMl: 60, margenMl: 10, chupitoMl: 30, margenChupitoMl: 5, vinoMl: 120, refrescoMl: 200, hielos: 2, hieloG: 40 };
+export const COPA = { copaMl: 60, margenMl: 10, chupitoMl: 30, margenChupitoMl: 5, vinoMl: 120, refrescoMl: 200, copasBotellin: 1, hielos: 2, hieloG: 40, sacoKg: 2 };
+// El vaso manda en el refresco (si se sirve de botella grande) y en el hielo que caben
+export const VASOS = [{ k: "tubo", t: "Tubo", refrescoMl: 150, hielos: 2 }, { k: "ancho", t: "Plástico o sidra", refrescoMl: 200, hielos: 2 }, { k: "balon", t: "Balón", refrescoMl: 200, hielos: 5 }];
 export const HIELO_DERRITE = 0.25;   // lo que se derrite o se pierde en las cubiteras, además del que va en los vasos
-export const SACO_HIELO_KG = 2;
 const COMO_CHUPITO = new Set(["chupito", "tequila"]);
 const div = (ml, m) => (ml > 0 && m > 0 ? Math.round(ml / m) : 0);
 export function alcoholConsumido(filas = [], opts = {}) {
   const o = { ...COPA, ...opts };
-  const res = { botellas: 0, ml: 0, mlCopas: 0, mlChupitos: 0, mlVino: 0, rotas: 0, sinContar: [], negativos: [], tipos: [] };
+  const res = { botellas: 0, ml: 0, mlCopas: 0, mlChupitos: 0, mlVino: 0, rotas: 0, sinContar: [], negativos: [], tipos: [], tamanos: [], sinTamano: [] };
   const cobrar = { copa: 0, chupito: 0, vino: 0 };   // ml que se han podido cobrar (sin lo roto ni el consumo interno)
-  const porTipo = {};
+  const porTipo = {}, porMl = {};
   filas.filter(f => f.a?.familia === "destilado").forEach(f => {
     if (f.final == null || f.consumo == null) { res.sinContar.push(f.a); return; }
     if (f.consumo < -0.001) { res.negativos.push(f.a); return; }
@@ -705,6 +706,7 @@ export function alcoholConsumido(filas = [], opts = {}) {
     res.botellas += q; res.ml += q * porBot; res.rotas += rota;
     if (como === "chupito") res.mlChupitos += ml; else if (como === "vino") res.mlVino += ml; else res.mlCopas += ml;
     cobrar[como] += Math.max(0, servida - (f.interno || 0)) * porBot;
+    if (q > 0) { const g = (porMl[porBot] ||= { ml: porBot, botellas: 0 }); g.botellas += q; if (!(Number(f.a.ml) > 0)) res.sinTamano.push(f.a); }
     const t = (porTipo[st.k] ||= { k: st.k, t: st.t || "Otros", orden: st.orden, como, botellas: 0, ml: 0 });
     t.botellas += q; t.ml += ml;
   });
@@ -716,23 +718,49 @@ export function alcoholConsumido(filas = [], opts = {}) {
   res.cobrar = { copas: rango(cobrar.copa, o.copaMl, o.margenMl), chupitos: rango(cobrar.chupito, o.chupitoMl, o.margenChupitoMl), vinos: div(cobrar.vino, o.vinoMl) };
   res.tipos = Object.values(porTipo).sort((x, y) => x.orden - y.orden).map(t => ({ ...t, botellas: r2(t.botellas), ml: Math.round(t.ml),
     uds: div(t.ml, t.como === "chupito" ? o.chupitoMl : t.como === "vino" ? o.vinoMl : o.copaMl) }));
+  res.tamanos = Object.values(porMl).sort((x, y) => x.ml - y.ml).map(g => ({ ...g, botellas: r2(g.botellas), copasBotella: Math.round(g.ml / o.copaMl * 10) / 10 }));
   res.medidas = o;
   return res;
 }
-// Refresco y hielo que tocan a esas copas, y el refresco que se ha gastado de verdad según el recuento
+// Refresco y hielo que tocan a esas copas, SIEMPRE en los formatos que hubo en esta fiesta (nunca en otros):
+// - botellín o lata (hasta 350 ml): se abre uno por copa (o uno cada dos), sea de 200 o de 237 ml
+// - botella grande (1 L, 2 L…): salen tantas copas como ml de refresco lleve cada una
+// Con formatos mezclados, las copas se reparten según lo gastado de cada uno (o según lo que entró, si falta contar).
+export const BOTELLIN_MAX = 350;
 export function mediasNoche(filas = [], opts = {}) {
   const r = alcoholConsumido(filas, opts), o = r.medidas;
-  const L = (copas) => Math.round(copas * o.refrescoMl / 100) / 10;
-  const mezcla = filas.filter(f => f.a?.familia === "refresco" || f.a?.familia === "energetica");
-  const ok = mezcla.filter(f => f.consumo != null && f.consumo > -0.001 && f.a.ml);
-  const real = Math.round(ok.reduce((t, f) => t + Math.max(0, f.consumo - (f.merma || 0)) * f.a.ml, 0) / 100) / 10;
-  const refresco = { litros: L(r.copas), min: L(r.copasMin), max: L(r.copasMax), hay: mezcla.length > 0, real: ok.length ? real : null, sinContar: mezcla.filter(f => !ok.includes(f)).map(f => f.a) };
+  const mezcla = filas.filter(f => (f.a?.familia === "refresco" || f.a?.familia === "energetica") && ((f.entro || 0) - (f.devuelto || 0) > 0 || f.consumo > 0));
+  const copasUd = (a) => a.ml <= BOTELLIN_MAX ? o.copasBotellin : a.ml / o.refrescoMl;
+  const conMl = mezcla.filter(f => f.a.ml > 0), sinMl = mezcla.filter(f => !(f.a.ml > 0)).map(f => f.a);
+  const contado = (f) => f.final != null && f.consumo != null && f.consumo > -0.001;
+  const servido = (f) => Math.max(0, f.consumo - (f.merma || 0));
+  const todo = conMl.length > 0 && conMl.every(contado);
+  const lineas = conMl.map(f => ({ a: f.a, uds: contado(f) ? r2(servido(f)) : null })).sort((x, y) => (y.uds ?? -1) - (x.uds ?? -1));
+  const grupos = {};
+  conMl.forEach(f => {
+    const peq = f.a.ml <= BOTELLIN_MAX, k = peq ? "botellin" : `${f.a.unidad}-${f.a.ml}`;
+    const g = (grupos[k] ||= { k, peq, ml: f.a.ml, unidades: new Set(), cajas: new Set(), copasUd: copasUd(f.a), entro: 0, uds: 0 });
+    g.unidades.add(f.a.unidad); g.cajas.add(f.a.porCaja || 1);
+    g.entro += Math.max(0, (f.entro || 0) - (f.devuelto || 0)); if (contado(f)) g.uds += servido(f);
+  });
+  let gs = Object.values(grupos);
+  const pesoReal = todo && gs.some(g => g.uds > 0);
+  const peso = (g) => (pesoReal ? g.uds : g.entro) * g.copasUd, pesos = gs.reduce((t, g) => t + peso(g), 0);
+  gs = gs.map(g => {
+    const parte = pesos > 0 ? peso(g) / pesos : 0, toca = (copas) => Math.ceil(copas * parte / g.copasUd - 1e-9);
+    const us = [...g.unidades], cs = [...g.cajas];
+    return { ...g, unidades: us, uds: r2(g.uds), unidad: us.length === 1 ? us[0] : null, porCaja: cs.length === 1 ? cs[0] : 1, toca: toca(r.copas), min: toca(r.copasMin), max: toca(r.copasMax) };
+  }).filter(g => g.toca > 0).sort((x, y) => y.toca - x.toca);
+  const refresco = { grupos: gs, lineas, hay: mezcla.length > 0, sinMl, sinContar: conMl.filter(f => !contado(f)).map(f => f.a), repartoReal: pesoReal, veredicto: null, copas: null };
   // Solo se compara con todo contado: con algo sin contar, la diferencia no significa nada
-  const comparable = r.copas > 0 && refresco.real != null && !refresco.sinContar.length && !r.sinContar.length && !r.negativos.length;
-  refresco.veredicto = !comparable ? null : refresco.real > refresco.max * 1.05 ? "mas" : refresco.real < refresco.min * 0.95 ? "menos" : "cuadra";
-  refresco.copas = comparable ? div(refresco.real * 1000, o.refrescoMl) : null;
+  if (r.copas > 0 && todo && !sinMl.length && !r.sinContar.length && !r.negativos.length) {
+    const real = conMl.reduce((t, f) => t + servido(f) * copasUd(f.a), 0);
+    refresco.copas = Math.round(real);
+    refresco.veredicto = real > r.copasMax * 1.05 ? "mas" : real < r.copasMin * 0.95 ? "menos" : "cuadra";
+    refresco.alcoholPorCopa = real > 0 ? Math.round(r.mlCopas / real) : null;   // ml de alcohol que ha llevado de media cada copa, según el refresco gastado
+  }
   const kg = r.copas * o.hielos * o.hieloG / 1000, compra = kg * (1 + HIELO_DERRITE);
-  const hielo = { cubitos: r.copas * o.hielos, kg: Math.round(kg * 10) / 10, compra: Math.round(compra * 10) / 10, sacos: Math.ceil(compra / SACO_HIELO_KG - 1e-9),
+  const hielo = { cubitos: r.copas * o.hielos, kg: Math.round(kg * 10) / 10, compra: Math.round(compra * 10) / 10, sacos: Math.ceil(compra / o.sacoKg - 1e-9),
     apuntado: filas.filter(f => /\bhielos?\b/i.test(f.a?.nombre || "") && f.consumo != null && f.consumo > 0).map(f => ({ a: f.a, q: f.consumo })) };
   return { ...r, refresco, hielo };
 }

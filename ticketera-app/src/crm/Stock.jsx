@@ -9,7 +9,7 @@ import { repartoSobrante, FAMILIAS, famInfo, UNIDADES, uniTxt, TIPOS_MOV, tipoIn
 import { SubirFactura, Documentos, Sobrante, Almacen, TraerAlmacen, useAlmacen, CuentasPedido } from "./StockDocs";
 import { CatalogoNoche, PegarStock, PegarNoche, Accion, PrecioNoche, BebidasRepetidas } from "./StockNoche";
 import { articulosNoche } from "./stockNoche";
-import { MediasNoche, Dato, mediaCfg } from "./StockMedias";
+import { MediasNoche, Dato, mediaCfg, nombreGrupo } from "./StockMedias";
 
 const QUIEN = "Admin";
 const horaMov = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }); };
@@ -194,7 +194,7 @@ function Resumen({ ev, d, S, cfg, isMobile, ir, alm, sala, guardarSala, Cn, busy
       <button onClick={() => ir("consumido")} style={{ ...C.panel, display: "block", cursor: "pointer", textAlign: "left", color: "var(--text)", width: "100%", font: "inherit" }}>
         <span style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}><Tile n="glass" c="#a855f7" s={36} /><span style={{ flex: 1, minWidth: 0 }}><b style={{ display: "block", fontSize: 15.5 }}>Medias de la noche</b><span style={{ fontSize: 12.5, color: "var(--muted)" }}>Copas, refresco, hielo y lo que se ha podido ganar</span></span><Icon n="right" s={18} c="var(--muted)" /></span>
         <span style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "repeat(4,minmax(0,1fr))", gap: 8 }}>
-          <Dato l="Alcohol" v={`${num(M.botellas)} bot.`} /><Dato l="Copas" v={`≈ ${num(M.copas, 0)}`} c="var(--accent)" /><Dato l="Refresco" v={`≈ ${num(M.refresco.litros, 0)} L`} /><Dato l="Hielo" v={`≈ ${num(M.hielo.compra, 0)} kg`} />
+          <Dato l="Alcohol" v={`${num(M.botellas)} bot.`} /><Dato l="Copas" v={`≈ ${num(M.copas, 0)}`} c="var(--accent)" /><Dato l="Refresco" v={M.refresco.grupos.length ? `≈ ${num(M.refresco.grupos[0].toca, 0)}` : "—"} sub={M.refresco.grupos.length ? nombreGrupo(M.refresco.grupos[0]) : "sin refrescos"} /><Dato l="Hielo" v={`≈ ${num(M.hielo.compra, 0)} kg`} />
         </span>
       </button>
     )}

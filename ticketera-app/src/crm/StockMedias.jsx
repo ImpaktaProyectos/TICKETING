@@ -3,7 +3,7 @@
 // Sirve sobre todo para las fiestas sin tickets: son cifras orientativas, con las medidas y los precios que se pongan aquí.
 import React, { useMemo, useState } from "react";
 import { money, parseImporte, C, Icon, Seg, Head, Sheet, Field, MoneyInput } from "./ui";
-import { num, uniTxt, mediasNoche, posibleVenta, COPA, SACO_HIELO_KG } from "./stockModelo";
+import { num, uniTxt, mediasNoche, posibleVenta, COPA, VASOS, BOTELLIN_MAX } from "./stockModelo";
 
 export const Dato = ({ l, v, c, sub }) => <div style={{ padding: "9px 11px", borderRadius: 12, background: "var(--surface2)", border: "1px solid var(--line)", minWidth: 0 }}><div style={{ fontSize: 12, color: "var(--muted)", fontWeight: 800, textTransform: "uppercase", letterSpacing: .8 }}>{l}</div><div style={{ fontWeight: 900, fontSize: 17, marginTop: 2, color: c || "var(--text)", whiteSpace: "nowrap" }}>{v}</div>{sub && <div style={{ fontSize: 12, color: "var(--muted)" }}>{sub}</div>}</div>;
 
@@ -12,6 +12,11 @@ const eur0 = (v) => `${num(v, 0)} €`;
 // Medidas y precios de esta fiesta; si aún no se han puesto, los últimos que se guardaron
 export const mediaCfg = (cfg, evId) => { const g = cfg.mediaEv?.[evId] || cfg.media || {}; return { medidas: { ...COPA, ...(g.medidas || {}) }, precios: g.precios || {} }; };
 
+const tam = (ml) => ml >= 1000 ? `${num(ml / 1000)} L` : ml % 10 ? `${num(ml)} ml` : `${num(ml / 10)} cl`;
+// «botellines», «latas», «botellas de 2 L»: el formato que hubo en esta fiesta
+export const nombreGrupo = (g) => g.peq ? (g.unidad === "lata" ? "latas" : g.unidad === "botella" ? "botellines" : g.unidades.includes("lata") ? "botellines o latas" : "botellines") : `${uniTxt(g.unidad, 2)} de ${tam(g.ml)}`;
+// En cajas, como se cuentan en el almacén: «16 cajas de 24 y 16 sueltos»
+const enCajas = (q, pc) => { const c = Math.floor(q / pc + 1e-9), s = Math.round((q - c * pc) * 100) / 100; return [c > 0 ? `${n0(c)} ${c === 1 ? "caja" : "cajas"} de ${pc}` : "", s > 0 ? `${num(s)} ${s === 1 ? "unidad suelta" : "unidades sueltas"}` : ""].filter(Boolean).join(" y "); };
 const NOMBRES_NO_BARRA = /taquilla|entrada|puerta|ropero|guardarropa|parking/i;
 const grande = (isMobile) => ({ fontSize: isMobile ? 34 : 42, fontWeight: 900, letterSpacing: "-.02em", lineHeight: 1.05 });
 const nota = { fontSize: 12.5, color: "var(--muted)", lineHeight: 1.5, marginTop: 10 };
@@ -29,6 +34,7 @@ export function MediasNoche({ ev, filas, coste, conIva = true, cfg, ajustes, onG
   };
   const que = (t) => t.como === "chupito" ? (t.uds === 1 ? "chupito" : "chupitos") : t.como === "vino" ? (t.uds === 1 ? "copa de vino" : "copas de vino") : (t.uds === 1 ? "copa" : "copas");
   const R = M.refresco, H = M.hielo;
+  const hayPeq = R.lineas.some(l => l.a.ml <= BOTELLIN_MAX), hayGrande = R.lineas.some(l => l.a.ml > BOTELLIN_MAX);
   const barras = cajas.filter(c => !NOMBRES_NO_BARRA.test(c.nombre || ""));
   const cobrado = barras.reduce((t, c) => t + c.recaudado, 0);
   const dif = V.venta ? cobrado - V.venta.media : 0;
@@ -52,6 +58,8 @@ export function MediasNoche({ ev, filas, coste, conIva = true, cfg, ajustes, onG
             <span style={{ textAlign: "right", flexShrink: 0 }}><b>{num(t.botellas)} {t.botellas === 1 ? "botella" : "botellas"}</b><span style={{ color: "var(--muted)", fontWeight: 600 }}> · ≈ {n0(t.uds)} {que(t)}</span></span>
           </div>))}
       </div>}
+      {M.tamanos.length > 0 && <div style={nota}>Según el tamaño de cada botella: {M.tamanos.map(g => `${num(g.botellas)} de ${tam(g.ml)}`).join(" · ")}. {M.mlCopas > 0 && `De una de ${tam(M.tamanos[0].ml)} salen ${num(M.tamanos[0].copasBotella, 1)} copas${M.tamanos.length > 1 ? ` y de una de ${tam(M.tamanos[M.tamanos.length - 1].ml)}, ${num(M.tamanos[M.tamanos.length - 1].copasBotella, 1)}` : ""}.`}</div>}
+      {M.sinTamano.length > 0 && <div style={{ fontSize: 12.5, color: "var(--amber)", fontWeight: 700, marginTop: 8 }}>Sin tamaño puesto (contadas como 70 cl): {M.sinTamano.map(a => a.nombre).join(", ")}. Ponlo en el catálogo para que sea exacto.</div>}
       {M.rotas > 0 && <div style={nota}>{num(M.rotas)} {M.rotas === 1 ? "botella rota" : "botellas rotas"} (merma): {M.rotas === 1 ? "cuenta" : "cuentan"} como consumo, pero no como copas.</div>}
       {M.sinContar.length > 0 && <div style={{ fontSize: 12.5, color: "var(--amber)", fontWeight: 700, marginTop: 8 }}>Sin contar (no entran en la cuenta): {M.sinContar.map(a => a.nombre).join(", ")}</div>}
       {M.negativos.length > 0 && <div style={{ fontSize: 12.5, color: "var(--red)", fontWeight: 700, marginTop: 6 }}>Quedan más de los que entraron (revisa el recuento): {M.negativos.map(a => a.nombre).join(", ")}</div>}
@@ -62,22 +70,31 @@ export function MediasNoche({ ev, filas, coste, conIva = true, cfg, ajustes, onG
       <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 10 }}>
         <div style={{ border: "1px solid var(--line)", borderRadius: 14, padding: 14, minWidth: 0 }}>
           <div style={C.label}>Refresco</div>
-          <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}><span style={grande(isMobile)}>≈ {n0(R.litros)} L</span><span style={{ fontSize: 13, color: "var(--muted)" }}>entre {n0(R.min)} y {n0(R.max)}</span></div>
-          <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 6 }}>Son {n0(Math.ceil(R.litros * 1000 / 200))} botellines de 200 ml o {n0(Math.ceil(R.litros / 2))} botellas de 2 L.</div>
-          <div style={{ ...C.row, marginTop: 8, fontSize: 14 }}><span style={{ fontWeight: 700 }}>Gastado según el recuento{filas.some(f => f.a.familia === "energetica" && f.consumo > 0) && <span style={{ fontWeight: 500, color: "var(--muted)" }}> (con energéticas)</span>}</span><b style={{ flexShrink: 0 }}>{R.real == null ? "Sin datos" : `${n1(R.real)} L`}</b></div>
-          {R.veredicto && <div style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: 13, lineHeight: 1.45, fontWeight: 700, color: R.veredicto === "cuadra" ? "var(--green)" : "var(--amber)" }}>
+          {R.grupos.map((g, i) => <div key={g.k} style={{ marginTop: i ? 10 : 0 }}>
+            <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}><span style={grande(isMobile)}>≈ {n0(g.toca)}</span><span style={{ fontSize: 16, fontWeight: 800 }}>{nombreGrupo(g)}</span><span style={{ fontSize: 13, color: "var(--muted)" }}>entre {n0(g.min)} y {n0(g.max)}</span></div>
+            {g.porCaja > 1 && <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 4 }}>Son {enCajas(g.toca, g.porCaja)}.</div>}
+          </div>)}
+          {R.grupos.length > 1 && <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 6 }}>Entre todos los formatos, repartidos según {R.repartoReal ? "lo que se ha gastado de cada uno" : "lo que entró de cada uno"}.</div>}
+          {R.lineas.length > 0 && <div style={{ marginTop: 12 }}>
+            <div style={C.label}>Gastado según el recuento</div>
+            {R.lineas.map(l => <div key={l.a.id} style={{ ...C.row, gap: 10, fontSize: 14 }}>
+              <span style={{ minWidth: 0 }}><b style={{ display: "block" }}>{l.a.nombre}</b><span style={{ fontSize: 12.5, color: "var(--muted)" }}>{tam(l.a.ml)}{l.uds > 0 && l.a.porCaja > 1 ? ` · ${enCajas(l.uds, l.a.porCaja)}` : ""}</span></span>
+              <b style={{ flexShrink: 0, color: l.uds == null ? "var(--amber)" : "var(--text)" }}>{l.uds == null ? "Sin contar" : num(l.uds)}</b></div>)}
+          </div>}
+          {R.veredicto && <div style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: 13, lineHeight: 1.45, fontWeight: 700, marginTop: 8, color: R.veredicto === "cuadra" ? "var(--green)" : "var(--amber)" }}>
             <Icon n={R.veredicto === "cuadra" ? "check" : "alert"} s={16} w={2.4} style={{ flexShrink: 0, marginTop: 1 }} />
-            <span>{R.veredicto === "cuadra" ? "Cuadra con las copas." : R.veredicto === "menos" ? `Se ha gastado menos refresco del normal: da para unas ${n0(R.copas)} copas. Puede ser por copas muy cargadas de alcohol, copas solas o refrescos sin apuntar.` : `Se ha gastado más refresco del normal: da para unas ${n0(R.copas)} copas. Puede ser por refrescos servidos solos o copas cortas de alcohol.`}</span></div>}
-          {!R.veredicto && <div style={{ fontSize: 12.5, color: "var(--amber)", fontWeight: 700 }}>{!R.hay ? "No hay refrescos en el stock de esta fiesta: no se puede comparar." : R.sinContar.length ? `Falta contar: ${R.sinContar.map(a => a.nombre).join(", ")}.` : "Se compara cuando todo el alcohol esté contado."}</div>}
+            <span>{`Ese refresco da para ≈ ${n0(R.copas)} copas y por el alcohol salen ≈ ${n0(M.copas)}. `}{R.veredicto === "cuadra" ? "Cuadra." : R.veredicto === "menos" ? "Se ha gastado menos refresco del normal: puede ser por copas muy cargadas, copas solas o refrescos sin apuntar." : "Se ha gastado más refresco del normal: puede ser por refrescos o energéticas servidos solos, o por copas cortas de alcohol."}</span></div>}
+          {R.alcoholPorCopa >= 25 && R.alcoholPorCopa <= 120 && <div style={{ ...C.row, gap: 10, marginTop: 8, fontSize: 14 }}><span style={{ minWidth: 0, fontWeight: 700 }}>Alcohol por copa, de media<span style={{ display: "block", fontSize: 12.5, fontWeight: 500, color: "var(--muted)" }}>Si todo el refresco fue a copas</span></span><b style={{ flexShrink: 0 }}>≈ {n0(R.alcoholPorCopa)} ml</b></div>}
+          {!R.veredicto && <div style={{ fontSize: 12.5, color: "var(--amber)", fontWeight: 700, marginTop: 8 }}>{!R.hay ? "No hay refrescos en el stock de esta fiesta: apúntalos y saldrá cuánto tocaba, en su formato." : R.sinMl.length ? `Pon el tamaño en el catálogo: ${R.sinMl.map(a => a.nombre).join(", ")}.` : R.sinContar.length ? "Cuenta los refrescos que faltan para ver si cuadra con las copas." : "Se compara cuando todo el alcohol esté contado."}</div>}
         </div>
         <div style={{ border: "1px solid var(--line)", borderRadius: 14, padding: 14, minWidth: 0 }}>
           <div style={C.label}>Hielo</div>
-          <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}><span style={grande(isMobile)}>≈ {n0(H.compra)} kg</span><span style={{ fontSize: 13, color: "var(--muted)" }}>{n0(H.sacos)} {H.sacos === 1 ? "saco" : "sacos"} de {SACO_HIELO_KG} kg</span></div>
+          <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}><span style={grande(isMobile)}>≈ {n0(H.compra)} kg</span><span style={{ fontSize: 13, color: "var(--muted)" }}>{n0(H.sacos)} {H.sacos === 1 ? "saco" : "sacos"} de {medidas.sacoKg} kg</span></div>
           <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 6 }}>{n0(H.cubitos)} hielos en los vasos ({n1(H.kg)} kg) más un 25 % que se derrite en las cubiteras.</div>
           {H.apuntado.map(x => <div key={x.a.id} style={{ ...C.row, marginTop: 8, fontSize: 14 }}><span style={{ fontWeight: 700 }}>Gastado según el recuento</span><b style={{ flexShrink: 0 }}>{num(x.q)} {/saco/i.test(x.a.nombre) ? (x.q === 1 ? "saco" : "sacos") : uniTxt(x.a.unidad, x.q)}</b></div>)}
         </div>
       </div>
-      <div style={nota}>Copa normal de discoteca o festival: <b style={{ color: "var(--text)" }}>{medidas.copaMl} ml de alcohol, {medidas.refrescoMl} ml de refresco y {medidas.hielos} hielos</b>. Los chupitos no llevan refresco ni hielo.</div>
+      <div style={nota}>Copa normal de discoteca o festival: <b style={{ color: "var(--text)" }}>{medidas.copaMl} ml de alcohol, {[hayPeq || !hayGrande ? (medidas.copasBotellin === 1 ? "1 botellín o lata" : "medio botellín o lata") : "", hayGrande ? `${medidas.refrescoMl} ml de refresco de botella grande` : ""].filter(Boolean).join(" o ")} y {medidas.hielos} {medidas.hielos === 1 ? "hielo" : "hielos"}</b>. Los chupitos no llevan refresco ni hielo.</div>
       <button onClick={() => setEditar("medidas")} style={{ ...C.btnSm, minHeight: 44, marginTop: 10 }}><Icon n="edit" s={14} />Cambiar las medidas de la copa</button>
     </section>}
 
@@ -109,22 +126,26 @@ export function MediasNoche({ ev, filas, coste, conIva = true, cfg, ajustes, onG
       </>}
     </section>}
 
-    {editar === "medidas" && <MedidasSheet medidas={medidas} busy={busy} onClose={() => setEditar(null)} onSave={(m) => guardar({ medidas: m })} />}
+    {editar === "medidas" && <MedidasSheet medidas={medidas} hayPeq={hayPeq} hayGrande={hayGrande} busy={busy} onClose={() => setEditar(null)} onSave={(m) => guardar({ medidas: m })} />}
     {editar === "precios" && <PreciosSheet lineas={V.lineas} precios={precios} busy={busy} onClose={() => setEditar(null)} onSave={(p) => guardar({ precios: { ...precios, ...p } })} />}
   </>);
 }
 
-function MedidasSheet({ medidas, busy, onClose, onSave }) {
+function MedidasSheet({ medidas, hayPeq, hayGrande, busy, onClose, onSave }) {
   const [m, setM] = useState(medidas);
   const fila = (l, k, vals, t) => <Field l={l}><Seg full size="sm" valor={String(m[k])} onChange={(v) => setM(x => ({ ...x, [k]: Number(v) }))} opciones={vals.map(v => ({ k: String(v), t: t(v) }))} /></Field>;
   const ml = (v) => `${v} ml`;
+  const vaso = VASOS.find(v => v.refrescoMl === m.refrescoMl && v.hielos === m.hielos);
   return (
     <Sheet title="Medidas de la copa" onClose={onClose} footer={<button disabled={busy} onClick={() => onSave(m)} style={{ ...C.btnPrimary, width: "100%", minHeight: 52, fontSize: 16 }}>{busy ? "Guardando…" : "Guardar"}</button>}>
       <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 12 }}>Valen para esta fiesta y serán las de partida en la siguiente. Solo cambian las cifras orientativas, nunca el stock ni lo que se paga.</div>
+      <Field l="Vaso"><Seg full size="sm" valor={vaso?.k || ""} onChange={(k) => { const v = VASOS.find(x => x.k === k); setM(x => ({ ...x, refrescoMl: v.refrescoMl, hielos: v.hielos })); }} opciones={VASOS.map(v => ({ k: v.k, t: v.t }))} /></Field>
       {fila("Alcohol por copa", "copaMl", [40, 50, 60, 70, 80], ml)}
-      {fila("Refresco por copa", "refrescoMl", [150, 200, 237, 250], ml)}
-      {fila("Hielos por copa", "hielos", [1, 2, 3, 4], (v) => String(v))}
+      {(hayPeq || !hayGrande) && fila("Botellines o latas", "copasBotellin", [1, 2], (v) => v === 1 ? "1 por copa" : "1 para 2 copas")}
+      {hayGrande && fila("Refresco por copa (de botella grande)", "refrescoMl", [150, 200, 250], ml)}
+      {fila("Hielos por copa", "hielos", [1, 2, 3, 4, 5], (v) => String(v))}
       {fila("Tamaño del hielo", "hieloG", [25, 40, 60], (v) => ({ 25: "Pequeño", 40: "Normal", 60: "Grande" })[v])}
+      {fila("Kilos de cada saco de hielo", "sacoKg", [2, 5, 10, 20], (v) => `${v} kg`)}
       {fila("Alcohol por chupito", "chupitoMl", [25, 30, 35, 40], ml)}
     </Sheet>
   );

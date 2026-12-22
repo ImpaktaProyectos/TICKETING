@@ -261,7 +261,7 @@ ok("medias de la noche: refresco, hielo y posible ganancia, sin contar lo roto n
   const filas = [f("Ron Barceló 70 cl", "destilado", 700, 13, { merma: 1, interno: 2 }), f("Coca-Cola 200 ml", "refresco", 200, 140), f("Agua 33 cl", "agua", 330, 50), f("Hielo (saco)", "otros", null, 8)];
   const m = S.mediasNoche(filas);
   assert.equal(m.botellas, 13); assert.equal(m.copas, 140); assert.equal(m.cobrar.copas[0], 117);   // 12 servidas; 10 cobradas
-  assert.equal(m.refresco.litros, 28); assert.equal(m.refresco.real, 28); assert.equal(m.refresco.veredicto, "cuadra");
+  assert.equal(m.refresco.grupos[0].toca, 140); assert.equal(m.refresco.copas, 140); assert.equal(m.refresco.veredicto, "cuadra");
   assert.deepEqual([m.hielo.cubitos, m.hielo.kg, m.hielo.compra, m.hielo.sacos], [280, 11.2, 14, 7]);
   assert.equal(m.hielo.apuntado[0].q, 8);
   const v = S.posibleVenta(m, filas, { copa: 8, agua: 3 }, 200);
@@ -269,8 +269,30 @@ ok("medias de la noche: refresco, hielo y posible ganancia, sin contar lo roto n
   assert.equal(v.venta.min, 100 * 8 + 150); assert.equal(v.venta.max, 140 * 8 + 150);
   assert.equal(S.posibleVenta(m, filas, {}, 200).venta, null);
   assert.deepEqual(S.posibleVenta(m, filas, { copa: 8 }, 0).sinPrecio.map(l => l.k), ["agua"]);
-  const falta = S.mediasNoche([...filas, f("Fanta 200 ml", "refresco", 200, null, { final: null })]);
+  const falta = S.mediasNoche([...filas, f("Fanta 200 ml", "refresco", 200, null, { final: null, entro: 24 })]);
   assert.equal(falta.refresco.veredicto, null);   // con algo sin contar no se compara
+});
+
+ok("medias en el formato real de la fiesta: botellín, botella grande, mezcla y botellas de alcohol de distinto tamaño", () => {
+  const f = (nombre, familia, ml, entro, final, o = {}) => ({ a: { id: nombre, nombre, familia, ml, unidad: "botella", porCaja: 1, ...o }, entro, devuelto: 0, final, consumo: final == null ? null : entro - final, merma: 0, interno: 0 });
+  const ron = f("Ron 70 cl", "destilado", 700, 12, 0), larios = f("Ginebra Larios 1 L", "destilado", 1000, 6, 0);   // 8400 + 6000 ml = 240 copas
+  const c237 = f("Coca-Cola 237 ml", "refresco", 237, 288, 144, { porCaja: 24 }), s200 = f("Sprite 200 ml", "refresco", 200, 216, 120, { porCaja: 24 });
+  const m = S.mediasNoche([ron, larios, c237, s200]);
+  assert.equal(m.copas, 240); assert.deepEqual(m.tamanos.map(t => [t.ml, t.botellas, t.copasBotella]), [[700, 12, 11.7], [1000, 6, 16.7]]);
+  assert.equal(m.refresco.grupos.length, 1);   // solo botellines: nada de botellas de 2 L
+  assert.deepEqual([m.refresco.grupos[0].toca, m.refresco.grupos[0].porCaja, m.refresco.copas, m.refresco.alcoholPorCopa], [240, 24, 240, 60]);
+  assert.equal(S.mediasNoche([ron, larios, c237, s200], { copasBotellin: 2 }).refresco.grupos[0].toca, 120);
+  const g = S.mediasNoche([ron, larios, f("Cola 2 L", "refresco", 2000, 40, 16, { porCaja: 6 })]);
+  assert.deepEqual([g.refresco.grupos.length, g.refresco.grupos[0].ml, g.refresco.grupos[0].toca, g.refresco.copas], [1, 2000, 24, 240]);
+  // Mitad y mitad: 120 botellines y 12 botellas de 2 L (120 copas cada uno)
+  const x = S.mediasNoche([ron, larios, f("Coca-Cola 237 ml", "refresco", 237, 144, 24, { porCaja: 24 }), f("Cola 2 L", "refresco", 2000, 20, 8, { porCaja: 6 })]);
+  assert.deepEqual(x.refresco.grupos.map(k => [k.k, k.toca]), [["botellin", 120], ["botella-2000", 12]]);
+  // Sin contar: se reparte por lo que entró y no se da veredicto
+  const n = S.mediasNoche([ron, larios, f("Coca-Cola 237 ml", "refresco", 237, 288, null, { porCaja: 24 })]);
+  assert.deepEqual([n.refresco.grupos[0].toca, n.refresco.veredicto, n.refresco.copas, n.refresco.repartoReal], [240, null, null, false]);
+  assert.equal(S.mediasNoche([ron]).refresco.hay, false);
+  assert.equal(S.mediasNoche([ron, f("Refresco", "refresco", null, 24, 0)]).refresco.sinMl.length, 1);
+  assert.equal(S.mediasNoche([ron, larios], { sacoKg: 10 }).hielo.sacos, 3);   // 24 kg
 });
 
 console.log(`\n${n} pruebas de stock correctas`);
