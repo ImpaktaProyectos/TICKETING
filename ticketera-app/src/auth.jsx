@@ -1,3 +1,4 @@
+import { alSalir } from "./avisos/movil";
 import { confirmar } from "./confirmar";
 import React, { useState, useEffect, useRef } from "react";
 import { supabase } from "./supabase";
@@ -61,6 +62,7 @@ export const logout = async () => {
   const n = pendingCount();
   if (n > 0 && !await confirmar(`Hay ${n} operaciones de esta cuenta SIN SUBIR a la nube. Se quedarán guardadas en este equipo y subirán cuando vuelvas a entrar con esta misma cuenta. ¿Cerrar sesión igualmente?`)) return;
   // Al salir se borra de este equipo la copia de los datos de la cuenta (lo pendiente de subir se conserva)
+  await alSalir();   // este móvil deja de recibir los avisos de la cuenta
   limpiarCopiaLocal();
   return supabase.auth.signOut();
 };

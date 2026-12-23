@@ -12,6 +12,7 @@ import { useAcceso, puede, avisoNuevoEvento, avisoNuevaBarra, hoyLocal, diasRest
 import { Suscripcion } from "./Suscripcion";
 import { TuCuenta } from "./TuCuenta";
 import { Capa } from "./Capa";
+import { repasar as repasarAvisos } from "./avisos/movil";
 import { IconoProducto, SelectorIcono } from "./iconosProducto";
 import { Escaparate } from "./Escaparate";
 const AdminPlataforma = lazy(() => import("./AdminPlataforma"));
@@ -38,6 +39,8 @@ const conexionLenta = () => { const c = typeof navigator !== "undefined" ? navig
 export function precargarCRM() { if (conexionLenta() || (typeof navigator !== "undefined" && navigator.onLine === false)) return; cargarCRM().catch(() => {}); }
 const CRM = lazy(cargarCRM);
 // Validador de tickets con QR (cámara): solo se descarga en el móvil que valida
+const AvisosHoja = lazy(() => import("./avisos/Avisos").then(m => ({ default: m.AvisosHoja })));
+const InvitarAvisos = lazy(() => import("./avisos/Avisos").then(m => ({ default: m.InvitarAvisos })));
 const Validador = lazy(() => import("./qr/Validador.jsx"));
 
 /* ============================================================================
@@ -69,7 +72,7 @@ const fechaHora = (v) => { if (!v) return ""; const d = new Date(v); if (isNaN(d
 // Movimientos de caja: "gasto" = dinero que sale del cajón · "entrada" = cambio que se añade
 const isEntrada = (g) => g && g.tipo === "entrada";
 const sumMov = (arr, tipo) => round2((arr || []).filter(g => !g.voided && (tipo === "entrada" ? isEntrada(g) : !isEntrada(g))).reduce((t, g) => t + g.importe, 0));
-const APP_VERSION = "2026.12.22e";   // súbela al publicar cambios para verificar la actualización
+const APP_VERSION = "2026.12.23a";   // súbela al publicar cambios para verificar la actualización
 globalThis.TIXFAST_VERSION = APP_VERSION;
 
 // Detecta pantalla pequeña (móvil) para adaptar el layout
@@ -1124,6 +1127,25 @@ export default function App() {
   ) : null;
   const exitToLogin = () => { setRole(null); setView("pos"); setAppMode("tpv"); };
   const inCRM = role === "admin" && appMode === "crm";
+  // Avisos en el móvil: al tocar uno se abre su evento. Un cajero que está vendiendo no se mueve de su barra.
+  const [avisosAbierto, setAvisosAbierto] = useState(false);
+  const [avisoTocado, setAvisoTocado] = useState(() => { const q = new URLSearchParams(window.location.search); return q.get("aviso") ? { ir: q.get("aviso"), evento: q.get("evento") } : null; });
+  useEffect(() => {
+    repasarAvisos();
+    const q = new URLSearchParams(window.location.search);
+    if (q.get("aviso")) { q.delete("aviso"); q.delete("evento"); try { window.history.replaceState(null, "", window.location.pathname + (q.toString() ? `?${q}` : "")); } catch {} }
+    const f = (e) => { if (e.data?.tipo !== "aviso") return; const x = new URLSearchParams(e.data.url || ""); setAvisoTocado({ ir: x.get("aviso"), evento: x.get("evento") }); };
+    navigator.serviceWorker?.addEventListener("message", f);
+    return () => navigator.serviceWorker?.removeEventListener("message", f);
+  }, []);
+  useEffect(() => {
+    if (!avisoTocado) return;
+    if (role === "cajero" || role === "validador") { setAvisoTocado(null); return; }
+    if (avisoTocado.evento && !state.events.some(e => e.id === avisoTocado.evento)) return;   // aún se están cargando los eventos
+    if (avisoTocado.evento && avisoTocado.evento !== state.currentEventId) dispatch({ type: "SELECT_EVENT", id: avisoTocado.evento });
+    if (role && avisoTocado.ir === "reservados" && appMode !== "crm") setView("reservados");
+    setAvisoTocado(null);
+  }, [avisoTocado, state.events, role]);
   const isPriv = role === "admin" || role === "supervisor";
   const allNav = [
     { id: "pos", label: "TPV", icon: "pos", roles: ["admin", "supervisor"] },
@@ -1283,6 +1305,7 @@ export default function App() {
               <select value={punto.id} onChange={e => dispatch({ type: "SET_PUNTO", id: e.target.value })} style={{ ...S.select, fontSize: 16 }}>{activePuntos.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
               <div style={{ display: "flex", gap: 6, margin: "10px 0 12px" }}><OnlinePill /><PrinterPill /></div>
               <div style={S.sideDivider} />
+              {role === "admin" && <MenuRow icon="bell" label="Avisos en el móvil" onClick={() => setAvisosAbierto(true)} />}
               <MenuRow icon="printer" label="Ticket de prueba" onClick={testPrint} />
               <MenuRow icon="swap" label="Cambiar de rol" onClick={exitToLogin} />
               <MenuRow icon="logout" label="Cerrar sesión" onClick={() => logout()} tone="danger" />
@@ -1311,6 +1334,11 @@ export default function App() {
         </div>
       ))}
 
+      {/* ===== Avisos en el móvil (solo admin) ===== */}
+      {role === "admin" && <Suspense fallback={null}>
+        {avisosAbierto ? <AvisosHoja ev={ev} events={state.events} flash={flash} onCerrar={() => setAvisosAbierto(false)} /> : <InvitarAvisos flash={flash} />}
+      </Suspense>}
+
       {/* ===== Menú móvil (hoja inferior) ===== */}
       {isMobile && menuOpen && (
         <div data-libre style={S.sheetWrap} onClick={() => setMenuOpen(false)}>
@@ -1334,6 +1362,7 @@ export default function App() {
             )}
             <div style={{ display: "flex", gap: 8, marginBottom: 14 }}><OnlinePill /><PrinterPill /></div>
             <div className="menu-group" style={S.menuGroup}>
+              {role === "admin" && <MenuRow big icon="bell" label="Avisos en el móvil" onClick={() => { setMenuOpen(false); setAvisosAbierto(true); }} right={<span style={{ color: "var(--muted)" }}><Ic n="chev" s={16} /></span>} />}
               <MenuRow big icon="printer" label="Ticket de prueba" onClick={() => { setMenuOpen(false); testPrint(); }} right={<span style={{ color: "var(--muted)" }}><Ic n="chev" s={16} /></span>} />
               <MenuRow big icon="refresh" label="Buscar actualización" onClick={async () => { if (!navigator.onLine || !(await fetch("/manifest.webmanifest", { cache: "no-store" }).then(r => r.ok).catch(() => false))) { flash("Sin internet: no se puede actualizar ahora (la app sigue funcionando)", "warn"); return; } try { const rs = await navigator.serviceWorker?.getRegistrations?.() || []; for (const r of rs) await r.unregister(); const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } catch {} window.location.reload(true); }} right={<span style={{ color: "var(--muted)" }}><Ic n="chev" s={16} /></span>} />
             </div>
@@ -1546,6 +1575,7 @@ function SortableList({ items, onReorder, renderRow }) {
 
 /* ---------------------- Iconos de interfaz (línea, estilo TIXFAST) ---------------------- */
 const IC = {
+  bell: "M18 9a6 6 0 1 0-12 0c0 6-2.5 7.5-2.5 7.5h17S18 15 18 9M10 20a2.2 2.2 0 0 0 4 0",
   pos: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
   template: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3",
   config: "M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4a2 2 0 1 0 0 4a2 2 0 1 0 0-4M9 10a2 2 0 1 0 0 4a2 2 0 1 0 0-4M17 16a2 2 0 1 0 0 4a2 2 0 1 0 0-4",

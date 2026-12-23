@@ -87,3 +87,25 @@ self.addEventListener("fetch", (e) => {
     }
   })());
 });
+
+/* ===== Avisos en el móvil =====
+   Siempre se enseña algo al recibirlos: el iPhone retira el permiso a las webs que reciben avisos «en silencio». */
+self.addEventListener("push", (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch {}
+  e.waitUntil(self.registration.showNotification(d.titulo || "TIXFAST", {
+    body: d.texto || "", icon: "/icon-192.png", badge: "/insignia-96.png", tag: d.id || undefined, lang: "es", data: { url: d.url || "/" },
+  }));
+});
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const url = new URL((e.notification.data && e.notification.data.url) || "/", self.location.origin);
+  if (url.origin !== self.location.origin) return;
+  e.waitUntil((async () => {
+    const abiertas = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    // Solo la app (no una página de venta abierta en otra pestaña). No se recarga: puede haber una venta a medias.
+    const app = abiertas.find(c => new URL(c.url).pathname === "/");
+    if (app) { app.postMessage({ tipo: "aviso", url: url.search }); try { return await app.focus(); } catch { return; } }
+    return self.clients.openWindow(url.href);
+  })());
+});

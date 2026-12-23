@@ -8,6 +8,7 @@ import { Switch } from "./Ingresos";
 import { useAcceso, bloqueada } from "../cuenta";
 import { TuCuenta } from "../TuCuenta";
 import { Escaparate } from "../Escaparate";
+import { AvisosPanel } from "../avisos/Avisos";
 
 const pctTxt = (v) => String(r2(v || 0)).replace(".", ",");
 const ESTADO_CX = {
@@ -29,7 +30,7 @@ const MAIL_FV = (() => {
   return `mailto:integrations@fourvenues.com?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(cuerpo)}`;
 })();
 
-export function Ajustes({ ev, events, ajustes, conexion, vinculos, busy, seccion, setSeccion, preview, onGuardarAjustes, onRenombrar, onGuardarClave, onProbar, onDesconectar, onCargarEventos, onVincular, onDesvincular, onSync, onImportar, onVolver }) {
+export function Ajustes({ flash, ev, events, ajustes, conexion, vinculos, busy, seccion, setSeccion, preview, onGuardarAjustes, onRenombrar, onGuardarClave, onProbar, onDesconectar, onCargarEventos, onVincular, onDesvincular, onSync, onImportar, onVolver }) {
   const isMobile = useIsMobile();
   const acc = useAcceso();
   return (
@@ -42,11 +43,13 @@ export function Ajustes({ ev, events, ajustes, conexion, vinculos, busy, seccion
         { k: "conexiones", t: isMobile ? "Ticketera" : "Conexión con ticketera", i: isMobile ? null : "link" },
         { k: "categorias", t: "Categorías", i: isMobile ? null : "pos" },
         { k: "fiscal", t: isMobile ? "Comisión e IVA" : "Comisiones e IVA", i: isMobile ? null : "percent" },
+        { k: "avisos", t: isMobile ? "Avisos" : "Avisos en el móvil", i: isMobile ? null : "bell" },
         { k: "cuenta", t: isMobile ? "Cuenta" : "Tu cuenta", i: isMobile ? null : "shield" },
       ]} />
       {seccion === "conexiones" && <Escaparate activo={bloqueada(acc, "conexiones")} funcion="conexiones"><Conexiones {...{ ev, events, conexion, vinculos, busy, onGuardarClave, onProbar, onDesconectar, onCargarEventos, onVincular, onDesvincular, onSync, onImportar }} /></Escaparate>}
       {seccion === "categorias" && <Escaparate activo={bloqueada(acc, "crm")} funcion="crm"><Categorias ajustes={ajustes} busy={busy} onGuardar={onGuardarAjustes} onRenombrar={onRenombrar} /></Escaparate>}
       {seccion === "fiscal" && <Escaparate activo={bloqueada(acc, "crm")} funcion="crm"><Fiscal ajustes={ajustes} busy={busy} preview={preview} ev={ev} onGuardar={onGuardarAjustes} /></Escaparate>}
+      {seccion === "avisos" && <AvisosPanel ev={ev} events={events} flash={flash} />}
       {seccion === "cuenta" && <Cuenta />}
     </div>
   );

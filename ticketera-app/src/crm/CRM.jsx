@@ -302,7 +302,7 @@ export default function CRM({ events, sales, gastosCaja: gastosCajaTPV = [], clo
               onMarcarPagado={(socioId, v) => run(() => crm.actualizarLiquidacion(ev.id, { ...data.liquidacion.datos, filas: data.liquidacion.datos.filas.map(f => f.socioId === socioId ? { ...f, pagado: v } : f) }), v ? "Marcado como hecho" : "Desmarcado")} />
           )}
           {data && tab === "ajustes" && (
-            <Ajustes ev={ev} events={events} ajustes={data.ajustes || {}} conexion={data.conexion} vinculos={data.vinculos || []} busy={busy || sincronizando}
+            <Ajustes flash={flash} ev={ev} events={events} ajustes={data.ajustes || {}} conexion={data.conexion} vinculos={data.vinculos || []} busy={busy || sincronizando}
               seccion={ajSeccion} setSeccion={setAjSeccion} preview={fiscal} onVolver={() => setTab(volverA)}
               onGuardarAjustes={(datos) => run(() => crm.saveAjustes(datos), "Ajustes guardados")}
               onRenombrar={(ambito, viejo, nuevo) => run(() => crm.renombrarCategoria(ambito, viejo, nuevo))}
