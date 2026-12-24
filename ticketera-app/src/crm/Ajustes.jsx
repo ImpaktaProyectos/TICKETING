@@ -146,7 +146,7 @@ function Conexiones({ ev, events, conexion, vinculos, busy, onGuardarClave, onPr
 
     <section style={C.panel}>
       <Head i="upload" t="Importar desde CSV" sub="Para cualquier ticketera: exporta las ventas en CSV y súbelas a este evento. Si lo vuelves a importar, se actualiza (no se duplica)." />
-      <button onClick={onImportar} style={C.btnGhost}><Icon n="upload" s={16} />Importar CSV en {ev.name}</button>
+      <button onClick={onImportar} style={{ ...C.btnGhost, maxWidth: "100%", minWidth: 0 }}><Icon n="upload" s={16} style={{ flexShrink: 0 }} /><span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>Importar CSV en {ev.name}</span></button>
     </section>
 
     {vinc && <VincularSheet evento={vinc} busy={busy} onCargar={onCargarEventos} onClose={() => setVinc(null)} onVincular={async (id, nombre) => { const ok = await onVincular(vinc.id, id, nombre); if (ok) setVinc(null); }} />}

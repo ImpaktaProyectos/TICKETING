@@ -235,7 +235,7 @@ export default function CRM({ events, sales, gastosCaja: gastosCajaTPV = [], clo
           </header>
         )}
 
-      <main key={tab} className="tx-vista" style={{ flex: 1, minHeight: 0, overflow: "auto", padding: isMobile ? "14px 12px" : "26px 34px 40px", ...(isMobile ? { paddingBottom: HUECO_NAV } : {}), WebkitOverflowScrolling: "touch" }}>
+      <main key={tab} className="tx-vista" style={{ flex: 1, minHeight: 0, overflowX: "hidden", overflowY: "auto", padding: isMobile ? "14px 12px" : "26px 34px 40px", ...(isMobile ? { paddingBottom: HUECO_NAV } : {}), WebkitOverflowScrolling: "touch" }}>
         <Escaparate activo={bloq(tab)} funcion={FUNC_TAB[tab]}>
         <div style={{ maxWidth: 1180, margin: "0 auto" }}>
           {!isMobile && (

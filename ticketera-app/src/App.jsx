@@ -76,7 +76,7 @@ const fechaHora = (v) => { if (!v) return ""; const d = new Date(v); if (isNaN(d
 // Movimientos de caja: "gasto" = dinero que sale del cajón · "entrada" = cambio que se añade
 const isEntrada = (g) => g && g.tipo === "entrada";
 const sumMov = (arr, tipo) => round2((arr || []).filter(g => !g.voided && (tipo === "entrada" ? isEntrada(g) : !isEntrada(g))).reduce((t, g) => t + g.importe, 0));
-const APP_VERSION = "2026.12.24d";   // súbela al publicar cambios para verificar la actualización
+const APP_VERSION = "2026.12.24e";   // súbela al publicar cambios para verificar la actualización
 globalThis.TIXFAST_VERSION = APP_VERSION;
 // App instalada en iPhone: medidas junto a la versión, para ver en una captura si iOS da la pantalla entera
 // (alto real / alto que da iOS / margen de arriba-abajo)
@@ -1309,7 +1309,7 @@ export default function App() {
             <select value={ev.id} aria-label="Evento" onChange={e => { setVerCaja(null); dispatch({ type: "SELECT_EVENT", id: e.target.value }); }} style={{ ...S.select, ...S.mSelect, flex: 1, minWidth: 0 }}>{ordenarEventos(state.events).map(e => <option key={e.id} value={e.id}>{e.name} · {estadoFecha(e).t.toLowerCase()}</option>)}</select>
             <button onClick={() => setMenuOpen(true)} style={S.iconBtn} aria-label="Menú"><Ic n="menu" /></button>
           </header>
-          <div key={safeView + (vista || "")} className="tx-vista" style={{ padding: 12, paddingBottom: HUECO_NAV, flex: 1, minHeight: 0, overflow: "auto", WebkitOverflowScrolling: "touch" }}>
+          <div key={safeView + (vista || "")} className="tx-vista" style={{ padding: 12, paddingBottom: HUECO_NAV, flex: 1, minHeight: 0, overflowX: "hidden", overflowY: "auto", WebkitOverflowScrolling: "touch" }}>
             {vista !== "vender" && vista !== "detalle" && avisoPin}
             {vista === "resumen" && <ResumenCajas Ic={Ic} ev={ev} puntos={activePuntos} sales={evSales} visto={vistoImportes} onVer={() => setAskImportes(true)} conectadas={imp.conectadas} onConfig={role === "admin" ? () => goNav("config") : null}
               onCaja={(id) => { dispatch({ type: "SET_PUNTO", id }); setVerCaja("detalle"); }} />}

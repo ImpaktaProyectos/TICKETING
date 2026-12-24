@@ -46,7 +46,7 @@ export function Dashboard({ ev, events, sales, gastosCaja, ajustes, onSelectEven
   return (
     <div>
       <div style={{ display: "flex", gap: 6, marginBottom: 14, flexWrap: "wrap" }}>
-        <button onClick={() => setModo("evento")} style={{ ...C.seg, padding: "10px 16px", fontSize: 14, ...(modo === "evento" ? C.segOn : {}) }}><Icon n="calendar" s={16} c="currentColor" style={{ verticalAlign: "-3px", marginRight: 6 }} />{ev.name}</button>
+        <button onClick={() => setModo("evento")} style={{ ...C.seg, padding: "10px 16px", fontSize: 14, maxWidth: "100%", minWidth: 0, ...(modo === "evento" ? C.segOn : {}) }}><Icon n="calendar" s={16} c="currentColor" style={{ flexShrink: 0 }} /><span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{ev.name}</span></button>
         <button onClick={() => setModo("todos")} style={{ ...C.seg, padding: "10px 16px", fontSize: 14, ...(modo === "todos" ? C.segOn : {}) }}><Icon n="chart" s={16} c="currentColor" style={{ verticalAlign: "-3px", marginRight: 6 }} />Todos los eventos</button>
       </div>
       {modo === "evento" && R && <VistaEvento R={R} anterior={anterior} isMobile={isMobile} ev={ev} sales={sales} online={online} onIr={onIr} onIrTPV={onIrTPV} flash={flash} onComparar={() => setEligiendo(true)} onQuitarComp={() => setComparar(null)} />}
@@ -67,7 +67,7 @@ function ResumenGrande({ R, anterior, isMobile, onComparar, onQuitarComp }) {
       <div style={{ height: 14, borderRadius: 7, background: "var(--surface2)", overflow: "hidden" }}><div style={{ width: `${Math.max(0, v) / max * 100}%`, height: "100%", borderRadius: 7, background: c }} /></div>
     </div>);
   return (
-    <section aria-label="Resultado del evento" style={{ ...C.hero, padding: isMobile ? 18 : 24, marginBottom: 14, display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: isMobile ? 18 : 32, alignItems: "center" }}>
+    <section aria-label="Resultado del evento" style={{ ...C.hero, padding: isMobile ? 18 : 24, marginBottom: 14, display: "grid", gridTemplateColumns: isMobile ? "minmax(0,1fr)" : "repeat(2,minmax(0,1fr))", gap: isMobile ? 18 : 32, alignItems: "center" }}>
       <div>
         <div style={{ fontSize: 16, fontWeight: 640, color: "var(--muted)" }}>{frase}</div>
         <div style={{ fontSize: isMobile ? 44 : 56, fontWeight: 740, letterSpacing: "-.03em", lineHeight: 1.1, marginTop: 2, color: vacio ? "var(--muted)" : gana ? "var(--green)" : "var(--red)", whiteSpace: "nowrap" }}>{money(Math.abs(b))}</div>
@@ -118,13 +118,13 @@ function VistaEvento({ R, anterior, isMobile, ev, sales, online, onIr, onIrTPV, 
       <ResumenGrande R={R} anterior={anterior} isMobile={isMobile} onComparar={onComparar} onQuitarComp={onQuitarComp} />
       <AvisosEvento R={R} anterior={anterior} ev={ev} sales={sales} online={online} onIr={onIr} onIrTPV={onIrTPV} />
       {(online.web || (online.rrpp || []).length > 0) && (
-        <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 12, marginBottom: 12 }}>
+        <div style={{ display: "grid", gridTemplateColumns: isMobile ? "minmax(0,1fr)" : "repeat(2,minmax(0,1fr))", gap: 12, marginBottom: 12 }}>
           <VentaOnline online={online} flash={flash} />
           <RankingRRPP online={online} onIr={onIr} />
         </div>
       )}
 
-      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 12, marginBottom: 12 }}>
+      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "minmax(0,1fr)" : "repeat(2,minmax(0,1fr))", gap: 12, marginBottom: 12 }}>
         <div style={C.panel}>
           <div style={{ fontWeight: 740, display: "flex", alignItems: "center", marginBottom: 10 }}><Icon n="wallet" s={17} c="var(--accent)" style={{ verticalAlign: "-3px", marginRight: 6 }} />De dónde viene el dinero</div>
           {grupos.length === 0 ? <div style={C.empty}>Sin ingresos todavía.</div> : (<>
@@ -214,7 +214,7 @@ function VistaTodos({ resumenes, periodo, setPeriodo, isMobile, onAbrir }) {
         {ranking.length > 0 && <button onClick={csv} style={C.small}>⬇ CSV</button>}
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "repeat(4,minmax(0,1fr))", gap: 10, marginBottom: 14 }}>
+      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "repeat(2,minmax(0,1fr))" : "repeat(4,minmax(0,1fr))", gap: 10, marginBottom: 14 }}>
         <Big l="Ingresos" v={money(T.ing)} />
         <Big l="Gastos" v={money(T.gas)} />
         <Big l="Resultado previsto" v={money(T.ben)} c={T.ben >= 0 ? "var(--green)" : "var(--red)"} sub={T.ing ? `Margen ${Math.round(T.ben / T.ing * 100)} %` : null} />
@@ -275,6 +275,6 @@ function GraficoMeses({ meses, porMes, isMobile }) {
   );
 }
 
-const Big = ({ l, v, c, sub }) => <div style={C.card}><div style={C.label}>{l}</div><div style={{ fontSize: 24, fontWeight: 740, color: c || "var(--text)", lineHeight: 1.1 }}>{v}</div>{sub && <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 4 }}>{sub}</div>}</div>;
+const Big = ({ l, v, c, sub }) => <div style={C.card}><div style={C.label}>{l}</div><div style={{ fontSize: "clamp(17px, 5.4vw, 24px)", fontWeight: 740, color: c || "var(--text)", lineHeight: 1.1 }}>{v}</div>{sub && <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 4 }}>{sub}</div>}</div>;
 const Fila = ({ l, v, c }) => <div style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "7px 0", borderTop: "1px solid var(--line)", fontSize: 14 }}><span style={{ color: "var(--muted)" }}>{l}</span><b style={{ color: c || "var(--text)" }}>{v}</b></div>;
 const Ley = ({ c, t, linea }) => <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><span style={{ width: linea ? 14 : 10, height: linea ? 3 : 10, borderRadius: 2, background: c }} />{t}</span>;

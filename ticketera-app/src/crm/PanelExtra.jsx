@@ -109,7 +109,7 @@ export function VentaOnline({ online, flash }) {
   return (
     <div style={C.panel}>
       <div style={{ fontWeight: 740, marginBottom: 12 }}>Página de venta</div>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 10 }}>
         <Grande i="eye" c="var(--blue)" n={cifra(v && Number(v.total ?? v.personas) || (v ? 0 : v))} l="Visitas" />
         <Grande i="ticket" c="var(--green)" n={cifra(ventas)} l="Ventas" />
       </div>

@@ -45,4 +45,8 @@ ok("iPhone (iOS 26): la página crece para que la app llegue hasta abajo", () =>
   assert.match(html, /display-mode: standalone\) \{ html \{ min-height: min\(100lvh, calc\(100% \+ env\(safe-area-inset-top, 0px\)\)\) !important/);
   assert.doesNotMatch(html, /bottom:\s*calc\(-1/, "estirar lo fijo hacia abajo lo corta: iOS no dibuja ahí");
 });
+ok("el panel del CRM no se desliza de lado en el móvil", () => {
+  ["crm/Dashboard.jsx", "crm/PanelExtra.jsx"].forEach(p => assert.doesNotMatch(fuentes.find(x => x.p === p).s, /"1fr( 1fr)*"/, `${p}: columnas con minmax(0,1fr), si no un texto largo ensancha la tarjeta`));
+  assert.match(fuentes.find(x => x.p === "crm/CRM.jsx").s, /<main key=\{tab\}[^>]*overflowX: "hidden"/);
+});
 console.log(`\n${n} comprobaciones de estilo correctas`);
