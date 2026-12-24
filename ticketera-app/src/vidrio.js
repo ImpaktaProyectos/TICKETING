@@ -33,6 +33,12 @@ export const vidrio = { backdropFilter: DESENFOQUE, WebkitBackdropFilter: DESENF
 export const HUECO_NAV = "calc(82px + env(safe-area-inset-bottom))";
 export const NAV_FLOTANTE = { position: "absolute", left: 8, right: 8, bottom: "max(8px, calc(env(safe-area-inset-bottom) - 6px))", zIndex: 18, height: 64, boxSizing: "border-box", display: "flex", padding: 4, borderRadius: 26, background: "color-mix(in srgb, var(--solido) 93%, transparent)", border: "1px solid var(--line)", boxShadow: "var(--sombra-alta)", ...vidrio };
 
+// Botón redondo a la derecha de la barra de abajo (el «+» del CRM); la barra se encoge para dejarle sitio y así nunca tapa contenido.
+export const NAV_CON_BOTON = { ...NAV_FLOTANTE, right: 80 };
+export const BOTON_NAV = { position: "absolute", right: 8, bottom: NAV_FLOTANTE.bottom, zIndex: 18, width: 64, height: 64, borderRadius: 32 };
+// Casilla de las rejillas «Más» (TPV y CRM)
+export const CASILLA = { position: "relative", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 96, padding: "12px 6px", borderRadius: 22, border: "1px solid var(--line)", background: "var(--surface2)", boxShadow: "var(--sombra)", color: "var(--text)", cursor: "pointer", font: "inherit", fontSize: 13, fontWeight: 640 };
+
 const VENTANA = `.tx-capa [style*="position: fixed"][style*="inset: 0px"][style*="background: rgba(0, 0, 0"]`;
 export const VIDRIO_CSS = `
 :root{${vars(VIDRIO_OSCURO)};--accent:#ff5a3c;--green:#22d3a6;--amber:#ffb400;--red:#ff4d4d;--sale:cubic-bezier(.23,1,.32,1);--cajon:cubic-bezier(.32,.72,0,1);color-scheme:dark}

@@ -1,7 +1,7 @@
 // ===================== TIXFAST · MODO CRM (fase 1: ingresos y socios) =====================
 // Separado del TPV: se carga solo al abrirlo y solo escribe en tablas ticket_crm_*.
 // Lo vendido en las barras se LEE de las ventas que ya tiene la app (nunca se copia ni se modifica).
-import { vidrio, NAV_FLOTANTE, HUECO_NAV } from "../vidrio";
+import { vidrio, NAV_FLOTANTE, NAV_CON_BOTON, CASILLA, HUECO_NAV } from "../vidrio";
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import * as crm from "./crmdb";
 import { money, r2, hoy, fechaCorta, parseImporte, isInvite, useIsMobile, Dot, C, Icon, Avatar, Head, Tile, TEMAS, useTema, HOJA_CSS } from "./ui";
@@ -185,7 +185,6 @@ export default function CRM({ events, sales, gastosCaja: gastosCajaTPV = [], clo
   // Opción A: barra lateral clara agrupada (ordenador) / barra inferior con «Más» (móvil). Solo cambia el marco.
   const wrap = { position: "absolute", inset: 0, overflow: "hidden", display: "flex", flexDirection: isMobile ? "column" : "row", ...TEMAS[tema], background: "var(--fondo)", color: "var(--text)" };
   const navBtn = (on) => ({ display: "flex", alignItems: "center", gap: 10, width: "100%", padding: "0 10px", minHeight: 44, boxSizing: "border-box", borderRadius: 14, border: "none", cursor: "pointer", textAlign: "left", font: "inherit", fontSize: 14.5, fontWeight: on ? 680 : 650, background: on ? "var(--activo)" : "transparent", boxShadow: on ? "var(--sombra)" : "none", color: on ? "color-mix(in srgb, var(--accent) 76%, var(--text))" : "var(--text)" });
-  const casilla = { position: "relative", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 96, padding: "12px 6px", borderRadius: 22, border: "1px solid var(--line)", background: "var(--surface2)", boxShadow: "var(--sombra)", color: "var(--text)", cursor: "pointer", font: "inherit", fontSize: 13, fontWeight: 640 };
   const puedeApuntar = !!data && !bloq("gastos");
   const conBoton = isMobile && puedeApuntar && !["stock", "entradas", "rrpp", "facturacion", "ajustes"].includes(tab);   // esas pantallas ya tienen su propio botón abajo
   const enMas = NAV_MAS.some(n => n[0] === tab) || tab === "ajustes";
@@ -236,7 +235,7 @@ export default function CRM({ events, sales, gastosCaja: gastosCajaTPV = [], clo
           </header>
         )}
 
-      <main key={tab} className="tx-vista" style={{ flex: 1, minHeight: 0, overflow: "auto", padding: isMobile ? "14px 12px" : "26px 34px 40px", ...(isMobile ? { paddingBottom: conBoton ? "calc(152px + env(safe-area-inset-bottom))" : HUECO_NAV } : {}), WebkitOverflowScrolling: "touch" }}>
+      <main key={tab} className="tx-vista" style={{ flex: 1, minHeight: 0, overflow: "auto", padding: isMobile ? "14px 12px" : "26px 34px 40px", ...(isMobile ? { paddingBottom: HUECO_NAV } : {}), WebkitOverflowScrolling: "touch" }}>
         <Escaparate activo={bloq(tab)} funcion={FUNC_TAB[tab]}>
         <div style={{ maxWidth: 1180, margin: "0 auto" }}>
           {!isMobile && (
@@ -328,10 +327,10 @@ export default function CRM({ events, sales, gastosCaja: gastosCajaTPV = [], clo
         </div>
         </Escaparate>
       </main>
-        {conBoton && <div style={{ position: "relative", height: 0, flexShrink: 0 }}><BotonApuntar onClick={() => setApuntar(true)} /></div>}
+        {conBoton && <BotonApuntar onClick={() => setApuntar(true)} />}
 
         {isMobile && (
-          <nav aria-label="Secciones del CRM" style={NAV_FLOTANTE}>
+          <nav aria-label="Secciones del CRM" style={conBoton ? NAV_CON_BOTON : NAV_FLOTANTE}>
             {[...NAV_MOVIL, ["__mas", "dots", "Más"]].map(([k, ico, l]) => { const on = k === "__mas" ? enMas : tab === k; return (
               <button key={k} onClick={() => (k === "__mas" ? setMas(true) : irA(k))} aria-current={on && k !== "__mas" ? "page" : undefined} style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: 2, padding: "5px 0 0", background: "transparent", border: "none", cursor: "pointer", font: "inherit", fontSize: 11.5, fontWeight: on ? 680 : 650, color: on ? "var(--accent)" : "var(--muted)" }}>
                 <span style={{ display: "grid", placeItems: "center", width: 48, height: 30, borderRadius: 15, background: on ? "color-mix(in srgb, var(--accent) 18%, transparent)" : "transparent", transition: "background-color 180ms ease" }}><Icon n={ico} s={21} c="currentColor" /></span><span style={{ maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{l}</span>
@@ -347,7 +346,7 @@ export default function CRM({ events, sales, gastosCaja: gastosCajaTPV = [], clo
             {/* Mismas secciones y grupos que el menú lateral del ordenador; las cuatro primeras ya están en la barra de abajo */}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 10 }}>
               {[...NAV_MAS, ["ajustes", "gear", "Ajustes"]].map(([k, ico, l]) => { const on = tab === k; return (
-                <button key={k} onClick={() => irA(k)} aria-current={on ? "page" : undefined} style={{ ...casilla, ...(on ? { borderColor: "color-mix(in srgb, var(--accent) 60%, transparent)", color: "var(--accent)" } : {}) }}>
+                <button key={k} onClick={() => irA(k)} aria-current={on ? "page" : undefined} style={{ ...CASILLA, ...(on ? { borderColor: "color-mix(in srgb, var(--accent) 60%, transparent)", color: "var(--accent)" } : {}) }}>
                   <Tile n={ico} s={42} c={on ? "var(--accent)" : "var(--text)"} /><span style={{ maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{l}</span>
                   {bloq(k) && <span style={{ position: "absolute", top: 8, right: 8 }}><Candado s={14} /></span>}
                 </button>); })}

@@ -1,6 +1,7 @@
 // ===================== CRM · ACCESOS RÁPIDOS =====================
 //  · Elegir evento con tarjetas (cartel, fecha y si es hoy, próximo o pasado) para no apuntar cosas en la fiesta equivocada
 //  · Botón «＋»: apuntar un gasto, un artista, personal o un ingreso, o marcar un pago, sin salir de la pantalla en la que estás
+import { BOTON_NAV } from "../vidrio";
 import React, { useEffect, useMemo, useState } from "react";
 import * as crm from "./crmdb";
 import { money, C, Icon, Tile, Sheet } from "./ui";
@@ -68,7 +69,7 @@ export function ListaEventos({ titulo = "¿En qué evento estás?", vacio = "Nin
 export function BotonApuntar({ onClick, lateral }) {
   return lateral
     ? <button type="button" onClick={onClick} style={{ ...C.btnPrimary, width: "100%", minHeight: 46 }}><Icon n="plus" s={18} c="currentColor" w={2.6} />Apuntar</button>
-    : <button type="button" onClick={onClick} aria-label="Apuntar un gasto, un ingreso o un pago" style={{ position: "absolute", right: 14, bottom: "calc(84px + env(safe-area-inset-bottom))", zIndex: 17, width: 58, height: 58, borderRadius: 29, border: "none", background: "var(--accent)", color: "#fff", display: "grid", placeItems: "center", cursor: "pointer", boxShadow: "inset 0 1px 0 rgba(255,255,255,.35), 0 14px 30px -8px rgba(255,90,60,.7)" }}><Icon n="plus" s={28} c="currentColor" w={2.6} /></button>;
+    : <button type="button" onClick={onClick} aria-label="Apuntar un gasto, un ingreso o un pago" style={{ ...BOTON_NAV, border: "none", background: "var(--accent)", color: "#fff", display: "grid", placeItems: "center", cursor: "pointer", boxShadow: "inset 0 1px 0 rgba(255,255,255,.35), 0 14px 30px -8px rgba(255,90,60,.7)" }}><Icon n="plus" s={28} c="currentColor" w={2.6} /></button>;
 }
 // gastos: los del evento, con lo pagado desde la caja ya aplicado
 export function Apuntar({ ev, gastos, socios, ivaOn, busy, onGasto, onIngreso, onPagado, onVerFoto, onCerrar }) {

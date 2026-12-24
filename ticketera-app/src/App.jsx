@@ -1,5 +1,5 @@
 import { confirmar } from "./confirmar";
-import { VIDRIO_CSS, vidrio, NAV_FLOTANTE, HUECO_NAV } from "./vidrio";
+import { VIDRIO_CSS, vidrio, NAV_FLOTANTE, HUECO_NAV, CASILLA } from "./vidrio";
 import React, { useReducer, useState, useMemo, useEffect, useRef, lazy, Suspense } from "react";
 import { createPortal } from "react-dom";
 import { uid, supabase } from "./supabase";
@@ -73,7 +73,7 @@ const fechaHora = (v) => { if (!v) return ""; const d = new Date(v); if (isNaN(d
 // Movimientos de caja: "gasto" = dinero que sale del cajón · "entrada" = cambio que se añade
 const isEntrada = (g) => g && g.tipo === "entrada";
 const sumMov = (arr, tipo) => round2((arr || []).filter(g => !g.voided && (tipo === "entrada" ? isEntrada(g) : !isEntrada(g))).reduce((t, g) => t + g.importe, 0));
-const APP_VERSION = "2026.12.24a";   // súbela al publicar cambios para verificar la actualización
+const APP_VERSION = "2026.12.24b";   // súbela al publicar cambios para verificar la actualización
 globalThis.TIXFAST_VERSION = APP_VERSION;
 
 // Detecta pantalla pequeña (móvil) para adaptar el layout
@@ -418,6 +418,7 @@ export default function App() {
   const [fromCache, setFromCache] = useState(false);   // arrancó sin servidor: usando la copia guardada
   const isMobile = useIsMobile();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [masNav, setMasNav] = useState(false);   // «Más» de la barra de abajo
   const [updateReady, setUpdateReady] = useState(false);
   useEffect(() => { const h = () => setUpdateReady(true); window.addEventListener("tixfast-update", h); if (window.__tixfastUpdate) setUpdateReady(true); return () => window.removeEventListener("tixfast-update", h); }, []);
   // Modo prueba POR BARRA: toda barra empieza en prueba (imprime "NO VÁLIDO" y no cuenta)
@@ -1150,16 +1151,19 @@ export default function App() {
   const isPriv = role === "admin" || role === "supervisor";
   const allNav = [
     { id: "pos", label: "TPV", icon: "pos", roles: ["admin", "supervisor"] },
-    { id: "template", label: "Plantilla", icon: "template", roles: ["admin"] },
+    { id: "template", label: "Plantilla", icon: "template", mas: true, roles: ["admin"] },
     { id: "config", label: "Evento", icon: "config", roles: ["admin"] },
     { id: "reservados", label: "Reservados", short: "VIP", icon: "vip", roles: ["admin", "supervisor"] },
     { id: "reports", label: "Informes", icon: "reports", roles: ["admin", "supervisor"] },
-    { id: "history", label: "Histórico", icon: "history", roles: ["admin"] },
-    { id: "crm", label: "CRM", icon: "crm", roles: ["admin"] },
+    { id: "history", label: "Histórico", icon: "history", mas: true, roles: ["admin"] },
+    { id: "crm", label: "CRM", icon: "crm", mas: true, roles: ["admin"] },
   ];
   const navItems = allNav.filter(n => n.roles.includes(role));
   const safeView = navItems.find(n => n.id === view && n.id !== "crm") ? view : "pos";
-  const goNav = (id) => { if (id === "crm") { setMenuOpen(false); setAppMode("crm"); } else setView(id); };
+  // Móvil: con más de cinco secciones, las que no son del momento de la venta van en «Más»
+  const navMas = navItems.length > 5 ? navItems.filter(n => n.mas) : [];
+  const navAbajo = navMas.length ? [...navItems.filter(n => !n.mas), { id: "__mas", label: "Más", icon: "more" }] : navItems;
+  const goNav = (id) => { setMasNav(false); if (id === "crm") { setMenuOpen(false); setAppMode("crm"); } else setView(id); };
 
   const syncNow = async () => { const r = await db.syncPending(); setPending(db.pendingCount()); if (r.synced) { flash(`${r.synced} ventas sincronizadas`); await hydrate().catch(() => {}); } else flash(pending ? "Aún sin conexión" : "Todo sincronizado"); };
   const OnlinePill = ({ small }) => (
@@ -1283,9 +1287,9 @@ export default function App() {
           </div>
           {/* La barra de abajo está siempre (también en Reservados): se navega igual desde cualquier pantalla */}
           <nav style={S.bottomNav}>
-            {navItems.map(n => <button key={n.id} aria-label={n.label} aria-current={safeView === n.id ? "page" : undefined} onClick={() => goNav(n.id)} style={{ ...S.bTab, ...(safeView === n.id ? S.bTabActive : {}) }}>
-              <span style={{ ...S.bTabIco, ...(safeView === n.id ? S.bTabIcoActive : {}) }}><Ic n={n.icon} s={21} w={safeView === n.id ? 2.2 : 1.9} /></span><span style={{ maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: navItems.length > 5 ? 11 : 12 }}>{navItems.length > 5 ? (n.short || n.label) : n.label}</span>
-            </button>)}
+            {navAbajo.map(n => { const mas = n.id === "__mas"; const on = mas ? navMas.some(x => x.id === safeView) : safeView === n.id; return <button key={n.id} aria-label={mas ? "Más secciones" : n.label} aria-haspopup={mas ? "dialog" : undefined} aria-current={on && !mas ? "page" : undefined} onClick={() => mas ? setMasNav(true) : goNav(n.id)} style={{ ...S.bTab, ...(on ? S.bTabActive : {}) }}>
+              <span style={{ ...S.bTabIco, ...(on ? S.bTabIcoActive : {}) }}><Ic n={n.icon} s={21} w={on ? 2.2 : 1.9} /></span><span style={{ maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{navMas.length ? (n.short || n.label) : n.label}</span>
+            </button>; })}
           </nav>
         </div>
       ) : (
@@ -1341,6 +1345,20 @@ export default function App() {
       </Suspense>}
 
       {/* ===== Menú móvil (hoja inferior) ===== */}
+      {isMobile && masNav && (
+        <Capa>
+        <div data-libre style={S.sheetWrap} onClick={() => setMasNav(false)}>
+          <div className="sheet-anim" role="dialog" aria-label="Más secciones" style={S.sheet} onClick={e => e.stopPropagation()}>
+            <div style={S.grab} />
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 10 }}>
+              {navMas.map(n => { const on = safeView === n.id; return <button key={n.id} aria-current={on ? "page" : undefined} onClick={() => goNav(n.id)} style={{ ...CASILLA, ...(on ? { borderColor: "color-mix(in srgb, var(--accent) 60%, transparent)", color: "var(--accent)" } : {}) }}><Ic n={n.icon} s={24} />{n.label}</button>; })}
+            </div>
+            <button onClick={() => setMasNav(false)} style={{ ...S.btnGhost, width: "100%", marginTop: 12 }}>Cerrar</button>
+          </div>
+        </div>
+        </Capa>
+      )}
+
       {isMobile && menuOpen && (
         <Capa>
         <div data-libre style={S.sheetWrap} onClick={() => setMenuOpen(false)}>
@@ -2297,6 +2315,7 @@ function POS({ punto, totals, rankCounts, onReorder, onSetSortMode, onSell, onIn
   const isMobile = useIsMobile();
   const combos = punto.combos || [];
   const [qty, setQty] = useState(1);
+  const [ajustar, setAjustar] = useState(false);   // móvil: tamaño y orden de los botones
   const [grouping, setGrouping] = useState(false);
   const [cart, setCart] = useState([]); // [{product, qty}]
   const [charging, setCharging] = useState(null);
@@ -2444,15 +2463,16 @@ function POS({ punto, totals, rankCounts, onReorder, onSetSortMode, onSell, onIn
       )}
       {/* Cantidad: fila compacta que cabe entera (×1 ×2 ×3 ×5 ×10) */}
       {!grouping && !arranging && (
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: isMobile ? 10 : 14, flexWrap: "wrap" }}>
-          <div role="radiogroup" aria-label="Cantidad" style={{ display: "grid", gridTemplateColumns: "repeat(5,minmax(0,1fr))", gap: 6, width: isMobile ? "100%" : 330 }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: isMobile ? 6 : 10, marginBottom: isMobile ? 10 : 14, flexWrap: isMobile ? "nowrap" : "wrap" }}>
+          <div role="radiogroup" aria-label="Cantidad" style={{ display: "grid", gridTemplateColumns: "repeat(5,minmax(0,1fr))", gap: 6, ...(isMobile ? { flex: 1, minWidth: 0 } : { width: 330 }) }}>
             {[1, 2, 3, 5, 10].map(q => <button key={q} role="radio" aria-checked={qty === q} onClick={() => setQty(q)} style={{ ...S.qtyChip, padding: isMobile ? "9px 0" : "9px 0", ...(qty === q ? S.qtyActive : {}) }}>×{q}</button>)}
           </div>
           {!isMobile && <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{actionBtns}</div>}
-          <div role="radiogroup" aria-label="Tamaño de los botones" style={{ display: "flex", alignItems: "center", gap: 6, width: isMobile ? "100%" : "auto" }}>
+          {isMobile && <button onClick={() => setAjustar(true)} aria-haspopup="dialog" style={{ ...S.qtyChip, position: "relative", display: "inline-flex", alignItems: "center", gap: 6, minHeight: 44, padding: "0 11px", flexShrink: 0, whiteSpace: "nowrap" }}><Ic n="config" s={16} />Ajustar</button>}
+          {!isMobile && <div role="radiogroup" aria-label="Tamaño de los botones" style={{ display: "flex", alignItems: "center", gap: 6 }}>
             <span style={{ fontSize: 12, color: "var(--muted)", fontWeight: 680, marginRight: 2 }}>Tamaño</span>
-            {ESCALAS.map(e => <button key={e.v} role="radio" aria-checked={escala === e.v} aria-label={`Tamaño ${e.n}`} onClick={() => cambiarEscala(e.v)} style={{ ...S.qtyChip, flex: isMobile ? 1 : "none", minWidth: 44, minHeight: 44, padding: "0 12px", ...(escala === e.v ? S.qtyActive : {}) }}>{e.t}</button>)}
-          </div>
+            {ESCALAS.map(e => <button key={e.v} role="radio" aria-checked={escala === e.v} aria-label={`Tamaño ${e.n}`} onClick={() => cambiarEscala(e.v)} style={{ ...S.qtyChip, flex: "none", minWidth: 44, minHeight: 44, padding: "0 12px", ...(escala === e.v ? S.qtyActive : {}) }}>{e.t}</button>)}
+          </div>}
         </div>
       )}
       {grouping && (
@@ -2480,7 +2500,7 @@ function POS({ punto, totals, rankCounts, onReorder, onSetSortMode, onSell, onIn
               <span style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}><Ic n="grip" s={16} w={2.4} /><span><b>Moviendo productos</b><span style={{ display: "block", fontSize: 12, opacity: .85, fontWeight: 600 }}>Arrastra cada caja a su sitio. Ahora no se vende.</span></span></span>
               <button onClick={() => setArranging(false)} style={S.doneBtn}>✓ Hecho</button>
             </div>
-          ) : (
+          ) : !isMobile && (
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 10, flexWrap: "wrap" }}>
               <div style={S.miniSeg}>
                 <button onClick={startArrange} style={{ ...S.miniSegBtn, ...(sortMode === "manual" ? S.miniSegOn : {}) }}><Ic n="grip" s={14} w={2.4} />Orden manual</button>
@@ -2588,9 +2608,32 @@ function POS({ punto, totals, rankCounts, onReorder, onSetSortMode, onSell, onIn
               <MenuRow big icon="gift" label={inviting ? "Cancelar invitación" : "Invitación"} onClick={toggleInvite} />
               <MenuRow big icon="printer" label="Copia del pago para el cliente" onClick={() => { setMoreOpen(false); onRecibo(); }} />
               <MenuRow big icon="list" label="Varios productos" onClick={() => { setMoreOpen(false); startGroup(); }} />
-              {canArrange && punto.products.length > 1 && <MenuRow big icon="grip" label="Mover productos" onClick={() => { setMoreOpen(false); startArrange(); }} />}
             </div>
             <button onClick={() => setMoreOpen(false)} style={{ ...S.btnGhost, width: "100%", marginTop: 12 }}>Cerrar</button>
+          </div>
+        </div>
+        </Capa>
+      )}
+
+      {isMobile && ajustar && (
+        <Capa>
+        <div data-libre style={S.sheetWrap} onClick={() => setAjustar(false)}>
+          <div className="sheet-anim" role="dialog" aria-label="Ajustar los botones" style={S.sheet} onClick={e => e.stopPropagation()}>
+            <div style={S.grab} />
+            <div style={{ fontWeight: 740, fontSize: 18, marginBottom: 14 }}>Ajustar los botones</div>
+            <div style={S.sideLabel}>Tamaño (solo en este móvil)</div>
+            <div role="radiogroup" aria-label="Tamaño de los botones" style={{ display: "flex", gap: 6, marginBottom: 16 }}>
+              {ESCALAS.map(e => <button key={e.v} role="radio" aria-checked={escala === e.v} aria-label={`Tamaño ${e.n}`} onClick={() => cambiarEscala(e.v)} style={{ ...S.qtyChip, flex: 1, minHeight: 48, ...(escala === e.v ? S.qtyActive : {}) }}>{e.t}</button>)}
+            </div>
+            {canArrange && punto.products.length > 1 && (<>
+              <div style={S.sideLabel}>Orden de los productos</div>
+              <div className="menu-group" style={S.menuGroup}>
+                <MenuRow big icon="grip" label={sortMode === "manual" ? "Mover productos" : "Orden manual: mover productos"} onClick={() => { setAjustar(false); startArrange(); }} right={sortMode === "manual" ? <span style={{ color: "var(--accent)" }}><Ic n="check" s={18} w={2.6} /></span> : null} />
+                <MenuRow big icon="reports" label="Más vendidos primero" onClick={() => { if (sortMode !== "ventas") { onSetSortMode && onSetSortMode("ventas"); setRankKey(k => k + 1); } setAjustar(false); }} right={sortMode === "ventas" ? <span style={{ color: "var(--accent)" }}><Ic n="check" s={18} w={2.6} /></span> : null} />
+                {sortMode === "ventas" && rankStale && <MenuRow big icon="refresh" label="Actualizar orden" onClick={() => { setRankKey(k => k + 1); setAjustar(false); }} />}
+              </div>
+            </>)}
+            <button onClick={() => setAjustar(false)} style={{ ...S.btnGhost, width: "100%", marginTop: 12 }}>Cerrar</button>
           </div>
         </div>
         </Capa>
@@ -4139,7 +4182,7 @@ const S = {
   tileQR: { position: "absolute", top: 10, left: 10, background: "rgba(0,0,0,.4)", borderRadius: 7, padding: "2px 7px", fontWeight: 680, fontSize: 12 },
   soldOut: { position: "absolute", top: "50%", left: 0, right: 0, transform: "translateY(-50%) rotate(-8deg)", textAlign: "center", fontWeight: 680, fontSize: 20, color: "var(--red)", background: "rgba(0,0,0,.35)", padding: "4px 0", letterSpacing: 2 },
   qtyChip: { display: "inline-flex", alignItems: "center", justifyContent: "center", minHeight: 44, background: "var(--surface2)", color: "var(--text)", border: "1px solid var(--line)", borderRadius: 14, padding: "9px 14px", fontWeight: 680 },
-  qtyActive: { background: "var(--accent)", color: "#fff", borderColor: "var(--accent)" },
+  qtyActive: { background: "var(--accent)", color: "#fff", border: "1px solid var(--accent)" },
   voidBtn: { background: "transparent", color: "var(--amber)", border: "1px solid var(--amber)", borderRadius: 12, padding: "10px 16px", fontWeight: 640 },
   groupBtn: { background: "var(--accent)", color: "#fff", border: "none", borderRadius: 14, padding: "10px 18px", fontWeight: 680 },
   cart: { width: 320, flexShrink: 0, background: "var(--surface)", border: "1px solid color-mix(in srgb, var(--accent) 60%, transparent)", borderRadius: 24, padding: 16, display: "flex", flexDirection: "column", maxHeight: "calc(100dvh - 220px)", position: "sticky", top: 0, boxShadow: "var(--sombra-alta)" },
