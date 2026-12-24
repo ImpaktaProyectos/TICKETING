@@ -29,9 +29,9 @@ const vars = (o) => Object.entries(o).map(([k, v]) => `${k}:${v}`).join(";");
 // Para los objetos de estilo compartidos (S del TPV, C del CRM, R de reservados)
 export const DESENFOQUE = "blur(26px) saturate(1.7)";
 export const vidrio = { backdropFilter: DESENFOQUE, WebkitBackdropFilter: DESENFOQUE };
-// Barra de abajo flotante (móvil): el contenido pasa por debajo. HUECO_NAV es lo que hay que dejar libre al final del scroll.
+// Barra de abajo flotante (móvil): el contenido pasa por debajo, así que es casi opaca (se lee aunque el equipo no desenfoque). HUECO_NAV es lo que hay que dejar libre al final del scroll.
 export const HUECO_NAV = "calc(82px + env(safe-area-inset-bottom))";
-export const NAV_FLOTANTE = { position: "absolute", left: 8, right: 8, bottom: "max(8px, calc(env(safe-area-inset-bottom) - 6px))", zIndex: 18, height: 64, boxSizing: "border-box", display: "flex", padding: 4, borderRadius: 26, background: "var(--barra)", border: "1px solid var(--line)", boxShadow: "var(--sombra-alta)", ...vidrio };
+export const NAV_FLOTANTE = { position: "absolute", left: 8, right: 8, bottom: "max(8px, calc(env(safe-area-inset-bottom) - 6px))", zIndex: 18, height: 64, boxSizing: "border-box", display: "flex", padding: 4, borderRadius: 26, background: "color-mix(in srgb, var(--solido) 93%, transparent)", border: "1px solid var(--line)", boxShadow: "var(--sombra-alta)", ...vidrio };
 
 const VENTANA = `.tx-capa [style*="position: fixed"][style*="inset: 0px"][style*="background: rgba(0, 0, 0"]`;
 export const VIDRIO_CSS = `
