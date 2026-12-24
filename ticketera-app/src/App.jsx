@@ -16,6 +16,9 @@ import { Capa } from "./Capa";
 import { repasar as repasarAvisos } from "./avisos/movil";
 import { IconoProducto, SelectorIcono } from "./iconosProducto";
 import { Escaparate } from "./Escaparate";
+import { useImpresion, esMovilOTableta } from "./impresion";
+import { serieMovil } from "./impresionReglas";
+import { ResumenCajas, DetalleCaja, CabeceraCaja, DestinoImpresion, PorDondeSale, AvisoSinImprimir } from "./TpvMovil";
 const AdminPlataforma = lazy(() => import("./AdminPlataforma"));
 import { eventoPorDefecto, estadoFecha, ordenarEventos } from "./eventos";
 import { CATS_GASTO, categoriaDe } from "./cierreNocheCalc";
@@ -73,7 +76,7 @@ const fechaHora = (v) => { if (!v) return ""; const d = new Date(v); if (isNaN(d
 // Movimientos de caja: "gasto" = dinero que sale del cajón · "entrada" = cambio que se añade
 const isEntrada = (g) => g && g.tipo === "entrada";
 const sumMov = (arr, tipo) => round2((arr || []).filter(g => !g.voided && (tipo === "entrada" ? isEntrada(g) : !isEntrada(g))).reduce((t, g) => t + g.importe, 0));
-const APP_VERSION = "2026.12.24b";   // súbela al publicar cambios para verificar la actualización
+const APP_VERSION = "2026.12.24c";   // súbela al publicar cambios para verificar la actualización
 globalThis.TIXFAST_VERSION = APP_VERSION;
 
 // Detecta pantalla pequeña (móvil) para adaptar el layout
@@ -412,12 +415,16 @@ export default function App() {
   const [showRevenue, setShowRevenue] = useState(false);
   const [askRevenue, setAskRevenue] = useState(false);
   const [askVoidPin, setAskVoidPin] = useState(false);
+  const [askImportes, setAskImportes] = useState(false);
+  const [verDestino, setVerDestino] = useState(false);
   const [printer, setPrinter] = useState("live");
   const [online, setOnline] = useState(typeof navigator !== "undefined" ? navigator.onLine : true);
   const [pending, setPending] = useState(db.pendingCount());
   const [fromCache, setFromCache] = useState(false);   // arrancó sin servidor: usando la copia guardada
   const isMobile = useIsMobile();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [verCaja, setVerCaja] = useState(null);       // TPV en el móvil: null (todas las cajas) | "detalle" | "vender"
+  const [importesVistos, setImportesVistos] = useState(false);   // supervisor: importes autorizados con el PIN de administrador
   const [masNav, setMasNav] = useState(false);   // «Más» de la barra de abajo
   const [updateReady, setUpdateReady] = useState(false);
   useEffect(() => { const h = () => setUpdateReady(true); window.addEventListener("tixfast-update", h); if (window.__tixfastUpdate) setUpdateReady(true); return () => window.removeEventListener("tixfast-update", h); }, []);
@@ -431,6 +438,7 @@ export default function App() {
   const evSales = useMemo(() => state.sales.filter(s => s.eventId === ev.id), [state.sales, ev.id]);
   const evGastos = useMemo(() => (state.gastos || []).filter(g => g.eventId === ev.id), [state.gastos, ev.id]);
   const turnoMovs = useMemo(() => evGastos.filter(g => g.puntoId === punto.id && !g.voided && !g.closureId), [evGastos, punto.id]);
+  const serieDe = (p) => serieMovil({ prefijo: prefijoDePunto(p), movil: esMovilOTableta(), role, remoto: imp.aDistancia(p.id), equipo: db.deviceName() });
   const testMode = !ev.id || !punto?.id || (punto.estado || "prueba") !== "abierta";
   // Reservados VIP: mapa compartido por todas las barras; se cobran solo en los puntos elegidos
   const res = useReservados(ev.id);
@@ -702,7 +710,7 @@ export default function App() {
     const time = timeNow();
     const salePrice = invite ? 0 : product.price;                 // invitación: 0 € (no cuenta en caja)
     if (invite) pay = { pago: invPago(product.price) };
-    const folios = nextFolios(ev.id, punto.id, prefijoDePunto(punto), qty);
+    const folios = nextFolios(ev.id, punto.id, serieDe(punto), qty);
     const clientUuids = folios.map(() => uid());
     const baseNum = evSales.length;
     const rows = folios.map((f, i) => ({ id: clientUuids[i], clientUuid: clientUuids[i], code: f, num: baseNum + i + 1, eventId: ev.id, puntoId: punto.id, productId: product.id, name: product.name, price: salePrice, ts: Date.now() + i, synced: online, voided: false, closureId: null, pago: pay?.pago || null, invite, inviteValue: invite ? product.price : 0, entregado: i === 0 ? (pay?.entregado ?? null) : null, cambio: i === 0 ? (pay?.cambio ?? null) : null }));
@@ -761,7 +769,7 @@ export default function App() {
     const rows = []; const tickets = [];
     let first = true;
     items.forEach(({ product, qty }) => {
-      const folios = nextFolios(ev.id, punto.id, prefijoDePunto(punto), qty);
+      const folios = nextFolios(ev.id, punto.id, serieDe(punto), qty);
       const clientUuids = folios.map(() => uid());
       folios.forEach((f, i) => { n++; rows.push({ id: clientUuids[i], clientUuid: clientUuids[i], code: f, num: n, eventId: ev.id, puntoId: punto.id, productId: product.id, name: product.name, price: product.price, ts: Date.now() + rows.length, synced: online, voided: false, closureId: null, pago: pay?.pago || null, entregado: (first && i === 0) ? (pay?.entregado ?? null) : null, cambio: (first && i === 0) ? (pay?.cambio ?? null) : null }); tickets.push({ product, num: n, folio: f, qr: qrDe(product) ? firmar(clientUuids[i], product) : null }); });
       db.vender({ eventoId: ev.id, puntoId: punto.id, producto: product, qty, operario: punto.name, folios, clientUuids, pago: pay?.pago || null, entregado: first ? (pay?.entregado ?? null) : null, cambio: first ? (pay?.cambio ?? null) : null }).then(r => { trasGuardar(r); });
@@ -813,7 +821,7 @@ export default function App() {
   };
 
   const doSellCombo = (combo, vouchers, price, pay = null, inviteVal = null) => {
-    const folio = nextFolios(ev.id, punto.id, prefijoDePunto(punto), 1)[0];
+    const folio = nextFolios(ev.id, punto.id, serieDe(punto), 1)[0];
     const cu = uid();
     const saleRow = { id: cu, clientUuid: cu, code: folio, num: evSales.length + 1, eventId: ev.id, puntoId: punto.id, productId: null, name: combo.name, price, ts: Date.now(), synced: online, voided: false, closureId: null, pago: pay?.pago || null, invite: inviteVal != null, inviteValue: inviteVal || 0, entregado: pay?.entregado ?? null, cambio: pay?.cambio ?? null };
     baseDispatch({ type: "SELL", rows: [saleRow] });
@@ -853,7 +861,7 @@ export default function App() {
   };
   const doSellRes = (d, pay = null) => {
     const { item, reservado, precio, cobro } = d;
-    const folio = nextFolios(ev.id, punto.id, prefijoDePunto(punto), 1)[0];
+    const folio = nextFolios(ev.id, punto.id, serieDe(punto), 1)[0];
     const cu = uid();
     const saleRow = { id: cu, clientUuid: cu, code: folio, num: evSales.length + 1, eventId: ev.id, puntoId: punto.id, productId: null, name: item.nombre, price: precio, ts: Date.now(), synced: online, voided: false, closureId: null, pago: pay?.pago || null, invite: false, inviteValue: 0, entregado: pay?.entregado ?? null, cambio: pay?.cambio ?? null };
     baseDispatch({ type: "SELL", rows: [saleRow] });
@@ -877,7 +885,7 @@ export default function App() {
     if (ev.closed) { flash("Caja cerrada · no se puede vender", "warn"); return; }
     setResSocio(null);
     const { item, reservado, precio, metodo, caja, socio } = d;
-    const folio = nextFolios(ev.id, caja.id, prefijoDePunto(caja), 1)[0];
+    const folio = nextFolios(ev.id, caja.id, serieDe(caja), 1)[0];
     const cu = uid();
     const operario = "SOCIO:" + socio;
     const saleRow = { id: cu, clientUuid: cu, code: folio, num: evSales.length + 1, eventId: ev.id, puntoId: caja.id, productId: null, name: item.nombre, price: precio, ts: Date.now(), synced: online, voided: false, closureId: null, operario, pago: metodo, invite: false, inviteValue: 0, entregado: null, cambio: null };
@@ -976,7 +984,7 @@ export default function App() {
     baseDispatch({ type: "ADD_CLOSURE", closure: { id: closureId, eventId: ev.id, puntoId: puntoObj.id, ...z } });
     baseDispatch({ type: "CLOSE_PUNTO_SALES", eventId: ev.id, puntoId: puntoObj.id, closureId });
     baseDispatch({ type: "UPDATE_PUNTO", eventId: ev.id, puntoId: puntoObj.id, patch: { fondo: null, estado: "cerrada", cerradaEn: new Date().toISOString(), cerradaPor: puntoObj.name } }); // venta cerrada
-    setPrintJob({ kind: "z", z, n: Date.now() });
+    setPrintJob({ kind: "z", z, puntoId: puntoObj.id, n: Date.now() });
     flash(`Cierre Z de ${puntoObj.name} · turno cerrado`);
     const r = await db.cerrarZ(ev.id, puntoObj.id, puntoObj.name, contado);
     trasGuardar(r);
@@ -1004,8 +1012,22 @@ export default function App() {
     return true;
   };
 
+  // ===== Impresión: de uno en uno =====
+  // Lo que se vende aquí y lo que llega del móvil pasan por la misma cola: ningún ticket pisa a otro.
+  const [enPapel, setEnPapel] = useState(null);
+  const colaPapel = useRef([]), imprimiendo = useRef(false), ultimoJob = useRef(null);
+  const siguienteTicket = () => { if (imprimiendo.current || !colaPapel.current.length) return; imprimiendo.current = true; setEnPapel(colaPapel.current.shift()); };
+  const imprimirAqui = (job, alTerminar) => { colaPapel.current.push({ job, alTerminar }); siguienteTicket(); };
+  const imp = useImpresion({ ev, punto, role, isMobile, online, activa: printer === "live", onImprimir: imprimirAqui, flash });
   useEffect(() => {
-    if (!printJob || printer !== "live") return;
+    if (!printJob || printer !== "live" || ultimoJob.current === printJob) return;
+    ultimoJob.current = printJob;
+    const pid = printJob.puntoId || punto.id;
+    if (imp.aDistancia(pid)) imp.enviar(printJob, pid, ev.puntos.find(p => p.id === pid)?.name || "la caja");
+    else imprimirAqui(printJob);
+  }, [printJob]);
+  useEffect(() => {
+    if (!enPapel) return;
     // Define la PÁGINA al ancho real del rollo y alto automático (ticket corto, sin A4)
     const mm = ev.paper === 58 ? 48 : 72;
     let st = document.getElementById("ticketera-page");
@@ -1035,9 +1057,11 @@ export default function App() {
         });
       } catch (e) {}
       try { window.print(); } catch (e) {}
+      try { enPapel.alTerminar?.(); } catch (e) {}
+      // En el ordenador, print() no vuelve hasta que el ticket está enviado; en el móvil sí, y hay que darle tiempo
+      setTimeout(() => { imprimiendo.current = false; siguienteTicket(); }, esMovilOTableta() ? 1200 : 80);
     }, 60);
-    return () => clearTimeout(t);
-  }, [printJob, printer, ev.paper]);
+  }, [enPapel]);
 
   // Mantener la pantalla encendida mientras la caja está abierta
   useEffect(() => {
@@ -1127,7 +1151,7 @@ export default function App() {
       {view !== "config" && <button onClick={() => setView("config")} style={{ ...S.smallBtn, flexShrink: 0, background: "rgba(0,0,0,.2)", color: "inherit", borderColor: "rgba(0,0,0,.25)" }}>Cambiar ahora</button>}
     </div>
   ) : null;
-  const exitToLogin = () => { setRole(null); setView("pos"); setAppMode("tpv"); };
+  const exitToLogin = () => { setVerCaja(null); setImportesVistos(false); setRole(null); setView("pos"); setAppMode("tpv"); };
   const inCRM = role === "admin" && appMode === "crm";
   // Avisos en el móvil: al tocar uno se abre su evento. Un cajero que está vendiendo no se mueve de su barra.
   const [avisosAbierto, setAvisosAbierto] = useState(false);
@@ -1148,6 +1172,8 @@ export default function App() {
     if (role && avisoTocado.ir === "reservados" && appMode !== "crm") setView("reservados");
     setAvisoTocado(null);
   }, [avisoTocado, state.events, role]);
+  const papel = enPapel?.job;
+  const porDonde = <PorDondeSale Ic={Ic} remoto={imp.aDistancia(punto?.id)} nombre={punto?.name} onClick={() => setVerDestino(true)} />;
   const isPriv = role === "admin" || role === "supervisor";
   const allNav = [
     { id: "pos", label: "TPV", icon: "pos", roles: ["admin", "supervisor"] },
@@ -1163,7 +1189,9 @@ export default function App() {
   // Móvil: con más de cinco secciones, las que no son del momento de la venta van en «Más»
   const navMas = navItems.length > 5 ? navItems.filter(n => n.mas) : [];
   const navAbajo = navMas.length ? [...navItems.filter(n => !n.mas), { id: "__mas", label: "Más", icon: "more" }] : navItems;
-  const goNav = (id) => { setMasNav(false); if (id === "crm") { setMenuOpen(false); setAppMode("crm"); } else setView(id); };
+  const vista = safeView !== "pos" ? null : !verCaja || !punto?.id ? "resumen" : verCaja;
+  const vistoImportes = role === "admin" || importesVistos;
+  const goNav = (id) => { setMasNav(false); setVerCaja(null); if (id === "crm") { setMenuOpen(false); setAppMode("crm"); } else setView(id); };
 
   const syncNow = async () => { const r = await db.syncPending(); setPending(db.pendingCount()); if (r.synced) { flash(`${r.synced} ventas sincronizadas`); await hydrate().catch(() => {}); } else flash(pending ? "Aún sin conexión" : "Todo sincronizado"); };
   const OnlinePill = ({ small }) => (
@@ -1178,6 +1206,12 @@ export default function App() {
       {printer === "live" ? "Impresora OK" : "Simulación"}
     </button>
   );
+
+  // Ordenador: ¿imprime los tickets que se vendan desde un móvil en esta caja?
+  const MovilPill = () => { const on = imp.recoge && printer === "live"; return (
+    <button onClick={() => { const v = !imp.recoge; imp.setRecoge(v); flash(v ? `Este equipo imprimirá los tickets que se vendan desde un móvil en ${punto.name}` : "Este equipo ya no imprime los tickets vendidos desde un móvil"); }} aria-pressed={on} style={S.printerStatusSm} title="Imprimir aquí los tickets que se vendan desde un móvil en esta caja">
+      <span style={{ ...S.stDot, background: on ? "var(--green)" : "var(--muted)" }} />Tickets del móvil: {on ? "sí" : "no"}
+    </button>); };
 
   if (loading) return (
     <div style={{ height: "100dvh", display: "grid", placeItems: "center", background: "#0b0c10", color: "#838aa0", fontFamily: "Inter,-apple-system,sans-serif" }}>
@@ -1217,7 +1251,7 @@ export default function App() {
             <button onClick={() => setMenuOpen(true)} style={S.iconBtn} aria-label="Menú"><Ic n="menu" /></button>
           </header>
           <div style={{ padding: 12, paddingBottom: "calc(12px + env(safe-area-inset-bottom))", flex: 1, overflow: "auto", WebkitOverflowScrolling: "touch" }}>
-            <POS punto={punto} totals={totals} rankCounts={rankCounts} onReorder={reorderProducts} onSetSortMode={setPuntoSortMode} onSell={sell} onInvite={sellInvite} onComboInvite={sellComboInvite} onSellMany={sellMany} onVoid={() => requestVoidCajero()} onReprint={reprint} canReprint={!!printJob} onRecibo={reciboCliente} canRecibo={!!ultimaVenta} onCombo={sellCombo} extra={lineaRes} testMode={testMode} closed={ev.closed} advanced={!!ev.advanced} canArrange={isPriv} onGasto={() => { if (testMode) { flash("Inicia la venta para usar la caja", "warn"); return; } setShowGasto(true); }} onIniciar={pedirIniciar} gastoTotal={sumMov(turnoMovs, "gasto")} entradaTotal={sumMov(turnoMovs, "entrada")} fondo={punto.fondo} />
+            <POS aviso={porDonde} punto={punto} totals={totals} rankCounts={rankCounts} onReorder={reorderProducts} onSetSortMode={setPuntoSortMode} onSell={sell} onInvite={sellInvite} onComboInvite={sellComboInvite} onSellMany={sellMany} onVoid={() => requestVoidCajero()} onReprint={reprint} canReprint={!!printJob} onRecibo={reciboCliente} canRecibo={!!ultimaVenta} onCombo={sellCombo} extra={lineaRes} testMode={testMode} closed={ev.closed} advanced={!!ev.advanced} canArrange={isPriv} onGasto={() => { if (testMode) { flash("Inicia la venta para usar la caja", "warn"); return; } setShowGasto(true); }} onIniciar={pedirIniciar} gastoTotal={sumMov(turnoMovs, "gasto")} entradaTotal={sumMov(turnoMovs, "entrada")} fondo={punto.fondo} />
           </div>
         </div>
       ) : (
@@ -1227,7 +1261,7 @@ export default function App() {
               <img src="/brand/tixfast_isotipo_app.svg" alt="TIXFAST" width="38" height="38" style={{ flexShrink: 0, display: "block" }} />
               <div style={{ minWidth: 0 }}><div style={S.topTitle}>{ev.name} {(() => { const x = estadoFecha(ev); return <span title="Momento del evento" style={{ fontSize: 11.5, fontWeight: 740, letterSpacing: .5, color: x.c, border: `1px solid ${x.c}`, borderRadius: 999, padding: "1px 7px", verticalAlign: 3 }}>{x.t}</span>; })()}</div><div style={S.topSub}><span style={S.barTag}><Ic n="store" s={12} w={2.2} />{punto.name}</span>{dateFmt(ev.date)}</div></div>
             </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}><OnlinePill /><PrinterPill /><button onClick={exitToLogin} style={S.topBtn}><Ic n="lock" s={16} />Salir</button></div>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}><OnlinePill /><PrinterPill /><MovilPill /><button onClick={exitToLogin} style={S.topBtn}><Ic n="lock" s={16} />Salir</button></div>
           </header>
           <div style={{ padding: 22, flex: 1, overflow: "auto" }}>
             <POS punto={punto} totals={totals} rankCounts={rankCounts} onReorder={reorderProducts} onSetSortMode={setPuntoSortMode} onSell={sell} onInvite={sellInvite} onComboInvite={sellComboInvite} onSellMany={sellMany} onVoid={() => requestVoidCajero()} onReprint={reprint} canReprint={!!printJob} onRecibo={reciboCliente} canRecibo={!!ultimaVenta} onCombo={sellCombo} extra={lineaRes} testMode={testMode} closed={ev.closed} advanced={!!ev.advanced} canArrange={isPriv} onGasto={() => { if (testMode) { flash("Inicia la venta para usar la caja", "warn"); return; } setShowGasto(true); }} onIniciar={pedirIniciar} gastoTotal={sumMov(turnoMovs, "gasto")} entradaTotal={sumMov(turnoMovs, "entrada")} fondo={punto.fondo} />
@@ -1264,19 +1298,19 @@ export default function App() {
         <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
           <header style={S.mTop}>
             <img src="/brand/tixfast_isotipo_app.svg" alt="TIXFAST" width="32" height="32" style={{ flexShrink: 0, display: "block" }} />
-            <select value={ev.id} onChange={e => dispatch({ type: "SELECT_EVENT", id: e.target.value })} style={{ ...S.select, ...S.mSelect, flex: 1, minWidth: 0 }}>{ordenarEventos(state.events).map(e => <option key={e.id} value={e.id}>{e.name} · {estadoFecha(e).t.toLowerCase()}</option>)}</select>
+            <select value={ev.id} aria-label="Evento" onChange={e => { setVerCaja(null); dispatch({ type: "SELECT_EVENT", id: e.target.value }); }} style={{ ...S.select, ...S.mSelect, flex: 1, minWidth: 0 }}>{ordenarEventos(state.events).map(e => <option key={e.id} value={e.id}>{e.name} · {estadoFecha(e).t.toLowerCase()}</option>)}</select>
             <button onClick={() => setMenuOpen(true)} style={S.iconBtn} aria-label="Menú"><Ic n="menu" /></button>
           </header>
-          <div key={safeView} className="tx-vista" style={{ padding: 12, paddingBottom: HUECO_NAV, flex: 1, minHeight: 0, overflow: "auto", WebkitOverflowScrolling: "touch" }}>
-            {avisoPin}
-            {safeView === "pos" && <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 14, background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 14, padding: "10px 12px 10px 14px" }}>
-              <div style={{ minWidth: 0 }}><div style={S.miniLabel}>Barra activa</div><div style={{ fontWeight: 680, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", display: "flex", alignItems: "center", gap: 6 }}><span style={{ color: "var(--accent)" }}><Ic n="store" s={14} w={2.2} /></span>{punto.name}</div></div>
-              <div style={{ display: "flex", alignItems: "center", gap: 12, flexShrink: 0 }}>
-                <div style={{ textAlign: "right" }}><div style={S.miniLabel}>Tickets</div><div style={{ fontWeight: 680, fontSize: 18, lineHeight: 1.1 }}>{totals.count}</div></div>
-                <button onClick={verFacturacion} style={{ ...S.iconBtn, color: "var(--accent)" }} aria-label="Consultar facturación"><Ic n="euro" /></button>
-              </div>
-            </div>}
-            {safeView === "pos" && <POS punto={punto} totals={totals} rankCounts={rankCounts} onReorder={reorderProducts} onSetSortMode={setPuntoSortMode} onSell={sell} onInvite={sellInvite} onComboInvite={sellComboInvite} onSellMany={sellMany} onVoid={() => voidLast(role)} onReprint={reprint} canReprint={!!printJob} onRecibo={reciboCliente} canRecibo={!!ultimaVenta} onCombo={sellCombo} extra={lineaRes} testMode={testMode} closed={ev.closed} advanced={!!ev.advanced} canArrange={isPriv} onGasto={() => { if (testMode) { flash("Inicia la venta para usar la caja", "warn"); return; } setShowGasto(true); }} onIniciar={pedirIniciar} gastoTotal={sumMov(turnoMovs, "gasto")} entradaTotal={sumMov(turnoMovs, "entrada")} fondo={punto.fondo} />}
+          <div key={safeView + (vista || "")} className="tx-vista" style={{ padding: 12, paddingBottom: HUECO_NAV, flex: 1, minHeight: 0, overflow: "auto", WebkitOverflowScrolling: "touch" }}>
+            {vista !== "vender" && vista !== "detalle" && avisoPin}
+            {vista === "resumen" && <ResumenCajas Ic={Ic} ev={ev} puntos={activePuntos} sales={evSales} visto={vistoImportes} onVer={() => setAskImportes(true)} conectadas={imp.conectadas} onConfig={role === "admin" ? () => goNav("config") : null}
+              onCaja={(id) => { dispatch({ type: "SET_PUNTO", id }); setVerCaja("detalle"); }} />}
+            {vista === "detalle" && <DetalleCaja key={punto.id} Ic={Ic} ev={ev} punto={punto} sales={evSales} visto={vistoImportes} onVer={() => setAskImportes(true)} esAdmin={role === "admin"}
+              conectada={!!imp.conectadas[punto.id]} destino={imp.destino} setDestino={imp.setDestino}
+              onVolver={() => setVerCaja(null)} onVender={() => setVerCaja("vender")} onIniciar={!ev.closed && (punto.estado || "prueba") === "prueba" ? pedirIniciar : null} onCaja={() => setShowGasto(true)}
+              onAnularVenta={(x) => { voidOne(x, role); flash(`Anulado: ${x.name}`, "warn"); }} onReimprimir={reprint} puedeReimprimir={!!printJob} onPrueba={testPrint} onIr={goNav} />}
+            {vista === "vender" && <CabeceraCaja Ic={Ic} nombre={punto.name} detalle={`${totals.count} tickets en este turno`} onVolver={() => setVerCaja("detalle")} volverA="Volver a la caja" />}
+            {vista === "vender" && <POS aviso={porDonde} punto={punto} totals={totals} rankCounts={rankCounts} onReorder={reorderProducts} onSetSortMode={setPuntoSortMode} onSell={sell} onInvite={sellInvite} onComboInvite={sellComboInvite} onSellMany={sellMany} onVoid={() => voidLast(role)} onReprint={reprint} canReprint={!!printJob} onRecibo={reciboCliente} canRecibo={!!ultimaVenta} onCombo={sellCombo} extra={lineaRes} testMode={testMode} closed={ev.closed} advanced={!!ev.advanced} canArrange={isPriv} onGasto={() => { if (testMode) { flash("Inicia la venta para usar la caja", "warn"); return; } setShowGasto(true); }} onIniciar={pedirIniciar} gastoTotal={sumMov(turnoMovs, "gasto")} entradaTotal={sumMov(turnoMovs, "entrada")} fondo={punto.fondo} />}
             {safeView === "reservados" && vistaRes({ onCerrar: () => setView("pos"), enBarra: true })}
             {safeView === "template" && <TemplateDesigner ev={ev} dispatch={dispatch} flash={flash} />}
             {safeView === "config" && <EventConfig state={state} ev={ev} punto={punto} evSales={evSales} role={role} onReset={resetStats} onBorrar={borrarEvento} onRestaurar={restaurarEvento} onEliminar={eliminarEvento} dispatch={dispatch} flash={flash} />}
@@ -1308,7 +1342,7 @@ export default function App() {
             <div style={{ marginTop: "auto", paddingTop: 16 }}>
               <div style={S.sideLabel}>Punto de venta activo</div>
               <select value={punto.id} onChange={e => dispatch({ type: "SET_PUNTO", id: e.target.value })} style={{ ...S.select, fontSize: 16 }}>{activePuntos.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-              <div style={{ display: "flex", gap: 6, margin: "10px 0 12px", flexWrap: "wrap" }}><OnlinePill /><PrinterPill /></div>
+              <div style={{ display: "flex", gap: 6, margin: "10px 0 12px", flexWrap: "wrap" }}><OnlinePill /><PrinterPill /><MovilPill /></div>
               <div style={S.sideDivider} />
               {role === "admin" && <MenuRow icon="bell" label="Avisos en el móvil" onClick={() => setAvisosAbierto(true)} />}
               <MenuRow icon="printer" label="Ticket de prueba" onClick={testPrint} />
@@ -1447,18 +1481,29 @@ export default function App() {
 
       {/* ===== Zona de impresión oculta (fuera de pantalla; en impresión se coloca en 0,0) ===== */}
       {createPortal(<div id="thermal-print-area" aria-hidden style={{ position: "absolute", left: -9999, top: 0 }}>
-        {printJob?.kind === "ticket" && <div className="ticket-page"><ThermalTicket ev={ev} product={printJob.product} time={printJob.time} num={printJob.num} qty={printJob.qty} folio={printJob.folio} qr={printJob.qr} notas={printJob.notas} /></div>}
-        {printJob?.kind === "recibo" && <div className="ticket-page"><ReciboCliente ev={ev} punto={punto} venta={printJob.venta} /></div>}
-        {printJob?.kind === "z" && <div className="ticket-page z-page"><ZTicket ev={ev} z={printJob.z} /></div>}
-        {printJob?.kind === "multi" && printJob.tickets.map((t, i) => (
+        {papel?.kind === "ticket" && <div className="ticket-page"><ThermalTicket ev={ev} product={papel.product} time={papel.time} num={papel.num} qty={papel.qty} folio={papel.folio} qr={papel.qr} notas={papel.notas} /></div>}
+        {papel?.kind === "recibo" && <div className="ticket-page"><ReciboCliente ev={ev} punto={punto} venta={papel.venta} /></div>}
+        {papel?.kind === "z" && <div className="ticket-page z-page"><ZTicket ev={ev} z={papel.z} /></div>}
+        {papel?.kind === "multi" && papel.tickets.map((t, i) => (
           <div key={i} className="ticket-page">
-            <ThermalTicket ev={ev} product={t.product} time={printJob.time} num={t.num} folio={t.folio} qr={t.qr} />
+            <ThermalTicket ev={ev} product={t.product} time={papel.time} num={t.num} folio={t.folio} qr={t.qr} />
           </div>
         ))}
       </div>, document.body)}
 
       {/* ===== Facturación (PIN -> total) ===== */}
       {askRevenue && <PinModal secreto={secretoDe(ev, "admin")} onClose={() => setAskRevenue(false)} onOk={() => { setAskRevenue(false); setShowRevenue(true); }} />}
+      {askImportes && <PinModal secreto={secretoDe(ev, "admin")} onClose={() => setAskImportes(false)} onOk={() => { setAskImportes(false); setImportesVistos(true); }} label="PIN de administrador para ver importes" />}
+      {verDestino && (
+        <Capa><div data-libre style={S.sheetWrap} onClick={() => setVerDestino(false)}>
+          <div className="sheet-anim" role="dialog" aria-label="Dónde salen los tickets" style={S.sheet} onClick={e => e.stopPropagation()}>
+            <div style={S.grab} />
+            <DestinoImpresion conectada={!!imp.conectadas[punto.id]} destino={imp.destino} setDestino={imp.setDestino} nombre={punto.name} />
+            <button onClick={() => setVerDestino(false)} style={{ ...S.btnGhost, width: "100%", marginTop: 12 }}>Listo</button>
+          </div>
+        </div></Capa>
+      )}
+      {imp.fallidos.length > 0 && <Capa><div style={{ position: "fixed", inset: 0, zIndex: 90, background: "var(--velo)", ...vidrio, display: "grid", placeItems: "center", padding: 18 }}><AvisoSinImprimir imp={imp} Ic={Ic} /></div></Capa>}
       {askVoidPin && <PinModal secreto={secretoDe(ev, "supervisor")} onClose={() => setAskVoidPin(false)} onOk={() => { setAskVoidPin(false); voidLast(punto.name); }} label="PIN de supervisor para anular" />}
       {showRevenue && (
         <Capa>
@@ -2311,7 +2356,7 @@ function Stat({ label, value, accent }) {
 /* ============================================================
    POS
    ============================================================ */
-function POS({ punto, totals, rankCounts, onReorder, onSetSortMode, onSell, onInvite, onComboInvite, onSellMany, onVoid, onReprint, canReprint, onRecibo, canRecibo, onCombo, extra = null, testMode, closed, advanced, canArrange = false, onGasto, gastoTotal = 0, entradaTotal = 0, fondo = null, onIniciar }) {
+function POS({ punto, totals, rankCounts, onReorder, onSetSortMode, onSell, onInvite, onComboInvite, onSellMany, onVoid, onReprint, canReprint, onRecibo, canRecibo, onCombo, extra = null, aviso = null, testMode, closed, advanced, canArrange = false, onGasto, gastoTotal = 0, entradaTotal = 0, fondo = null, onIniciar }) {
   const isMobile = useIsMobile();
   const combos = punto.combos || [];
   const [qty, setQty] = useState(1);
@@ -2461,6 +2506,7 @@ function POS({ punto, totals, rankCounts, onReorder, onSetSortMode, onSell, onIn
           <span style={{ color: "var(--muted)", fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis" }}>· {advanced ? "efectivo/tarjeta" : "venta rápida"}</span>
         </div>
       )}
+      {isMobile && !grouping && !arranging && aviso}
       {/* Cantidad: fila compacta que cabe entera (×1 ×2 ×3 ×5 ×10) */}
       {!grouping && !arranging && (
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: isMobile ? 6 : 10, marginBottom: isMobile ? 10 : 14, flexWrap: isMobile ? "nowrap" : "wrap" }}>
@@ -2468,7 +2514,7 @@ function POS({ punto, totals, rankCounts, onReorder, onSetSortMode, onSell, onIn
             {[1, 2, 3, 5, 10].map(q => <button key={q} role="radio" aria-checked={qty === q} onClick={() => setQty(q)} style={{ ...S.qtyChip, padding: isMobile ? "9px 0" : "9px 0", ...(qty === q ? S.qtyActive : {}) }}>×{q}</button>)}
           </div>
           {!isMobile && <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{actionBtns}</div>}
-          {isMobile && <button onClick={() => setAjustar(true)} aria-haspopup="dialog" style={{ ...S.qtyChip, position: "relative", display: "inline-flex", alignItems: "center", gap: 6, minHeight: 44, padding: "0 11px", flexShrink: 0, whiteSpace: "nowrap" }}><Ic n="config" s={16} />Ajustar</button>}
+          {isMobile && <button onClick={() => setMoreOpen(true)} aria-haspopup="dialog" style={{ ...S.qtyChip, position: "relative", display: "inline-flex", alignItems: "center", gap: 6, minHeight: 44, padding: "0 11px", flexShrink: 0, whiteSpace: "nowrap", ...(inviting ? { color: "#d8b4fe" } : {}) }}><Ic n="menu" s={16} />Acciones{(gastoTotal > 0 || entradaTotal > 0) && <span style={S.actBarDot} aria-label="Hay movimientos de caja" />}</button>}
           {!isMobile && <div role="radiogroup" aria-label="Tamaño de los botones" style={{ display: "flex", alignItems: "center", gap: 6 }}>
             <span style={{ fontSize: 12, color: "var(--muted)", fontWeight: 680, marginRight: 2 }}>Tamaño</span>
             {ESCALAS.map(e => <button key={e.v} role="radio" aria-checked={escala === e.v} aria-label={`Tamaño ${e.n}`} onClick={() => cambiarEscala(e.v)} style={{ ...S.qtyChip, flex: "none", minWidth: 44, minHeight: 44, padding: "0 12px", ...(escala === e.v ? S.qtyActive : {}) }}>{e.t}</button>)}
@@ -2590,24 +2636,21 @@ function POS({ punto, totals, rankCounts, onReorder, onSetSortMode, onSell, onIn
         )}
       </div>
 
-      {/* Móvil: barra de acciones fija abajo (Caja, Anular, Reimprimir y «Más») */}
-      {isMobile && !grouping && !arranging && (
-        <div style={S.actBar}>
-          {onGasto && <button onClick={openCaja} style={S.actBarBtn}><Ic n="cash" s={21} />Caja{(gastoTotal > 0 || entradaTotal > 0) && <span style={S.actBarDot} aria-label="Hay movimientos de caja" />}</button>}
-          <button onClick={onVoid} style={{ ...S.actBarBtn, color: "var(--red)" }}><Ic n="undo" s={21} />Anular</button>
-          <button onClick={onReprint} disabled={!canReprint} style={{ ...S.actBarBtn, opacity: canReprint ? 1 : .4 }}><Ic n="printer" s={21} />Reimprimir</button>
-          <button onClick={() => setMoreOpen(true)} aria-haspopup="dialog" style={{ ...S.actBarBtn, ...(inviting ? { color: "#d8b4fe" } : {}) }}><Ic n="more" s={21} />Más</button>
-        </div>
-      )}
       {moreOpen && (
         <Capa>
         <div style={S.sheetWrap} onClick={() => setMoreOpen(false)}>
           <div className="sheet-anim" role="dialog" aria-label="Más acciones" style={S.sheet} onClick={e => e.stopPropagation()}>
             <div style={S.grab} />
-            <div className="menu-group" style={S.menuGroup}>
-              <MenuRow big icon="gift" label={inviting ? "Cancelar invitación" : "Invitación"} onClick={toggleInvite} />
-              <MenuRow big icon="printer" label="Copia del pago para el cliente" onClick={() => { setMoreOpen(false); onRecibo(); }} />
-              <MenuRow big icon="list" label="Varios productos" onClick={() => { setMoreOpen(false); startGroup(); }} />
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 10 }}>
+              {[
+                onGasto && ["cash", "Dinero en caja", openCaja],
+                ["undo", "Anular último", onVoid, false, "var(--red)"],
+                ["printer", "Reimprimir", onReprint, !canReprint],
+                ["gift", inviting ? "Quitar invitación" : "Invitación", toggleInvite, false, inviting ? "#d8b4fe" : null],
+                ["list", "Varios productos", startGroup],
+                ["printer", "Copia cliente", onRecibo, !canRecibo],
+                ["config", "Tamaño y orden", () => setAjustar(true)],
+              ].filter(Boolean).map(([ico, l, f, off, c]) => <button key={l} disabled={off} onClick={() => { setMoreOpen(false); f(); }} style={{ ...CASILLA, textAlign: "center", opacity: off ? .45 : 1, ...(c ? { color: c } : {}) }}><Ic n={ico} s={24} />{l}</button>)}
             </div>
             <button onClick={() => setMoreOpen(false)} style={{ ...S.btnGhost, width: "100%", marginTop: 12 }}>Cerrar</button>
           </div>
@@ -4236,9 +4279,7 @@ const S = {
   actBtn: { display: "inline-flex", alignItems: "center", gap: 7, background: "var(--surface2)", color: "var(--text)", border: "1px solid var(--line)", borderRadius: 14, padding: "0 14px", minHeight: 44, boxSizing: "border-box", fontWeight: 600, fontSize: 14, whiteSpace: "nowrap" },
   actOn: { background: "#a855f7", color: "#fff", borderColor: "#e9d5ff" },
   actBadge: { background: "var(--line)", color: "var(--text)", borderRadius: 20, padding: "1px 8px", fontSize: 12, fontWeight: 740 },
-  actBar: { position: "sticky", bottom: 0, zIndex: 15, display: "grid", gridTemplateColumns: "repeat(4,minmax(0,1fr))", gap: 4, margin: "14px -4px 0", padding: 4, borderRadius: 24, background: "color-mix(in srgb, var(--solido) 93%, transparent)", border: "1px solid var(--line)", boxShadow: "var(--sombra-alta)", ...vidrio },
-  actBarBtn: { position: "relative", display: "flex", flexDirection: "column", alignItems: "center", gap: 3, background: "transparent", border: "none", color: "var(--text)", padding: "6px 2px", borderRadius: 18, fontSize: 12, fontWeight: 640, minHeight: 52 },
-  actBarDot: { position: "absolute", top: 6, right: "calc(50% - 18px)", width: 8, height: 8, borderRadius: "50%", background: "var(--amber)" },
+  actBarDot: { position: "absolute", top: 5, right: 5, width: 8, height: 8, borderRadius: "50%", background: "var(--amber)" },
   modoRow: { display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", padding: "10px 12px", marginBottom: 14, borderRadius: 18, background: "var(--surface)", border: "1px solid var(--line)", boxShadow: "var(--sombra)" },
   miniSeg: { display: "inline-flex", gap: 3, background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 16, padding: 3 },
   miniSegBtn: { display: "inline-flex", alignItems: "center", gap: 6, background: "transparent", border: "none", color: "var(--muted)", borderRadius: 13, padding: "0 12px", minHeight: 44, boxSizing: "border-box", fontWeight: 600, fontSize: 13 },

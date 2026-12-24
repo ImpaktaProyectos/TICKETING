@@ -1,5 +1,5 @@
 // Solo en la app instalada en iPhone/iPad (navigator.standalone). Compara la pantalla real con lo que iOS deja
-// a los elementos fijos; si falta un trozo, lo guarda en --ios-hueco. Si no hay fallo, el hueco es 0 y nada cambia.
+// a los elementos fijos; si falta un trozo, pone la marca «ios-hueco» (ver index.html). Nunca se estira nada hacia ese trozo: iOS no lo dibuja.
 (function () {
   if (!window.navigator.standalone) return;
   var raiz = document.documentElement, sonda;
@@ -12,7 +12,6 @@
     if (Math.abs(window.innerWidth - ancho) > 2) alto = window.innerHeight;   // iPad en pantalla dividida: no ocupa toda la pantalla
     var hueco = Math.round(alto - sonda.getBoundingClientRect().height);
     hueco = hueco > 0 && hueco < 160 ? hueco : 0;
-    raiz.style.setProperty("--ios-hueco", hueco + "px");
     raiz.classList.toggle("ios-hueco", hueco > 0);
   }
   function luego() { medir(); setTimeout(medir, 350); setTimeout(medir, 1000); }

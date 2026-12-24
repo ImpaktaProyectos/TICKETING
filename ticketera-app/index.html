@@ -12,7 +12,7 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
     <meta name="apple-mobile-web-app-title" content="TIXFAST" />
     <meta property="og:title" content="TIXFAST · TPV para eventos" />
     <meta property="og:description" content="Vende en un toque. Controla cada euro." />
@@ -29,11 +29,10 @@
       @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
       /* Foco visible al usar el teclado */
       :focus-visible { outline: 2px solid #ff5a3c; outline-offset: 2px; }
-      /* App instalada en el iPhone: iOS calcula la pantalla más corta de lo que es y lo «fijo hasta abajo» se queda corto,
-         dejando una franja negra y botones tapados. El script de abajo mide el hueco y estas reglas lo rellenan. */
-      html.ios-hueco [style*="position: fixed"][style*="inset: 0px"],
-      html.ios-hueco [style*="position: fixed"][style*="bottom: 0px"],
-      html.ios-hueco .rv-hoja, html.ios-hueco .tx-icosel-fondo, html.ios-hueco .pub-barra, html.ios-hueco .tg-luz { bottom: calc(-1 * var(--ios-hueco, 0px)) !important; }
+      /* App instalada en el iPhone con la barra de la hora transparente (iconos añadidos antes del 24/12/2026): iOS deja de dibujar
+         unos 60 px antes del final. Estirar la app hacia ahí CORTA lo de abajo, así que no se estira nada: todo queda dentro de lo
+         que se ve y la barra de abajo se pega al borde visible (el margen del gesto de inicio ya cae fuera). */
+      html.ios-hueco { --nav-abajo: 6px; }
     </style>
     <!-- En archivo aparte: las reglas de seguridad (CSP) no dejan ejecutar código escrito dentro de la página -->
     <script src="/ios-hueco.js"></script>
