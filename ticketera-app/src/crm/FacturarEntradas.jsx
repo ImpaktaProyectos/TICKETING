@@ -46,7 +46,7 @@ export default function FacturarEntradas({ ingresos, evNombre, ajustes, flash, o
           <label key={c.k} style={{ display: "flex", alignItems: "center", gap: 12, minHeight: 56, padding: "8px 4px", borderTop: "1px solid var(--line)", cursor: "pointer" }}>
             <input type="checkbox" checked={sel.has(c.k)} onChange={() => alternar(c.k)} style={{ width: 22, height: 22, accentColor: "var(--accent)", flexShrink: 0 }} />
             <span style={{ flex: 1, minWidth: 0 }}>
-              <span style={{ display: "block", fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.t}</span>
+              <span style={{ display: "block", fontWeight: 640, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.t}</span>
               <span style={{ display: "block", fontSize: 12, color: "var(--muted)" }}>{c.udsSabidas && c.uds ? `${c.uds} entradas` : "Sin cantidad"}{c.pendiente > 0 ? ` · ${money(c.pendiente)} sin cobrar (no se incluye)` : ""}</span>
             </span>
             <b style={{ fontVariantNumeric: "tabular-nums" }}>{money(cobradoDe(c))}</b>

@@ -153,7 +153,7 @@ export function SubirFactura({ ev, d, busy, run, onClose, onAplicada, pagoConsum
         <span style={{ flex: 1, minWidth: 0 }}><b style={{ display: "block", fontSize: 16 }}>{estado === "leyendo" ? "Leyendo la factura…" : "Elige el PDF de la factura o del abono"}</b><span style={{ fontSize: 12.5, color: "var(--muted)" }}>Se lee aquí mismo; el PDF no se sube a ningún sitio. Antes de tocar el stock podrás revisar cada línea.</span></span>
         <input type="file" accept="application/pdf,.pdf" disabled={estado === "leyendo"} onChange={e => leer(e.target.files?.[0])} style={{ display: "none" }} />
       </label>
-      {error && <div style={{ display: "flex", gap: 8, color: "var(--amber)", fontWeight: 700, fontSize: 13.5, lineHeight: 1.45 }}><Icon n="alert" s={18} style={{ marginTop: 1 }} />{error}</div>}
+      {error && <div style={{ display: "flex", gap: 8, color: "var(--amber)", fontWeight: 640, fontSize: 13.5, lineHeight: 1.45 }}><Icon n="alert" s={18} style={{ marginTop: 1 }} />{error}</div>}
       <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 12, lineHeight: 1.5 }}>Sirve para facturas, facturas con devoluciones, abonos y albaranes. Las de Distribuciones Monteagudo se leen al céntimo; las de otros proveedores, con un lector general que hay que revisar línea a línea. Las fotos o escaneos no se pueden leer. Las cajas se convierten solas en botellas (por ejemplo, 10,583 cajas de 12 = 127 botellas).</div>
     </Sheet>
   );
@@ -165,14 +165,14 @@ export function SubirFactura({ ev, d, busy, run, onClose, onAplicada, pagoConsum
   return (<>
     <Sheet title={`${td[0]} ${doc.numero || ""}`} onClose={onClose}
       footer={<div>
-        {pendientes.length > 0 && <div style={{ fontSize: 12.5, color: "var(--amber)", fontWeight: 700, marginBottom: 8, textAlign: "center" }}>{pendientes.length} {pendientes.length === 1 ? "línea no tiene" : "líneas no tienen"} artículo: elígelo, créalo o márcala como «no se aplica».</div>}
+        {pendientes.length > 0 && <div style={{ fontSize: 12.5, color: "var(--amber)", fontWeight: 640, marginBottom: 8, textAlign: "center" }}>{pendientes.length} {pendientes.length === 1 ? "línea no tiene" : "líneas no tienen"} artículo: elígelo, créalo o márcala como «no se aplica».</div>}
         <button disabled={!listo || busy} onClick={aplicar} style={{ ...C.btnPrimary, width: "100%", minHeight: 54, fontSize: 16, opacity: listo && !busy ? 1 : .45 }}>{busy ? "Aplicando…" : `Aplicar al stock de ${ev.name}`}</button>
       </div>}>
       {/* Cabecera de la factura */}
       <div style={{ ...C.hero, padding: 14, borderRadius: 16, marginBottom: 14 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
           <span style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0, flex: "1 1 200px" }}><Tile n="file" c={td[1]} s={38} /><span style={{ minWidth: 0, flex: 1 }}>{doc.generico
-            ? <input aria-label="Proveedor" value={doc.proveedor} maxLength={80} onChange={e => setDoc(x => ({ ...x, proveedor: e.target.value }))} style={{ ...C.input, fontWeight: 900, fontSize: 16, padding: "6px 10px", marginBottom: 4 }} />
+            ? <input aria-label="Proveedor" value={doc.proveedor} maxLength={80} onChange={e => setDoc(x => ({ ...x, proveedor: e.target.value }))} style={{ ...C.input, fontWeight: 740, fontSize: 16, padding: "6px 10px", marginBottom: 4 }} />
             : <b style={{ display: "block", fontSize: 16 }}>{doc.proveedor}</b>}<span style={{ fontSize: 12.5, color: "var(--muted)" }}>{doc.fecha ? new Date(doc.fecha + "T12:00:00").toLocaleDateString("es-ES") : ""} · {doc.lineas.length} líneas · {ch.codigos} códigos</span></span></span>
           <Badge c={td[1]}>{td[0]}</Badge>
         </div>
@@ -182,7 +182,7 @@ export function SubirFactura({ ev, d, busy, run, onClose, onAplicada, pagoConsum
           <Mini l="Total factura" v={eur(doc.pie?.total ?? 0)} />
         </div>
         {doc.generico && <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 10, lineHeight: 1.45 }}>Leída con el lector general: comprueba el proveedor, cada artículo y las cantidades antes de aplicar.</div>}
-        <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 10, fontSize: 13, fontWeight: 800, color: cuadra && !sinComprobar ? "var(--green)" : "var(--amber)" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 10, fontSize: 13, fontWeight: 680, color: cuadra && !sinComprobar ? "var(--green)" : "var(--amber)" }}>
           <Icon n={cuadra && !sinComprobar ? "check" : "alert"} s={16} w={2.4} />{sinComprobar ? "No he podido leer el total impreso: compáralo tú con la base de arriba" : cuadra ? "Las líneas suman exactamente el total de la factura" : "Las líneas no suman el total impreso: revisa antes de aplicar"}
         </div>
         {doc.avisos.length > 0 && <div style={{ fontSize: 12, color: "var(--amber)", marginTop: 6 }}>{doc.avisos.join(" · ")}</div>}
@@ -217,7 +217,7 @@ export function SubirFactura({ ev, d, busy, run, onClose, onAplicada, pagoConsum
       decidir={decidir} artById={artById} />}
   </>);
 }
-const Mini = ({ l, v }) => <div style={{ padding: "8px 10px", borderRadius: 12, background: "var(--surface2)", border: "1px solid var(--line)", minWidth: 0 }}><div style={{ fontSize: 12, color: "var(--muted)", fontWeight: 800, textTransform: "uppercase", letterSpacing: .8 }}>{l}</div><div style={{ fontWeight: 900, fontSize: 16, marginTop: 2, whiteSpace: "nowrap" }}>{v}</div></div>;
+const Mini = ({ l, v }) => <div style={{ padding: "8px 10px", borderRadius: 12, background: "var(--surface2)", border: "1px solid var(--line)", minWidth: 0 }}><div style={{ fontSize: 12, color: "var(--muted)", fontWeight: 680 }}>{l}</div><div style={{ fontWeight: 740, fontSize: 16, marginTop: 2, whiteSpace: "nowrap" }}>{v}</div></div>;
 
 function LineaFactura({ l, a, onClick }) {
   const f = a ? famInfo(a.familia) : null, ac = ACCIONES[l.accion];
@@ -229,7 +229,7 @@ function LineaFactura({ l, a, onClick }) {
       <span style={{ flex: 1, minWidth: 0 }}>
         <b style={{ display: "block", fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: a ? "var(--text)" : "var(--amber)" }}>{a ? a.nombre : "Sin artículo en el catálogo"}</b>
         <span style={{ display: "block", fontSize: 12, color: "var(--muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{l.codigo ? <><span style={{ fontFamily: "monospace" }}>{l.codigo}</span> · </> : null}{l.descripcion}</span>
-        {a && l.unidades != null && <span style={{ display: "block", fontSize: 12.5, fontWeight: 700, marginTop: 2 }}>{origen}{pc > 1 ? ` = ${num(l.unidades, 3)} ${uniTxt(a.unidad, l.unidades)}` : ` ${uniTxt(a.unidad, l.unidades)}`}</span>}
+        {a && l.unidades != null && <span style={{ display: "block", fontSize: 12.5, fontWeight: 640, marginTop: 2 }}>{origen}{pc > 1 ? ` = ${num(l.unidades, 3)} ${uniTxt(a.unidad, l.unidades)}` : ` ${uniTxt(a.unidad, l.unidades)}`}</span>}
         <span style={{ display: "flex", gap: 4, flexWrap: "wrap", marginTop: 4 }}>
           {l.repetida && <Badge c="var(--amber)">Línea repetida en la factura</Badge>}
           {l.dudosa && <Badge c="var(--amber)">Unidad sin confirmar</Badge>}
@@ -253,8 +253,8 @@ function LineaSheet({ l, articulos, pendAbono, sellado, onClose, onSave, decidir
     <Sheet title={l.codigo ? `Línea · código ${l.codigo}` : "Línea de la factura"} onClose={onClose}
       footer={<button disabled={!ok} onClick={() => onSave(x.articuloId || x.accion === "ignorar" ? x : { ...x, accion: "pendiente" })} style={{ ...C.btnPrimary, width: "100%", minHeight: 52, fontSize: 16, opacity: ok ? 1 : .45 }}>Listo</button>}>
       <div style={{ padding: 12, borderRadius: 12, background: "var(--surface2)", border: "1px solid var(--line)", marginBottom: 14 }}>
-        <div style={{ fontSize: 12, color: "var(--muted)", fontWeight: 800, textTransform: "uppercase", letterSpacing: .8 }}>Tal cual en la factura (página {l.pagina})</div>
-        <div style={{ fontWeight: 800, marginTop: 4 }}>{l.descripcion}</div>
+        <div style={{ fontSize: 12, color: "var(--muted)", fontWeight: 680 }}>Tal cual en la factura (página {l.pagina})</div>
+        <div style={{ fontWeight: 680, marginTop: 4 }}>{l.descripcion}</div>
         <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 4 }}>Cantidad {num(l.cantidad, 3)} · precio {money(l.precio || 0)}{l.dto ? ` · dto. ${num(l.dto)} %` : ""} · IVA {l.iva ?? "—"} % · importe <b style={{ color: "var(--text)" }}>{money(l.importe || 0)}</b></div>
       </div>
       <Field l="Artículo del catálogo">
@@ -265,7 +265,7 @@ function LineaSheet({ l, articulos, pendAbono, sellado, onClose, onSave, decidir
       </Field>
       {a && x.accion !== "ignorar" && <Field l={`Cuántas ${uniTxt(a.unidad, 2)} son`}>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <input inputMode="decimal" value={String(Math.abs(x.unidades ?? 0)).replace(".", ",")} onChange={e => { const v = parseFloat(e.target.value.replace(/[^\d.,]/g, "").replace(",", ".")) || 0; setX({ ...x, unidades: Math.sign(l.cantidad) * v, dudosa: false }); }} style={{ ...C.input, width: 130, textAlign: "right", fontWeight: 900, fontSize: 18 }} />
+          <input inputMode="decimal" value={String(Math.abs(x.unidades ?? 0)).replace(".", ",")} onChange={e => { const v = parseFloat(e.target.value.replace(/[^\d.,]/g, "").replace(",", ".")) || 0; setX({ ...x, unidades: Math.sign(l.cantidad) * v, dudosa: false }); }} style={{ ...C.input, width: 130, textAlign: "right", fontWeight: 740, fontSize: 18 }} />
           <span style={{ fontSize: 13, color: "var(--muted)" }}>{a.porCaja > 1 ? `${num(Math.abs(l.cantidad), 3)} cajas × ${a.porCaja}` : "1 por cada unidad de la factura"}</span>
         </div>
         {a.confirmar && <div style={{ fontSize: 12, color: "var(--amber)", marginTop: 6 }}>Este artículo está pendiente de confirmar con el proveedor (por ejemplo, si son paquetes o vasos). Corrige el número si hace falta.</div>}
@@ -319,7 +319,7 @@ function DocDetalle({ x, d, busy, onClose, onAnular }) {
         ? <div style={{ display: "flex", gap: 8 }}><button onClick={() => setConf(false)} style={{ ...C.btnGhost, flex: 1 }}>No</button><button disabled={busy} onClick={onAnular} style={{ ...C.btnGhost, flex: 2, color: "var(--red)", borderColor: "var(--red)" }}><Icon n="trash" s={16} />Sí, anular la factura</button></div>
         : <button onClick={() => setConf(true)} style={{ ...C.btnGhost, width: "100%", color: "var(--muted)" }}>Anular esta factura</button>) : null}>
       <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 10 }}>{x.proveedor} · {x.fecha ? new Date(x.fecha + "T12:00:00").toLocaleDateString("es-ES") : ""} · total {money(x.total || 0)}{x.gastos?.length ? " · con su gasto en Gastos" : ""}</div>
-      {conf && <div style={{ fontSize: 13, color: "var(--amber)", fontWeight: 700, marginBottom: 10 }}>Se deshacen sus entradas y devoluciones y se borra su gasto. Después podrás volver a importarla.</div>}
+      {conf && <div style={{ fontSize: 13, color: "var(--amber)", fontWeight: 640, marginBottom: 10 }}>Se deshacen sus entradas y devoluciones y se borra su gasto. Después podrás volver a importarla.</div>}
       {x.lineas.map(l => <LineaFactura key={l.idx} l={l} a={artById[l.articuloId]} onClick={() => {}} />)}
     </Sheet>
   );
@@ -398,8 +398,8 @@ export function Sobrante({ ev, d, busy, run, isMobile, ir }) {
         <div style={C.label}>Lo que sobró · {ev.name}</div>
         <div style={{ fontSize: 14, color: "var(--muted)", marginTop: 4, lineHeight: 1.5 }}>Ya está repartido: <b style={{ color: "var(--text)" }}>lo cerrado y lleno se devuelve</b> a {filas[0].a.proveedor || "proveedor"} (te hará una factura de abono) y <b style={{ color: "var(--text)" }}>lo abierto y los packs incompletos van al almacén</b>. Si quieres devolver menos, baja el número: el resto pasa solo al almacén.</div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 12 }}>
-          <div style={{ padding: "10px 12px", borderRadius: 12, background: "var(--surface2)", border: "1px solid var(--line)" }}><div style={{ fontSize: 12, color: "var(--muted)", fontWeight: 800, textTransform: "uppercase", letterSpacing: .8 }}>Se devuelve</div><div style={{ fontWeight: 900, fontSize: 19, color: "var(--blue)" }}>{money(abonoTotal)}</div><div style={{ fontSize: 12, color: "var(--muted)" }}>abono estimado, sin IVA{envVal > 0 ? ` (${money(envVal)} de envases)` : ""}</div></div>
-          <div style={{ padding: "10px 12px", borderRadius: 12, background: "var(--surface2)", border: "1px solid var(--line)" }}><div style={{ fontSize: 12, color: "var(--muted)", fontWeight: 800, textTransform: "uppercase", letterSpacing: .8 }}>Se guarda</div><div style={{ fontWeight: 900, fontSize: 19, color: "var(--teal)" }}>{money(valorAlm)}</div><div style={{ fontSize: 12, color: "var(--muted)" }}>en el almacén, a precio de compra</div></div>
+          <div style={{ padding: "10px 12px", borderRadius: 12, background: "var(--surface2)", border: "1px solid var(--line)" }}><div style={{ fontSize: 12, color: "var(--muted)", fontWeight: 680 }}>Se devuelve</div><div style={{ fontWeight: 740, fontSize: 19, color: "var(--blue)" }}>{money(abonoTotal)}</div><div style={{ fontSize: 12, color: "var(--muted)" }}>abono estimado, sin IVA{envVal > 0 ? ` (${money(envVal)} de envases)` : ""}</div></div>
+          <div style={{ padding: "10px 12px", borderRadius: 12, background: "var(--surface2)", border: "1px solid var(--line)" }}><div style={{ fontSize: 12, color: "var(--muted)", fontWeight: 680 }}>Se guarda</div><div style={{ fontWeight: 740, fontSize: 19, color: "var(--teal)" }}>{money(valorAlm)}</div><div style={{ fontSize: 12, color: "var(--muted)" }}>en el almacén, a precio de compra</div></div>
         </div>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 10 }}>
           <button onClick={() => setPlan(Object.fromEntries(filas.map(p => [p.a.id, { devolver: p.devolverMax, guardar: true }])))} style={C.btnSm}><Icon n="truck" s={14} />Devolver todo lo cerrado</button>
@@ -417,19 +417,19 @@ export function Sobrante({ ev, d, busy, run, isMobile, ir }) {
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
               <div style={{ borderRadius: 12, padding: 10, border: `1px solid ${dv > 0 ? "color-mix(in srgb, var(--blue) 55%, var(--line))" : "var(--line)"}`, background: "var(--surface2)", minWidth: 0 }}>
-                <div style={{ fontSize: 12, fontWeight: 900, color: "var(--blue)", textTransform: "uppercase", letterSpacing: .6 }}>Devolver</div>
+                <div style={{ fontSize: 12, fontWeight: 740, color: "var(--blue)" }}>Devolver</div>
                 {p.devolverMax > 0 ? <>
                   <div style={{ display: "flex", alignItems: "center", gap: 4, marginTop: 6 }}>
                     <button type="button" onClick={() => setDevolver(p, dv - 1)} disabled={dv <= 0} aria-label={`Devolver una menos de ${p.a.nombre}`} style={pasoBtn}><Icon n="minus" s={18} w={2.6} /></button>
-                    <input inputMode="numeric" value={String(dv)} onChange={e => setDevolver(p, parseInt(e.target.value.replace(/\D/g, ""), 10) || 0)} onFocus={e => e.target.select()} aria-label={`Unidades a devolver de ${p.a.nombre}`} style={{ ...C.input, textAlign: "center", fontWeight: 900, fontSize: 18, padding: "8px 2px", minWidth: 0 }} />
+                    <input inputMode="numeric" value={String(dv)} onChange={e => setDevolver(p, parseInt(e.target.value.replace(/\D/g, ""), 10) || 0)} onFocus={e => e.target.select()} aria-label={`Unidades a devolver de ${p.a.nombre}`} style={{ ...C.input, textAlign: "center", fontWeight: 740, fontSize: 18, padding: "8px 2px", minWidth: 0 }} />
                     <button type="button" onClick={() => setDevolver(p, dv + 1)} disabled={dv >= p.devolverMax} aria-label={`Devolver una más de ${p.a.nombre}`} style={{ ...pasoBtn, background: "var(--blue)", color: "#fff", border: "none" }}><Icon n="plus" s={18} w={2.6} /></button>
                   </div>
                   <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 6 }}>{dv > 0 ? `${lineaTxt(p.a, dv)} · ${money(dv * c)}` : "Nada"}{dv < p.devolverMax ? <> · <button type="button" onClick={() => setDevolver(p, p.devolverMax)} style={linkBtn}>máx. {num(p.devolverMax, 0)}</button></> : null}</div>
                 </> : <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 6 }}>Nada: está abierto o suelto</div>}
               </div>
               <div style={{ borderRadius: 12, padding: 10, border: `1px solid ${al > 0 ? "color-mix(in srgb, var(--teal) 55%, var(--line))" : "var(--line)"}`, background: "var(--surface2)", minWidth: 0 }}>
-                <div style={{ fontSize: 12, fontWeight: 900, color: "var(--teal)", textTransform: "uppercase", letterSpacing: .6 }}>Almacén</div>
-                <div style={{ fontWeight: 900, fontSize: 16, marginTop: 8, overflowWrap: "anywhere" }}>{resto > 0 ? (pl.guardar ? cantAbierta(p.a, resto) : "Nada") : "Nada"}</div>
+                <div style={{ fontSize: 12, fontWeight: 740, color: "var(--teal)" }}>Almacén</div>
+                <div style={{ fontWeight: 740, fontSize: 16, marginTop: 8, overflowWrap: "anywhere" }}>{resto > 0 ? (pl.guardar ? cantAbierta(p.a, resto) : "Nada") : "Nada"}</div>
                 <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 4 }}>{al > 0 ? money(al * c) : resto > 0 ? "No se guarda" : "—"}{resto > 0 ? <> · <button type="button" onClick={() => setPlan(q => ({ ...q, [p.a.id]: { ...pl, guardar: !pl.guardar } }))} style={linkBtn}>{pl.guardar ? "no guardar" : "guardar"}</button></> : null}</div>
               </div>
             </div>
@@ -442,7 +442,7 @@ export function Sobrante({ ev, d, busy, run, isMobile, ir }) {
         {envasesCon.map(a => <div key={a.id} style={C.row}>
           <span style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}><Tile n="crate" c="#64748b" s={32} /><span style={{ minWidth: 0 }}><b style={{ display: "block" }}>{a.nombre}</b><span style={{ fontSize: 12, color: "var(--muted)" }}>Fuera: {num(envPend[a.id], 0)} · {money(costeDe(a))} cada una</span></span></span>
           <span style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
-            <input inputMode="numeric" value={vacios[a.id] || ""} placeholder="0" onChange={e => setVacios(v => ({ ...v, [a.id]: Math.min(envPend[a.id], parseInt(e.target.value.replace(/\D/g, "").slice(0, 4), 10) || 0) }))} style={{ ...C.input, width: 70, textAlign: "right", fontWeight: 900, padding: "8px 10px" }} aria-label={`Cajas vacías de ${a.nombre}`} />
+            <input inputMode="numeric" value={vacios[a.id] || ""} placeholder="0" onChange={e => setVacios(v => ({ ...v, [a.id]: Math.min(envPend[a.id], parseInt(e.target.value.replace(/\D/g, "").slice(0, 4), 10) || 0) }))} style={{ ...C.input, width: 70, textAlign: "right", fontWeight: 740, padding: "8px 10px" }} aria-label={`Cajas vacías de ${a.nombre}`} />
             <button type="button" onClick={() => setVacios(v => ({ ...v, [a.id]: envPend[a.id] }))} style={C.btnSm}>Todas</button>
           </span>
         </div>)}
@@ -459,14 +459,14 @@ export function Sobrante({ ev, d, busy, run, isMobile, ir }) {
 }
 
 const pasoBtn = { width: 40, height: 44, flexShrink: 0, borderRadius: 10, border: "1px solid var(--line)", background: "var(--surface)", color: "var(--text)", display: "grid", placeItems: "center", cursor: "pointer", padding: 0 };
-const linkBtn = { background: "none", border: "none", padding: "6px 2px", margin: "-6px 0", color: "var(--accent)", fontWeight: 800, fontSize: 12, cursor: "pointer", font: "inherit", textDecoration: "underline" };
+const linkBtn = { background: "none", border: "none", padding: "6px 2px", margin: "-6px 0", color: "var(--accent)", fontWeight: 680, fontSize: 12, cursor: "pointer", font: "inherit", textDecoration: "underline" };
 
 // Cuentas del pedido (sin IVA): entró − vuelve − se guarda = lo que cuesta el evento
 export function CuentasPedido({ c, titulo = "Cuentas del pedido" }) {
   if (!c || !(c.entro > 0)) return null;
   const L = ({ t, v, sub, signo = "", fuerte, color }) => (
     <div style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "9px 0", borderTop: fuerte ? "2px solid var(--text)" : "1px solid var(--line)", fontVariantNumeric: "tabular-nums" }}>
-      <span style={{ minWidth: 0 }}><span style={{ fontWeight: fuerte ? 900 : 700 }}>{t}</span>{sub && <span style={{ display: "block", fontSize: 12, color: "var(--muted)" }}>{sub}</span>}</span>
+      <span style={{ minWidth: 0 }}><span style={{ fontWeight: fuerte ? 740 : 640 }}>{t}</span>{sub && <span style={{ display: "block", fontSize: 12, color: "var(--muted)" }}>{sub}</span>}</span>
       <b style={{ flexShrink: 0, fontSize: fuerte ? 18 : 15, color }}>{signo}{money(Math.abs(v))}</b>
     </div>);
   return (
@@ -476,7 +476,7 @@ export function CuentasPedido({ c, titulo = "Cuentas del pedido" }) {
       <L t="Vuelve al proveedor" v={c.vuelve} signo="− " color="var(--blue)" sub="Lo ya devuelto, lo que marcas para devolver y las cajas vacías" />
       {c.almacen > 0 && <L t="Se guarda en el almacén" v={c.almacen} signo="− " color="var(--teal)" sub="Sigue siendo tuyo, para el próximo evento" />}
       <L t="Te cuesta el evento" v={c.coste} fuerte />
-      {c.fianzaPendiente > 0 && <div style={{ fontSize: 12.5, color: "var(--amber)", fontWeight: 700, marginTop: 4 }}>De ello, {money(c.fianzaPendiente)} es fianza de cajas que aún no has devuelto: la recuperas al devolverlas.</div>}
+      {c.fianzaPendiente > 0 && <div style={{ fontSize: 12.5, color: "var(--amber)", fontWeight: 640, marginTop: 4 }}>De ello, {money(c.fianzaPendiente)} es fianza de cajas que aún no has devuelto: la recuperas al devolverlas.</div>}
       <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 6 }}>Bebida consumida de verdad (ventas, invitaciones, mermas y lo que falte): <b style={{ color: "var(--text)" }}>{money(c.consumido)}</b>.</div>
     </section>
   );
@@ -502,7 +502,7 @@ export function Almacen({ d, busy, run, isMobile, alm, recargarAlm }) {
   return (<>
     <section style={{ ...C.hero, padding: isMobile ? 16 : 22 }}>
       <div style={C.label}>Almacén general · todos los eventos</div>
-      <div style={{ fontSize: isMobile ? 36 : 46, fontWeight: 900, letterSpacing: "-.02em", lineHeight: 1.05, marginTop: 4 }}>{money(valor)}</div>
+      <div style={{ fontSize: isMobile ? 36 : 46, fontWeight: 740, letterSpacing: "-.02em", lineHeight: 1.05, marginTop: 4 }}>{money(valor)}</div>
       <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 6 }}>{filas.length} {filas.length === 1 ? "artículo guardado" : "artículos guardados"}, a precio de compra y sin IVA (con IVA: {money(V.total)}). Las botellas abiertas cuentan por lo que queda: ½ botella = la mitad de su precio.</div>
       <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 4 }}>El próximo evento lo toma desde «Traer del almacén». Si un socio se queda algo, apúntalo aquí y verás lo que vale.</div>
       {filas.length > 0 && <button onClick={() => setSocio(true)} style={{ ...C.btnPrimary, marginTop: 12, minHeight: 48 }}><Icon n="users" s={17} />Un socio se lo queda</button>}
@@ -540,7 +540,7 @@ function SocioSeLoQueda({ filas, busy, onClose, onConfirmar }) {
   return (
     <Sheet title="Un socio se lo queda" onClose={onClose}
       footer={<div style={{ display: "grid", gap: 8 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}><span style={{ fontWeight: 800 }}>Vale</span><span style={{ textAlign: "right" }}><b style={{ fontSize: 22 }}>{money(V.base)}</b><span style={{ display: "block", fontSize: 12, color: "var(--muted)" }}>sin IVA · {money(V.total)} con IVA</span></span></div>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}><span style={{ fontWeight: 680 }}>Vale</span><span style={{ textAlign: "right" }}><b style={{ fontSize: 22 }}>{money(V.base)}</b><span style={{ display: "block", fontSize: 12, color: "var(--muted)" }}>sin IVA · {money(V.total)} con IVA</span></span></div>
         <div style={{ display: "flex", gap: 8 }}>
           {listo && <a href={`https://wa.me/?text=${encodeURIComponent(texto())}`} target="_blank" rel="noopener noreferrer" style={{ ...C.btnGhost, textDecoration: "none", minHeight: 50, background: "rgba(37,211,102,.14)", borderColor: "rgba(37,211,102,.55)", color: "var(--wa)" }} aria-label="Enviar por WhatsApp"><Icon n="whatsapp" s={18} /></a>}
           <button disabled={!listo || busy} onClick={() => onConfirmar(nombre.trim(), sel)} style={{ ...C.btnPrimary, flex: 1, minHeight: 50, opacity: listo && !busy ? 1 : .45 }}>{!nombre.trim() ? "Escribe quién se lo queda" : !elegidas.length ? "Elige qué se lleva" : "Apuntar y sacarlo del almacén"}</button>
@@ -555,7 +555,7 @@ function SocioSeLoQueda({ filas, busy, onClose, onConfirmar }) {
         <div key={x.a.id} style={{ ...C.row, gap: 8 }}>
           <span style={{ minWidth: 0, flex: 1 }}><b style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{x.a.nombre}</b><span style={{ fontSize: 12, color: "var(--muted)" }}>Hay {cantAbierta(x.a, x.q)} · {money(x.c)} cada una{sel[x.a.id] > 0 ? ` · ${money(sel[x.a.id] * x.c)}` : ""}</span></span>
           <span style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
-            <input inputMode="decimal" placeholder="0" value={sel[x.a.id] ? String(sel[x.a.id]).replace(".", ",") : ""} onChange={e => { const v = Math.min(x.q, parseFloat(e.target.value.replace(/[^\d.,]/g, "").replace(",", ".")) || 0); setSel(s => ({ ...s, [x.a.id]: v })); }} aria-label={`Cuánto se lleva de ${x.a.nombre}`} style={{ ...C.input, width: 70, textAlign: "right", fontWeight: 900, padding: "8px 10px" }} />
+            <input inputMode="decimal" placeholder="0" value={sel[x.a.id] ? String(sel[x.a.id]).replace(".", ",") : ""} onChange={e => { const v = Math.min(x.q, parseFloat(e.target.value.replace(/[^\d.,]/g, "").replace(",", ".")) || 0); setSel(s => ({ ...s, [x.a.id]: v })); }} aria-label={`Cuánto se lleva de ${x.a.nombre}`} style={{ ...C.input, width: 70, textAlign: "right", fontWeight: 740, padding: "8px 10px" }} />
             <button type="button" onClick={() => setSel(s => ({ ...s, [x.a.id]: x.q }))} style={C.btnSm}>Todo</button>
           </span>
         </div>))}
@@ -588,7 +588,7 @@ const NumStep = ({ l, v, onChange }) => (
   <div><div style={{ ...C.label, textAlign: "center" }}>{l}</div>
     <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
       <button type="button" onClick={() => onChange(Math.max(0, v - 1))} aria-label={`Quitar ${l}`} style={{ width: 48, height: 48, borderRadius: 14, border: "1px solid var(--line)", background: "var(--surface2)", color: "var(--text)", display: "grid", placeItems: "center", cursor: "pointer" }}><Icon n="minus" s={20} w={2.6} /></button>
-      <input inputMode="decimal" value={String(v).replace(".", ",")} onChange={e => onChange(parseFloat(e.target.value.replace(/[^\d.,]/g, "").replace(",", ".")) || 0)} onFocus={e => e.target.select()} aria-label={l} style={{ ...C.input, textAlign: "center", fontWeight: 900, fontSize: 22, padding: "8px 4px", minWidth: 0 }} />
+      <input inputMode="decimal" value={String(v).replace(".", ",")} onChange={e => onChange(parseFloat(e.target.value.replace(/[^\d.,]/g, "").replace(",", ".")) || 0)} onFocus={e => e.target.select()} aria-label={l} style={{ ...C.input, textAlign: "center", fontWeight: 740, fontSize: 22, padding: "8px 4px", minWidth: 0 }} />
       <button type="button" onClick={() => onChange(v + 1)} aria-label={`Añadir ${l}`} style={{ width: 48, height: 48, borderRadius: 14, border: "none", background: "var(--accent)", color: "#fff", display: "grid", placeItems: "center", cursor: "pointer" }}><Icon n="plus" s={20} w={2.6} /></button>
     </div>
   </div>
@@ -611,7 +611,7 @@ export function TraerAlmacen({ ev, d, alm, busy, run, onClose, onHecho }) {
         <div key={x.a.id} style={{ ...C.row, flexWrap: "wrap" }}>
           <span style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0, flex: "1 1 200px" }}><Tile n={f.i} c={f.c} s={34} /><span style={{ minWidth: 0 }}><b style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{x.a.nombre}</b><span style={{ fontSize: 12, color: "var(--muted)" }}>Hay {cantTxt(x.a, x.q)}</span></span></span>
           <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
-            <input inputMode="decimal" placeholder="0" value={sel[x.a.id] ? String(sel[x.a.id]).replace(".", ",") : ""} onChange={e => { const v = Math.min(x.q, parseFloat(e.target.value.replace(/[^\d.,]/g, "").replace(",", ".")) || 0); setSel(s => ({ ...s, [x.a.id]: v })); }} style={{ ...C.input, width: 80, textAlign: "right", fontWeight: 900, padding: "8px 10px" }} aria-label={`Traer ${x.a.nombre}`} />
+            <input inputMode="decimal" placeholder="0" value={sel[x.a.id] ? String(sel[x.a.id]).replace(".", ",") : ""} onChange={e => { const v = Math.min(x.q, parseFloat(e.target.value.replace(/[^\d.,]/g, "").replace(",", ".")) || 0); setSel(s => ({ ...s, [x.a.id]: v })); }} style={{ ...C.input, width: 80, textAlign: "right", fontWeight: 740, padding: "8px 10px" }} aria-label={`Traer ${x.a.nombre}`} />
             <button onClick={() => setSel(s => ({ ...s, [x.a.id]: x.q }))} style={C.btnSm}>Todo</button>
           </span>
         </div>); })}

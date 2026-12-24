@@ -20,11 +20,11 @@ const FILTROS = [["todas", "Todas"], ["prueba", "En prueba"], ["activa", "Pagand
 const MOTIVOS = { sin_suscripcion: "Esa cuenta no tiene suscripción en Stripe.", sin_pasarela: "Stripe no está configurado.", permiso: "No tienes permiso.", propia: "No puedes bloquear tu propia cuenta.", sesion: "Vuelve a entrar." };
 
 const K = {
-  btn: { minHeight: 44, padding: "0 14px", borderRadius: 12, border: "1px solid var(--line)", background: "var(--surface2)", color: "var(--text)", fontWeight: 800, fontSize: 14, cursor: "pointer" },
+  btn: { minHeight: 44, padding: "0 14px", borderRadius: 12, border: "1px solid var(--line)", background: "var(--surface2)", color: "var(--text)", fontWeight: 680, fontSize: 14, cursor: "pointer" },
   card: { background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 16, padding: 14, boxSizing: "border-box" },
   input: { width: "100%", boxSizing: "border-box", minHeight: 46, padding: "0 14px", borderRadius: 12, border: "1px solid var(--line)", background: "var(--surface2)", color: "var(--text)", fontSize: 16, font: "inherit" },
-  chip: (on) => ({ minHeight: 38, padding: "0 12px", borderRadius: 999, border: `1px solid ${on ? "var(--accent)" : "var(--line)"}`, background: on ? "rgba(255,90,60,.12)" : "var(--surface2)", color: on ? "var(--accent)" : "var(--text)", fontWeight: 800, fontSize: 13, cursor: "pointer" }),
-  badge: (c) => ({ display: "inline-block", fontSize: 11.5, fontWeight: 900, color: c, border: `1px solid ${c}`, borderRadius: 999, padding: "2px 8px", whiteSpace: "nowrap" }),
+  chip: (on) => ({ minHeight: 38, padding: "0 12px", borderRadius: 999, border: `1px solid ${on ? "var(--accent)" : "var(--line)"}`, background: on ? "rgba(255,90,60,.12)" : "var(--surface2)", color: on ? "var(--accent)" : "var(--text)", fontWeight: 680, fontSize: 13, cursor: "pointer" }),
+  badge: (c) => ({ display: "inline-block", fontSize: 11.5, fontWeight: 740, color: c, border: `1px solid ${c}`, borderRadius: 999, padding: "2px 8px", whiteSpace: "nowrap" }),
 };
 const Badge = ({ e }) => <span style={K.badge(e.c)}>{e.t}</span>;
 
@@ -43,7 +43,7 @@ export default function AdminPlataforma({ onCerrar }) {
     <div style={{ position: "fixed", inset: 0, zIndex: 150, background: "var(--bg)", display: "flex", flexDirection: "column" }}>
       <header style={{ display: "flex", alignItems: "center", gap: 10, padding: "calc(10px + env(safe-area-inset-top)) 14px 10px", borderBottom: "1px solid var(--line)", background: "var(--surface)" }}>
         <img src="/brand/tixfast_isotipo_app.svg" alt="" width="30" height="30" />
-        <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 900, fontSize: 17 }}>Panel TIXFAST</div><div style={{ fontSize: 12, color: "var(--muted)" }}>Administración de la plataforma</div></div>
+        <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 740, fontSize: 17 }}>Panel TIXFAST</div><div style={{ fontSize: 12, color: "var(--muted)" }}>Administración de la plataforma</div></div>
         <button onClick={onCerrar} style={K.btn} aria-label="Cerrar el panel">Cerrar</button>
       </header>
       <nav role="tablist" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(104px, 1fr))", gap: 6, padding: "10px 12px", borderBottom: "1px solid var(--line)" }}>
@@ -61,7 +61,7 @@ export default function AdminPlataforma({ onCerrar }) {
           {tab === "registro" && <Registro />}
         </div>
       </main>
-      {aviso && <div role="status" style={{ position: "fixed", left: 12, right: 12, bottom: "calc(16px + env(safe-area-inset-bottom))", zIndex: 170, maxWidth: 520, margin: "0 auto", padding: "12px 14px", borderRadius: 14, background: aviso.mal ? "var(--red)" : "var(--green)", color: aviso.mal ? "#fff" : "#04231a", fontWeight: 800, textAlign: "center" }}>{aviso.t}</div>}
+      {aviso && <div role="status" style={{ position: "fixed", left: 12, right: 12, bottom: "calc(16px + env(safe-area-inset-bottom))", zIndex: 170, maxWidth: 520, margin: "0 auto", padding: "12px 14px", borderRadius: 14, background: aviso.mal ? "var(--red)" : "var(--green)", color: aviso.mal ? "#fff" : "#04231a", fontWeight: 680, textAlign: "center" }}>{aviso.t}</div>}
     </div>
   </Capa>);
 }
@@ -89,13 +89,13 @@ function Resumen({ avisar, irA }) {
   return (<div style={{ display: "grid", gap: 12 }}>
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))", gap: 10 }}>
       {tiles.map(([t, n, sub, c]) => <div key={t} style={K.card}>
-        <div style={{ fontSize: 12, color: "var(--muted)", fontWeight: 800, textTransform: "uppercase", letterSpacing: .6 }}>{t}</div>
-        <div style={{ fontSize: 28, fontWeight: 900, color: c || "var(--text)", marginTop: 2 }}>{n ?? 0}</div>
+        <div style={{ fontSize: 12, color: "var(--muted)", fontWeight: 680 }}>{t}</div>
+        <div style={{ fontSize: 28, fontWeight: 740, color: c || "var(--text)", marginTop: 2 }}>{n ?? 0}</div>
         <div style={{ fontSize: 12.5, color: "var(--muted)" }}>{sub}</div>
       </div>)}
     </div>
     {r.por_plan && Object.keys(r.por_plan).length > 0 && <div style={K.card}>
-      <div style={{ fontWeight: 900 }}>Cuentas con acceso por plan</div>
+      <div style={{ fontWeight: 740 }}>Cuentas con acceso por plan</div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }}>{Object.entries(r.por_plan).map(([n, c]) => <span key={n} style={K.badge("var(--text)")}>{n}: {c}</span>)}</div>
     </div>}
     <button onClick={() => irA("planes")} style={{ ...K.btn, minHeight: 50 }}>Planes, precios y permisos →</button>
@@ -123,7 +123,7 @@ function Cuentas({ avisar }) {
     {lista && lista.map(c => (
       <button key={c.owner_id} onClick={() => setFicha(c)} style={{ ...K.card, display: "flex", alignItems: "center", gap: 10, textAlign: "left", cursor: "pointer", color: "var(--text)", width: "100%" }}>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontWeight: 800, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.email}</div>
+          <div style={{ fontWeight: 680, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.email}</div>
           <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 2 }}>Alta {fecha(c.alta)} · entró {hace(c.ultimo_acceso)} · {c.eventos} {c.eventos === 1 ? "evento" : "eventos"}{c.errores_7d ? ` · ${c.errores_7d} errores` : ""}</div>
         </div>
         <div style={{ display: "grid", gap: 4, justifyItems: "end", flexShrink: 0 }}>
@@ -156,7 +156,7 @@ function Ficha({ c, avisar, onCerrar }) {
     try { await fn(); avisar(ok); onCerrar(true); } catch (e) { avisar(e?.message || "No se ha podido completar", true); setBusy(false); }
   };
   const est = estadoDe(c);
-  const fila = (t, v) => <div style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "7px 0", borderBottom: "1px solid var(--line)", fontSize: 14 }}><span style={{ color: "var(--muted)" }}>{t}</span><span style={{ fontWeight: 700, textAlign: "right", overflowWrap: "anywhere" }}>{v}</span></div>;
+  const fila = (t, v) => <div style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "7px 0", borderBottom: "1px solid var(--line)", fontSize: 14 }}><span style={{ color: "var(--muted)" }}>{t}</span><span style={{ fontWeight: 640, textAlign: "right", overflowWrap: "anywhere" }}>{v}</span></div>;
   const accion = (t, sub, onClick, color) => <button disabled={busy} onClick={onClick} style={{ ...K.btn, width: "100%", minHeight: 52, textAlign: "left", display: "block", borderColor: color || "var(--line)", opacity: busy ? .5 : 1 }}>
     <span style={{ display: "block", color: color || "var(--text)" }}>{t}</span>{sub && <span style={{ display: "block", fontSize: 12, color: "var(--muted)", fontWeight: 600 }}>{sub}</span>}</button>;
   return (<Capa>
@@ -164,7 +164,7 @@ function Ficha({ c, avisar, onCerrar }) {
       <div role="dialog" aria-modal="true" aria-label={`Cuenta ${c.email}`} onClick={e => e.stopPropagation()} data-scroll
         style={{ width: "100%", maxWidth: 620, maxHeight: "94dvh", overflow: "auto", overscrollBehavior: "contain", background: "var(--surface)", border: "1px solid var(--line)", borderRadius: "22px 22px 0 0", padding: "16px 16px calc(18px + env(safe-area-inset-bottom))", boxSizing: "border-box" }}>
         <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
-          <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 900, fontSize: 18, overflowWrap: "anywhere" }}>{c.email}</div><div style={{ marginTop: 4, display: "flex", gap: 6, flexWrap: "wrap" }}><Badge e={est} />{bloqueada && <span style={K.badge("var(--red)")}>Bloqueada</span>}</div></div>
+          <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 740, fontSize: 18, overflowWrap: "anywhere" }}>{c.email}</div><div style={{ marginTop: 4, display: "flex", gap: 6, flexWrap: "wrap" }}><Badge e={est} />{bloqueada && <span style={K.badge("var(--red)")}>Bloqueada</span>}</div></div>
           <button onClick={() => onCerrar(false)} style={K.btn} aria-label="Cerrar">✕</button>
         </div>
         <div style={{ marginTop: 10 }}>
@@ -180,7 +180,7 @@ function Ficha({ c, avisar, onCerrar }) {
           {fila("ID de cuenta", <span style={{ fontSize: 12 }}>{c.owner_id}</span>)}
         </div>
 
-        <div style={{ fontWeight: 900, marginTop: 16, marginBottom: 8 }}>Acciones</div>
+        <div style={{ fontWeight: 740, marginTop: 16, marginBottom: 8 }}>Acciones</div>
         <div style={{ display: "grid", gap: 8 }}>
           <div style={{ ...K.card, padding: 10, display: "grid", gap: 8 }}>
             <div style={{ fontSize: 13, color: "var(--muted)" }}>Regalar un plan (sin cobrar). Deja la fecha en blanco para que no caduque.</div>
@@ -197,16 +197,16 @@ function Ficha({ c, avisar, onCerrar }) {
           {accion(bloqueada ? "Desbloquear la cuenta" : "Bloquear la cuenta", bloqueada ? "Podrá volver a entrar" : "No podrá entrar en TIXFAST (sus datos se conservan)", () => hacer(bloqueada ? `¿Desbloquear a ${c.email}?` : `¿Bloquear a ${c.email}? No podrá entrar hasta que la desbloquees.`, () => servidor({ accion: "bloquear", cuenta: c.owner_id, bloquear: !bloqueada }), bloqueada ? "✓ Cuenta desbloqueada" : "✓ Cuenta bloqueada"), bloqueada ? null : "var(--red)")}
         </div>
 
-        <div style={{ fontWeight: 900, marginTop: 16, marginBottom: 6 }}>Eventos</div>
+        <div style={{ fontWeight: 740, marginTop: 16, marginBottom: 6 }}>Eventos</div>
         {d === null && <div style={{ color: "var(--muted)", fontSize: 14 }}>Cargando…</div>}
         {d && !d.eventos.length && <div style={{ color: "var(--muted)", fontSize: 14 }}>Aún no ha creado eventos.</div>}
         {d && d.eventos.map((e, i) => <div key={i} style={{ fontSize: 14, padding: "6px 0", borderBottom: "1px solid var(--line)" }}><b>{e.nombre}</b> <span style={{ color: "var(--muted)" }}>· {e.fecha ? fecha(e.fecha + "T12:00") : "sin fecha"} · {e.barras} barras · {e.tickets} tickets{e.venta_online ? " · venta online" : ""}</span></div>)}
         {d && d.errores.length > 0 && <>
-          <div style={{ fontWeight: 900, marginTop: 16, marginBottom: 6 }}>Errores recientes</div>
+          <div style={{ fontWeight: 740, marginTop: 16, marginBottom: 6 }}>Errores recientes</div>
           {d.errores.map((x, i) => <div key={i} style={{ fontSize: 13, padding: "6px 0", borderBottom: "1px solid var(--line)" }}><span style={{ color: "var(--muted)" }}>{fecha(x.fecha, true)} · {x.origen} · v{x.version}</span><div style={{ overflowWrap: "anywhere" }}>{x.mensaje}</div></div>)}
         </>}
         {d && d.registro.length > 0 && <>
-          <div style={{ fontWeight: 900, marginTop: 16, marginBottom: 6 }}>Historial de administración</div>
+          <div style={{ fontWeight: 740, marginTop: 16, marginBottom: 6 }}>Historial de administración</div>
           {d.registro.map((x, i) => <div key={i} style={{ fontSize: 13, padding: "6px 0", borderBottom: "1px solid var(--line)" }}>{fecha(x.fecha, true)} · <b>{x.accion}</b> <span style={{ color: "var(--muted)" }}>por {x.admin || "—"}</span></div>)}
         </>}
       </div>
@@ -236,7 +236,7 @@ function Errores({ avisar }) {
     {!grupos.length && <div style={{ ...K.card, color: "var(--muted)" }}>Sin errores. </div>}
     {grupos.map((g, i) => <button key={i} onClick={() => setAbierto(abierto === i ? null : i)} style={{ ...K.card, textAlign: "left", cursor: "pointer", color: "var(--text)", width: "100%" }}>
       <div style={{ display: "flex", gap: 8, alignItems: "center" }}><span style={K.badge(g.n > 5 ? "var(--red)" : "var(--amber)")}>×{g.n}</span><span style={{ fontSize: 12.5, color: "var(--muted)" }}>{g.origen} · último {fecha(g.fecha, true)} · {g.cuentas.size} {g.cuentas.size === 1 ? "cuenta" : "cuentas"}</span></div>
-      <div style={{ marginTop: 6, fontWeight: 700, fontSize: 14, overflowWrap: "anywhere" }}>{g.mensaje}</div>
+      <div style={{ marginTop: 6, fontWeight: 640, fontSize: 14, overflowWrap: "anywhere" }}>{g.mensaje}</div>
       {abierto === i && <div style={{ marginTop: 8, fontSize: 12.5, color: "var(--muted)", overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>
         {[...g.cuentas].slice(0, 10).join(", ")}{"\n"}Versión {g.version || "?"} · {g.ruta || ""}{"\n"}{g.agente || ""}{g.detalle ? "\n\n" + g.detalle : ""}
       </div>}
@@ -253,7 +253,7 @@ function Registro() {
   if (lista === false) return <div style={{ color: "var(--red)" }}>No se ha podido cargar el registro.</div>;
   if (!lista.length) return <div style={{ ...K.card, color: "var(--muted)" }}>Aún no hay acciones de administración.</div>;
   return (<div style={{ display: "grid", gap: 6 }}>{lista.map((x, i) => <div key={i} style={{ ...K.card, padding: 12, fontSize: 14 }}>
-    <div style={{ fontWeight: 800 }}>{ACCIONES[x.accion] || x.accion}{x.accion === "precio" && x.detalle ? `: ${x.detalle.antes ?? "—"} → ${x.detalle.ahora} €` : ""}{x.accion?.startsWith("plan_") && x.detalle?.nombre ? `: ${x.detalle.nombre}` : x.accion === "plan_stripe" && x.detalle?.plan ? `: ${x.detalle.plan}` : ""}</div>
+    <div style={{ fontWeight: 680 }}>{ACCIONES[x.accion] || x.accion}{x.accion === "precio" && x.detalle ? `: ${x.detalle.antes ?? "—"} → ${x.detalle.ahora} €` : ""}{x.accion?.startsWith("plan_") && x.detalle?.nombre ? `: ${x.detalle.nombre}` : x.accion === "plan_stripe" && x.detalle?.plan ? `: ${x.detalle.plan}` : ""}</div>
     <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 2, overflowWrap: "anywhere" }}>{fecha(x.fecha, true)} · {x.cuenta || "plataforma"} · por {x.admin || "—"}</div>
   </div>)}</div>);
 }
@@ -298,17 +298,17 @@ function Crecimiento({ avisar }) {
   ];
   return (<div style={{ display: "grid", gap: 14 }}>
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))", gap: 10 }}>
-      {tiles.map(([t, n, sub, c]) => <div key={t} style={K.card}><div style={{ fontSize: 12, color: "var(--muted)", fontWeight: 800, textTransform: "uppercase", letterSpacing: .6 }}>{t}</div><div style={{ fontSize: 26, fontWeight: 900, color: c || "var(--text)", marginTop: 2 }}>{n ?? 0}</div><div style={{ fontSize: 12.5, color: "var(--muted)" }}>{sub}</div></div>)}
+      {tiles.map(([t, n, sub, c]) => <div key={t} style={K.card}><div style={{ fontSize: 12, color: "var(--muted)", fontWeight: 680 }}>{t}</div><div style={{ fontSize: 26, fontWeight: 740, color: c || "var(--text)", marginTop: 2 }}>{n ?? 0}</div><div style={{ fontSize: 12.5, color: "var(--muted)" }}>{sub}</div></div>)}
     </div>
 
     <section style={K.card}>
-      <div style={{ fontWeight: 900, fontSize: 16 }}><IcoUI n="aviso" s={16} style={ikUI} />En riesgo ({d.riesgo.length})</div>
+      <div style={{ fontWeight: 740, fontSize: 16 }}><IcoUI n="aviso" s={16} style={ikUI} />En riesgo ({d.riesgo.length})</div>
       <div style={{ fontSize: 13, color: "var(--muted)", margin: "2px 0 10px" }}>Clientes que se pueden perder. A los de impago y cancelación ya les escriben los correos automáticos; aquí puedes actuar a mano.</div>
       {!d.riesgo.length && <div style={{ color: "var(--muted)", fontSize: 14 }}>Nadie en riesgo ahora mismo. </div>}
       <div style={{ display: "grid", gap: 8 }}>
         {d.riesgo.map(r => { const [t, c] = RIESGO_TXT[r.motivo] || ["", "var(--muted)"]; const id = r.owner_id; return (
           <div key={id + r.motivo} style={{ border: "1px solid var(--line)", borderRadius: 14, padding: 12 }}>
-            <div style={{ display: "flex", gap: 8, alignItems: "center" }}><span style={K.badge(c)}>{t}</span><span style={{ fontWeight: 800, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>{r.email}</span></div>
+            <div style={{ display: "flex", gap: 8, alignItems: "center" }}><span style={K.badge(c)}>{t}</span><span style={{ fontWeight: 680, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>{r.email}</span></div>
             <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 4 }}>
               {r.motivo === "impago" && `Sin cobrar desde el ${fecha(r.fecha)}`}{r.motivo === "cancela" && `Se va el ${fecha(r.periodo_fin || r.prueba_hasta)}`}
               {r.motivo === "prueba_acaba" && `La prueba acaba el ${fecha(r.prueba_hasta)}`}{r.motivo === "inactivo" && `Último acceso: ${hace(r.ultimo_acceso)}`}
@@ -323,7 +323,7 @@ function Crecimiento({ avisar }) {
     </section>
 
     <section style={K.card}>
-      <div style={{ fontWeight: 900, fontSize: 16 }}>Por qué se van (90 días)</div>
+      <div style={{ fontWeight: 740, fontSize: 16 }}>Por qué se van (90 días)</div>
       {!totMot && <div style={{ color: "var(--muted)", fontSize: 14, marginTop: 6 }}>Aún no hay bajas. Cuando alguien cancele, verás aquí el motivo.</div>}
       {totMot > 0 && <div style={{ display: "grid", gap: 6, marginTop: 8 }}>{Object.entries(d.motivos).sort((a, b) => b[1] - a[1]).map(([m, n]) =>
         <div key={m}><div style={{ display: "flex", justifyContent: "space-between", fontSize: 13.5 }}><span>{MOTIVO_TXT[m] || m}</span><b>{n}</b></div>
@@ -334,7 +334,7 @@ function Crecimiento({ avisar }) {
     </section>
 
     {cfg && <section style={K.card}>
-      <div style={{ fontWeight: 900, fontSize: 16 }}><IcoUI n="ajustes" s={16} style={ikUI} />Correos automáticos</div>
+      <div style={{ fontWeight: 740, fontSize: 16 }}><IcoUI n="ajustes" s={16} style={ikUI} />Correos automáticos</div>
       <div style={{ fontSize: 13, color: "var(--muted)", margin: "2px 0 10px" }}>Se revisan cada hora. Cada correo se envía una sola vez a cada cuenta. Los comerciales llevan enlace para darse de baja.</div>
       <div style={{ display: "grid", gap: 8 }}>
         {SECUENCIAS.map(([sec, t, sub, tipo]) => { const v = cfg.secuencias?.[sec] || {}; return (
@@ -348,7 +348,7 @@ function Crecimiento({ avisar }) {
             {tipo === "dias_num" && <input value={v.dias ?? 14} inputMode="numeric" onChange={e => setSec(sec, "dias", Math.max(7, numeros(e.target.value)[0] ?? 14))} style={{ ...K.input, minHeight: 40, fontSize: 16 }} aria-label="Días sin entrar" />}
           </div>); })}
       </div>
-      <div style={{ fontWeight: 900, marginTop: 14 }}>Ofertas</div>
+      <div style={{ fontWeight: 740, marginTop: 14 }}>Ofertas</div>
       {[["oferta_retencion", "Para quedarse (al cancelar)"], ["oferta_recuperar", "Para volver (tras cancelar)"]].map(([o, t]) => <div key={o} style={{ display: "grid", gridTemplateColumns: "1fr 90px 90px", gap: 8, alignItems: "center", marginTop: 8 }}>
         <span style={{ fontSize: 14 }}>{t}</span>
         <input value={cfg[o]?.descuento ?? ""} inputMode="numeric" onChange={e => setOf(o, "descuento", Math.min(100, numeros(e.target.value)[0] ?? 0))} style={{ ...K.input, minHeight: 40 }} aria-label={`${t}: descuento %`} />
@@ -361,7 +361,7 @@ function Crecimiento({ avisar }) {
     </section>}
 
     <section style={K.card}>
-      <div style={{ fontWeight: 900, fontSize: 16 }}><IcoUI n="megafono" s={16} style={ikUI} />Campaña de correo</div>
+      <div style={{ fontWeight: 740, fontSize: 16 }}><IcoUI n="megafono" s={16} style={ikUI} />Campaña de correo</div>
       <div style={{ fontSize: 13, color: "var(--muted)", margin: "2px 0 10px" }}>Para novedades u ofertas puntuales. Solo llega a quien no se ha dado de baja de los correos comerciales.</div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>{SEGMENTOS.map(([k2, t]) => <button key={k2} onClick={() => setCamp(c => ({ ...c, segmento: k2 }))} style={K.chip(camp.segmento === k2)}>{t}</button>)}</div>
       <input value={camp.asunto} onChange={e => setCamp(c => ({ ...c, asunto: e.target.value.slice(0, 120) }))} placeholder="Asunto" style={{ ...K.input, marginTop: 10 }} aria-label="Asunto" />
@@ -374,7 +374,7 @@ function Crecimiento({ avisar }) {
     </section>
 
     <section style={K.card}>
-      <div style={{ fontWeight: 900, fontSize: 16 }}><IcoUI n="correo" s={16} style={ikUI} />Últimos correos</div>
+      <div style={{ fontWeight: 740, fontSize: 16 }}><IcoUI n="correo" s={16} style={ikUI} />Últimos correos</div>
       {!d.correos.length && <div style={{ color: "var(--muted)", fontSize: 14, marginTop: 6 }}>Aún no se ha enviado ninguno.</div>}
       <div style={{ display: "grid", gap: 4, marginTop: 8 }}>{d.correos.slice(0, 40).map((x, i) => <div key={i} style={{ fontSize: 13, padding: "6px 0", borderBottom: "1px solid var(--line)" }}>
         <span style={K.badge(x.estado === "enviado" ? "var(--green)" : x.estado === "error" ? "var(--red)" : "var(--muted)")}>{x.estado}</span> <b>{x.asunto}</b>

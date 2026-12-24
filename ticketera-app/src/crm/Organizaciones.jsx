@@ -46,14 +46,14 @@ export function Organizaciones({ flash }) {
     {lista.length === 0 ? (
       <section style={{ ...C.hero, padding: isMobile ? 18 : 30, textAlign: "center" }}>
         <div style={{ display: "flex", justifyContent: "center", marginBottom: 10 }}><Tile n="globe" s={56} /></div>
-        <div style={{ fontSize: isMobile ? 22 : 28, fontWeight: 700 }}>Tu carta de presentación online</div>
+        <div style={{ fontSize: isMobile ? 22 : 28, fontWeight: 640 }}>Tu carta de presentación online</div>
         <div style={{ color: "var(--muted)", fontSize: 14, maxWidth: 560, margin: "8px auto 18px" }}>Un microsite para tu discoteca o tu marca de fiestas: portada a pantalla completa, todos tus eventos a la venta, galería, reservados VIP y redes. Tus clientes compran entradas de varias fiestas a la vez con un solo formulario.</div>
         <button onClick={() => setNueva(true)} style={{ ...C.btnPrimary, minHeight: 50, padding: "0 26px", fontSize: 16 }}><Icon n="plus" s={18} w={2.4} />Crear mi organización</button>
       </section>
     ) : (
       <section style={C.panel}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
-          <div style={{ flex: 1, fontWeight: 700, fontSize: 17 }}>Tus organizaciones</div>
+          <div style={{ flex: 1, fontWeight: 640, fontSize: 17 }}>Tus organizaciones</div>
           <button onClick={() => setNueva(true)} style={C.btnPrimary}><Icon n="plus" s={16} w={2.4} />Nueva</button>
         </div>
         <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(3,minmax(0,1fr))", gap: 12 }}>
@@ -138,7 +138,7 @@ function EditorOrg({ org, flash, isMobile, onVolver, onCambio, onBorrada, onNuev
     <section style={{ ...C.panel, padding: isMobile ? 14 : 18 }}>
       <div style={{ display: "flex", alignItems: "flex-start", gap: 12, marginBottom: 14 }}>
         <Tile n={i} s={36} />
-        <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 700, fontSize: 16 }}>{t}</div>{sub && <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 2 }}>{sub}</div>}</div>
+        <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 640, fontSize: 16 }}>{t}</div>{sub && <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 2 }}>{sub}</div>}</div>
         {extra}
       </div>
       {children}
@@ -233,7 +233,7 @@ function EditorOrg({ org, flash, isMobile, onVolver, onCambio, onBorrada, onNuev
         </div>
         <Field l="Texto"><textarea style={{ ...C.input, minHeight: 80, resize: "vertical", fontFamily: "inherit" }} value={d.vip.texto} maxLength={600} placeholder="Botella, zona privada y atención preferente. Plazas limitadas cada noche." onChange={e => setSub("vip", { texto: e.target.value })} /></Field>
         <Field l="Texto del botón" mb={0}><input style={C.input} value={d.vip.boton} maxLength={30} onChange={e => setSub("vip", { boton: e.target.value })} /></Field>
-        {!d.secciones.find(s => s.k === "vip")?.on && <div style={{ ...ayuda, color: "var(--amber)", fontWeight: 700 }}>Activa «Reservados VIP» en Secciones para que se vea.</div>}
+        {!d.secciones.find(s => s.k === "vip")?.on && <div style={{ ...ayuda, color: "var(--amber)", fontWeight: 640 }}>Activa «Reservados VIP» en Secciones para que se vea.</div>}
       </>)}
       {tarjeta("home", "Ubicación y horario", null, <>
         <Field l="Dirección"><input style={C.input} value={d.ubicacion.direccion} maxLength={200} placeholder="Calle, número, ciudad" onChange={e => setSub("ubicacion", { direccion: e.target.value })} /></Field>
@@ -288,7 +288,7 @@ function EditorOrg({ org, flash, isMobile, onVolver, onCambio, onBorrada, onNuev
             {!r.ok && <span style={{ ...C.btnSm, color: "var(--accent)" }}>Completar<Icon n="right" s={13} /></span>}
           </button>))}</div>))}
       <section style={{ ...C.hero, padding: isMobile ? 16 : 20 }}>
-        <div style={{ fontWeight: 700, fontSize: 18 }}>{o.publicada ? "Tu microsite está publicado" : "Publicar el microsite"}</div>
+        <div style={{ fontWeight: 640, fontSize: 18 }}>{o.publicada ? "Tu microsite está publicado" : "Publicar el microsite"}</div>
         <div style={{ fontSize: 13, color: "var(--muted)", margin: "4px 0 14px" }}>{o.publicada ? "Cualquiera con el enlace lo ve. Los cambios se ven al momento." : "Mientras no lo publiques, solo tú lo ves (con la sesión abierta)."}</div>
         {o.publicada
           ? <button onClick={() => { set({ publicada: false }); flash("Microsite oculto"); }} style={{ ...C.btnGhost, width: "100%" }}><Icon n="eyeOff" s={15} />Despublicar</button>
@@ -320,7 +320,7 @@ function EditorOrg({ org, flash, isMobile, onVolver, onCambio, onBorrada, onNuev
         {o.logo_url ? <img src={o.logo_url} alt="" style={{ height: 30, maxWidth: 110, objectFit: "contain" }} /> : null}
         <b style={{ fontSize: 18, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{o.nombre}</b>
         {o.publicada ? <Badge c="var(--green)" solid>Publicada</Badge> : <Badge>Borrador</Badge>}
-        <span style={{ fontSize: 12, fontWeight: 700, color: estado === "error" ? "var(--red)" : "var(--muted)" }}>{estado === "guardando" ? "Guardando…" : estado === "guardado" ? "Guardado" : estado === "error" ? "No se ha guardado" : "Se guarda solo"}</span>
+        <span style={{ fontSize: 12, fontWeight: 640, color: estado === "error" ? "var(--red)" : "var(--muted)" }}>{estado === "guardando" ? "Guardando…" : estado === "guardado" ? "Guardado" : estado === "error" ? "No se ha guardado" : "Se guarda solo"}</span>
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
         <code style={{ background: "var(--surface2)", border: "1px solid var(--line)", borderRadius: 10, padding: "8px 10px", fontSize: 13, overflowWrap: "anywhere", flex: "1 1 220px", minWidth: 0 }}>{url}</code>
@@ -339,8 +339,8 @@ function EditorOrg({ org, flash, isMobile, onVolver, onCambio, onBorrada, onNuev
     <div style={{ display: "grid", gridTemplateColumns: lateral ? "minmax(0,1fr) 330px" : "1fr", gap: 18, alignItems: "start" }}>
       <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 14 }}>
         <div>
-          <div style={{ fontSize: 12, fontWeight: 700, color: "var(--accent)", textTransform: "uppercase", letterSpacing: 1.4 }}>Paso {paso + 1} de 6</div>
-          <div style={{ fontSize: isMobile ? 22 : 26, fontWeight: 700 }}>{PASOS[paso].t}</div>
+          <div style={{ fontSize: 12, fontWeight: 640, color: "var(--accent)" }}>Paso {paso + 1} de 6</div>
+          <div style={{ fontSize: isMobile ? 22 : 26, fontWeight: 640 }}>{PASOS[paso].t}</div>
           <div style={{ fontSize: 13.5, color: "var(--muted)", marginTop: 2 }}>{PASOS[paso].sub}</div>
         </div>
         {contenido[paso]}
@@ -411,7 +411,7 @@ function FotoUna({ url, alto, contener, onFile, onQuitar, t }) {
         style={{ position: "relative", width: "100%", height: alto, borderRadius: 16, border: `2px dashed ${url ? "transparent" : "var(--line)"}`, background: url && contener ? "repeating-conic-gradient(var(--surface2) 0 25%, var(--surface) 0 50%) 0 0/18px 18px" : "var(--surface2)", cursor: busy ? "wait" : "pointer", overflow: "hidden", padding: 0, display: "grid", placeItems: "center", color: "var(--muted)" }}>
         {url ? <img src={url} alt={t} style={{ width: "100%", height: "100%", objectFit: contener ? "contain" : "cover", padding: contener ? 14 : 0, boxSizing: "border-box" }} />
           : <span style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8, fontWeight: 600 }}><span style={{ width: 46, height: 46, borderRadius: 14, background: "color-mix(in srgb, var(--accent) 14%, transparent)", color: "var(--accent)", display: "grid", placeItems: "center" }}><Icon n="upload" s={20} /></span><span style={{ color: "var(--text)" }}>Subir {t.toLowerCase()}</span></span>}
-        {busy && <span style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,.55)", color: "#fff", display: "grid", placeItems: "center", fontWeight: 700 }}>Subiendo…</span>}
+        {busy && <span style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,.55)", color: "#fff", display: "grid", placeItems: "center", fontWeight: 640 }}>Subiendo…</span>}
       </button>
       <input ref={ref} type="file" accept="image/*" style={{ display: "none" }} onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; tomar(f); }} />
       {url && <div style={{ display: "flex", gap: 6, marginTop: 8 }}><button onClick={() => ref.current?.click()} style={C.btnSm}><Icon n="upload" s={14} />Cambiar</button><button onClick={onQuitar} style={C.btnSm}><Icon n="trash" s={14} />Quitar</button></div>}

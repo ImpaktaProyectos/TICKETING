@@ -1,0 +1,91 @@
+// ===================== ACABADO DE VIDRIO DE TIXFAST =====================
+// Una sola capa visual para el TPV, el CRM y todas sus ventanas: fondo con luz suave, superficies translúcidas,
+// borde interior brillante y sombras. Aquí están TODOS los valores: para retocar el aspecto se cambia aquí, no pantalla a pantalla.
+//   --surface / --surface2  tarjetas y controles (translúcidos: dejan ver la luz del fondo)
+//   --hoja                  ventanas y hojas (más densas, para leer bien encima de otra pantalla)
+//   --barra                 cabeceras, menú lateral y barra de abajo
+//   --solido                lo que tiene que tapar lo que pasa por debajo (cabeceras de tabla, desplegables)
+//   --fondo                 fondo de pantalla
+// El desenfoque real (backdrop-filter) va SOLO en barras y ventanas: en las tarjetas que hacen scroll, el iPhone las deja sin pintar.
+
+export const VIDRIO_OSCURO = {
+  "--bg": "#0a0b10", "--surface": "rgba(255,255,255,.055)", "--surface2": "rgba(255,255,255,.075)", "--line": "rgba(255,255,255,.11)", "--text": "#f3f4f8", "--muted": "#a0a6b8",
+  "--hoja": "rgba(27,29,38,.86)", "--barra": "rgba(22,24,32,.74)", "--solido": "#1b1d26",
+  "--sombra": "inset 0 1px 0 rgba(255,255,255,.07), 0 1px 2px rgba(0,0,0,.25), 0 14px 32px -18px rgba(0,0,0,.65)",
+  "--sombra-alta": "inset 0 1px 0 rgba(255,255,255,.14), 0 24px 70px -12px rgba(0,0,0,.7)",
+  "--activo": "rgba(255,255,255,.13)", "--velo": "rgba(6,7,11,.5)",
+  "--fondo": "radial-gradient(70vmax 46vmax at 8% -14%, rgba(255,90,60,.20), transparent 70%), radial-gradient(60vmax 50vmax at 104% 4%, rgba(96,165,250,.13), transparent 70%), radial-gradient(70vmax 44vmax at 62% 116%, rgba(255,90,60,.09), transparent 70%), #0a0b10",
+};
+export const VIDRIO_CLARO = {
+  "--bg": "#eef0f4", "--surface": "rgba(255,255,255,.74)", "--surface2": "rgba(118,124,142,.075)", "--line": "rgba(21,23,26,.10)", "--text": "#15171a", "--muted": "#5c616b",
+  "--hoja": "rgba(250,250,252,.9)", "--barra": "rgba(255,255,255,.62)", "--solido": "#f7f8fa",
+  "--sombra": "inset 0 1px 0 rgba(255,255,255,.9), 0 1px 2px rgba(15,17,22,.05), 0 16px 34px -20px rgba(15,17,22,.24)",
+  "--sombra-alta": "inset 0 1px 0 #fff, 0 24px 70px -16px rgba(15,17,22,.35)",
+  "--activo": "rgba(255,255,255,.95)", "--velo": "rgba(40,44,54,.28)",
+  "--fondo": "radial-gradient(70vmax 46vmax at 8% -14%, rgba(255,90,60,.17), transparent 70%), radial-gradient(60vmax 50vmax at 104% 4%, rgba(96,165,250,.20), transparent 70%), radial-gradient(70vmax 44vmax at 62% 116%, rgba(255,90,60,.08), transparent 70%), #eef0f4",
+};
+const vars = (o) => Object.entries(o).map(([k, v]) => `${k}:${v}`).join(";");
+
+// Para los objetos de estilo compartidos (S del TPV, C del CRM, R de reservados)
+export const DESENFOQUE = "blur(26px) saturate(1.7)";
+export const vidrio = { backdropFilter: DESENFOQUE, WebkitBackdropFilter: DESENFOQUE };
+// Barra de abajo flotante (móvil): el contenido pasa por debajo. HUECO_NAV es lo que hay que dejar libre al final del scroll.
+export const HUECO_NAV = "calc(82px + env(safe-area-inset-bottom))";
+export const NAV_FLOTANTE = { position: "absolute", left: 8, right: 8, bottom: "max(8px, calc(env(safe-area-inset-bottom) - 6px))", zIndex: 18, height: 64, boxSizing: "border-box", display: "flex", padding: 4, borderRadius: 26, background: "var(--barra)", border: "1px solid var(--line)", boxShadow: "var(--sombra-alta)", ...vidrio };
+
+const VENTANA = `.tx-capa [style*="position: fixed"][style*="inset: 0px"][style*="background: rgba(0, 0, 0"]`;
+export const VIDRIO_CSS = `
+:root{${vars(VIDRIO_OSCURO)};--accent:#ff5a3c;--green:#22d3a6;--amber:#ffb400;--red:#ff4d4d;--sale:cubic-bezier(.23,1,.32,1);--cajon:cubic-bezier(.32,.72,0,1);color-scheme:dark}
+/* Dentro de una ventana las superficies son más densas: siempre se lee, haya lo que haya detrás */
+.tx-capa{--surface:var(--hoja)}
+option,optgroup{background:var(--solido);color:var(--text)}
+
+/* Tarjetas: brillo en el borde de arriba y sombra suave, también en las que cada pantalla dibuja a mano */
+:is(div,section,article,form,label)[style*="background: var(--surface);"][style*="1px solid var(--line)"]{box-shadow:var(--sombra)}
+
+/* Ventanas: lo de detrás se desenfoca y la ventana entra con suavidad */
+${VENTANA}{background:var(--velo)!important;backdrop-filter:${DESENFOQUE};-webkit-backdrop-filter:${DESENFOQUE};animation:txVelo 200ms ease-out}
+${VENTANA}>*{animation:txEntraVentana 260ms var(--sale)}
+.tx-capa>[style*="var(--velo)"]:not(.hoja-fondo){animation:txVelo 200ms ease-out}
+.tx-capa>[style*="var(--velo)"]:not(.hoja-fondo)>:not(.sheet-anim):not(.hoja){animation:txEntraVentana 260ms var(--sale)}
+@keyframes txVelo{from{opacity:0}}
+@keyframes txEntraVentana{from{opacity:0;transform:translateY(14px) scale(.975)}}
+
+/* Cambio de sección: la pantalla nueva entra con un gesto corto */
+.tx-vista{animation:txVista 240ms var(--sale)}
+@keyframes txVista{from{opacity:0;transform:translateY(8px)}}
+
+/* Botones: respuesta al dedo y, con ratón, un poco más de luz. El botón principal lleva volumen */
+button{transition:transform 140ms var(--sale),background-color 160ms ease,border-color 160ms ease,color 160ms ease,box-shadow 160ms ease,filter 160ms ease}
+button:not(:disabled):active{transform:scale(.97)}
+button:disabled{cursor:not-allowed}
+button[style*="background: var(--accent)"]:not(:disabled){background-image:linear-gradient(180deg,rgba(255,255,255,.10),rgba(0,0,0,.10))!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 8px 20px -10px rgba(255,90,60,.75)}
+@media (hover:hover) and (pointer:fine){
+  button:not(:disabled):hover{filter:brightness(1.1)}
+}
+/* Campos: al escribir se iluminan con el color de la marca */
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]),select,textarea{transition:border-color 160ms ease,box-shadow 160ms ease}
+:is(input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea):focus{border-color:color-mix(in srgb,var(--accent) 70%,transparent)!important;box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 18%,transparent)}
+::selection{background:color-mix(in srgb,var(--accent) 45%,transparent)}
+
+/* TPV: teclas de producto como piezas de cristal de color */
+.tile{box-shadow:inset 0 1px 0 rgba(255,255,255,.38),inset 0 -14px 26px -18px rgba(0,0,0,.45),0 12px 24px -14px rgba(0,0,0,.75);transition:transform 90ms ease,box-shadow 180ms ease,filter 160ms ease}
+.tile::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(180deg,rgba(255,255,255,.17),rgba(255,255,255,0) 46%)}
+.tile:not(:disabled):active{transform:scale(.955)}
+.tile:disabled::before{display:none}
+.tile:disabled{box-shadow:inset 0 0 0 1px var(--line)}
+/* El contador salta al vender: confirma de un vistazo que el toque ha entrado */
+.tx-salta{animation:txSalta 220ms var(--sale)}
+@keyframes txSalta{from{transform:scale(1.35)}}
+/* Avisos: bajan desde arriba, como en el iPhone */
+.tx-aviso{animation:txAviso 320ms var(--cajon)}
+@keyframes txAviso{from{opacity:0;transform:translate(-50%,-130%)}}
+
+/* Si el equipo pide menos transparencia, todo pasa a colores lisos */
+@media (prefers-reduced-transparency:reduce){
+  :root,.crm-raiz{--surface:var(--solido)!important;--hoja:var(--solido)!important;--barra:var(--solido)!important;--fondo:var(--bg)!important}
+  *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+}
+@media (prefers-reduced-motion:reduce){button:not(:disabled):active,.tile:not(:disabled):active{transform:none}}
+@media print{.tx-capa{box-shadow:none}}
+`;

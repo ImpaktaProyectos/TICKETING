@@ -56,7 +56,7 @@ export function Cajas({ ev, sales, closures, esInvitacion, socios = [], gastosCR
   if (cajasData === null) return (
     <section style={{ ...C.panel, textAlign: "center", padding: 26 }}>
       <Tile n="cash" c="var(--amber)" s={46} />
-      <div style={{ fontWeight: 900, fontSize: 17, marginTop: 10 }}>Las cajas aún no están activadas</div>
+      <div style={{ fontWeight: 740, fontSize: 17, marginTop: 10 }}>Las cajas aún no están activadas</div>
       <div style={{ color: "var(--muted)", fontSize: 13.5, marginTop: 6 }}>Falta un paso en la base de datos. Mientras tanto, el resto del CRM funciona como siempre.</div>
     </section>
   );
@@ -66,7 +66,7 @@ export function Cajas({ ev, sales, closures, esInvitacion, socios = [], gastosCR
       {/* ===== Resumen de la noche ===== */}
       <section style={{ ...C.hero, padding: isMobile ? 16 : 22 }}>
         <div style={C.label}>Recaudado en las cajas</div>
-        <div style={{ fontSize: isMobile ? 38 : 50, fontWeight: 900, letterSpacing: "-.02em", lineHeight: 1.05, margin: "4px 0 6px" }}>{money(R.total)}</div>
+        <div style={{ fontSize: isMobile ? 38 : 50, fontWeight: 740, letterSpacing: "-.02em", lineHeight: 1.05, margin: "4px 0 6px" }}>{money(R.total)}</div>
         <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 14 }}>
           {R.abiertas > 0 ? `${R.abiertas} ${R.abiertas === 1 ? "caja abierta: cuenta" : "cajas abiertas: cuentan"} cuando se cierre${R.abiertas === 1 ? "" : "n"}.` : cajas.length + tpv.length ? "Todas las cajas cerradas." : "Aún no hay cajas en este evento."}
         </div>
@@ -99,9 +99,9 @@ export function Cajas({ ev, sales, closures, esInvitacion, socios = [], gastosCR
         <section style={{ ...C.panel, borderColor: chk.ok ? "color-mix(in srgb, var(--green) 45%, var(--line))" : "color-mix(in srgb, var(--red) 55%, var(--line))", display: "flex", gap: 12, alignItems: "flex-start" }}>
           <Tile n={chk.ok ? "check" : "alert"} c={chk.ok ? "var(--green)" : "var(--red)"} s={36} />
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontWeight: 900 }}>{chk.ok ? "Cajas e Ingresos cuadran al céntimo" : "Cajas e Ingresos no cuadran"}</div>
+            <div style={{ fontWeight: 740 }}>{chk.ok ? "Cajas e Ingresos cuadran al céntimo" : "Cajas e Ingresos no cuadran"}</div>
             <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 2 }}>{chk.ok ? `Las cajas sin tickets cerradas suman ${money(chk.esperado)} y en Ingresos hay exactamente eso.` : `Las cajas dicen ${money(chk.esperado)} y en Ingresos hay ${money(chk.enIngresos)}.`}</div>
-            {!chk.ok && chk.problemas.map((p, i) => <div key={i} style={{ fontSize: 13, color: "var(--red)", fontWeight: 700, marginTop: 4 }}>· {p.t}</div>)}
+            {!chk.ok && chk.problemas.map((p, i) => <div key={i} style={{ fontSize: 13, color: "var(--red)", fontWeight: 640, marginTop: 4 }}>· {p.t}</div>)}
             {!chk.ok && <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 6 }}>Para arreglarlo: reabre esa caja y ciérrala otra vez (los ingresos se rehacen solos).</div>}
             {chk.ok && <button onClick={onIrIngresos} style={{ ...C.btnSm, marginTop: 8 }}><Icon n="wallet" s={14} />Ver en Ingresos</button>}
           </div>
@@ -174,8 +174,8 @@ export function Cajas({ ev, sales, closures, esInvitacion, socios = [], gastosCR
 
 const Mini = ({ l, v, c }) => (
   <div style={{ padding: "9px 11px", borderRadius: 12, background: "var(--surface2)", border: "1px solid var(--line)", minWidth: 0 }}>
-    <div style={{ fontSize: 11.5, color: "var(--muted)", fontWeight: 800, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{l}</div>
-    <div style={{ fontWeight: 900, fontSize: 16.5, color: c || "var(--text)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{v}</div>
+    <div style={{ fontSize: 11.5, color: "var(--muted)", fontWeight: 680, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{l}</div>
+    <div style={{ fontWeight: 740, fontSize: 16.5, color: c || "var(--text)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{v}</div>
   </div>
 );
 
@@ -184,7 +184,7 @@ function QuedaEfectivo({ v, sub, total }) {
   const neg = v < -0.004;
   return (
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginTop: total ? 10 : 8, padding: total ? "12px 14px" : "10px 12px", borderRadius: 12, background: neg ? "color-mix(in srgb, var(--red) 12%, var(--surface2))" : "color-mix(in srgb, var(--green) 10%, var(--surface2))", border: `1px solid ${neg ? "var(--red)" : "color-mix(in srgb, var(--green) 40%, var(--line))"}` }}>
-      <span style={{ minWidth: 0, fontWeight: 800, fontSize: total ? 14.5 : 13.5 }}>{total ? "Efectivo que queda en total" : "Efectivo que queda en la caja"}
+      <span style={{ minWidth: 0, fontWeight: 680, fontSize: total ? 14.5 : 13.5 }}>{total ? "Efectivo que queda en total" : "Efectivo que queda en la caja"}
         <span style={{ display: "block", fontSize: 11.5, color: "var(--muted)", fontWeight: 600 }}>{neg ? `Se pagaron ${money(-v)} más del efectivo que entró${total ? "" : " en esta caja"}` : sub}</span>
         {neg && sub && <span style={{ display: "block", fontSize: 11.5, color: "var(--muted)", fontWeight: 600 }}>{sub}</span>}
       </span>
@@ -211,7 +211,7 @@ function CajaCard({ c, color, movs, isMobile, busy, gastosCRM, onApuntar, onCamb
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
         <Tile n={cobroInfo(c.cobro).i} c={color} s={38} />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontWeight: 900, fontSize: 16, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color }}>{c.nombre}</div>
+          <div style={{ fontWeight: 740, fontSize: 16, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color }}>{c.nombre}</div>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 3 }}>
             <Badge>{cobroInfo(c.cobro).corto}</Badge>
             {cerrada ? <Badge c="var(--green)">Cerrada{c.cerradaEn ? ` · ${hora(c.cerradaEn)}` : ""}</Badge> : recuento ? <Badge c="#3b82f6">Contada · {hora(c.contadoEn)}</Badge> : <Badge c="var(--amber)">Abierta</Badge>}
@@ -235,7 +235,7 @@ function CajaCard({ c, color, movs, isMobile, busy, gastosCRM, onApuntar, onCamb
           <Mini l={a.beneficio < -0.004 ? "Pérdida" : "Beneficio"} v={money(a.beneficio)} c={colorBen(a.beneficio)} />
         </div>
         {ef && <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, marginTop: 8, padding: "10px 12px", borderRadius: 12, background: a.pagadoDeMas ? "color-mix(in srgb, var(--red) 12%, var(--surface2))" : "color-mix(in srgb, var(--green) 10%, var(--surface2))", border: `1px solid ${a.pagadoDeMas ? "var(--red)" : "color-mix(in srgb, var(--green) 40%, var(--line))"}` }}>
-          <span style={{ fontWeight: 800, fontSize: 13.5 }}>Efectivo que debe haber ahora<span style={{ display: "block", fontSize: 11.5, color: "var(--muted)", fontWeight: 600 }}>{a.pagadoDeMas ? "Se ha pagado más de lo contado" : `Contado ${money(a.contado || 0)} − pagado ${money(pagadoDesde)}`}</span></span>
+          <span style={{ fontWeight: 680, fontSize: 13.5 }}>Efectivo que debe haber ahora<span style={{ display: "block", fontSize: 11.5, color: "var(--muted)", fontWeight: 600 }}>{a.pagadoDeMas ? "Se ha pagado más de lo contado" : `Contado ${money(a.contado || 0)} − pagado ${money(pagadoDesde)}`}</span></span>
           <b style={{ fontSize: 19, color: a.pagadoDeMas ? "var(--red)" : "var(--text)" }}>{money(a.quedaCajon)}</b>
         </div>}
       </>) : (
@@ -250,15 +250,15 @@ function CajaCard({ c, color, movs, isMobile, busy, gastosCRM, onApuntar, onCamb
         <div style={{ marginTop: 8 }}>
           {visibles.map(m => { const sus = m.anulado ? sustituto(m.id) : null; const orig = m.sustituyeId ? porId[m.sustituyeId] : null; return (
             <div key={m.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 0", borderTop: "1px solid var(--line)" }}>
-              <span style={{ fontSize: 12.5, color: "var(--muted)", fontWeight: 800, width: 42, flexShrink: 0, opacity: m.anulado ? .55 : 1 }}>{hora(m.apuntadoEn || m.creadoEn)}</span>
+              <span style={{ fontSize: 12.5, color: "var(--muted)", fontWeight: 680, width: 42, flexShrink: 0, opacity: m.anulado ? .55 : 1 }}>{hora(m.apuntadoEn || m.creadoEn)}</span>
               <span style={{ flex: 1, minWidth: 0 }}>
                 <b style={{ display: "block", fontSize: 14, textDecoration: m.anulado ? "line-through" : "none", opacity: m.anulado ? .55 : 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{m.concepto || (m.tipo === "retirada" ? "Retirada" : "Pago")}</b>
                 <span style={{ display: "block", fontSize: 12, color: "var(--muted)" }}>
                   {m.tipo === "retirada" ? "Retirada · no es gasto" : categoriaDe(m).t}{m.creadoPor ? ` · ${m.creadoPor}` : ""}{m.crmGastoId ? ` · salda «${nombreCRM(m.crmGastoId)}»` : ""}
                 </span>
-                {m.anulado && <span style={{ display: "block", fontSize: 12, fontWeight: 700, color: sus ? "#3b82f6" : "var(--red)" }}>
+                {m.anulado && <span style={{ display: "block", fontSize: 12, fontWeight: 640, color: sus ? "#3b82f6" : "var(--red)" }}>
                   {sus ? `Cambiado a ${money(sus.importe)}` : "Eliminado"}{m.anuladoPor ? ` por ${m.anuladoPor}` : ""}{m.anuladoEn ? ` a las ${hora(m.anuladoEn)}` : ""}</span>}
-                {orig && <span style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#3b82f6" }}>Corregido: antes {money(orig.importe)}</span>}
+                {orig && <span style={{ display: "block", fontSize: 12, fontWeight: 640, color: "#3b82f6" }}>Corregido: antes {money(orig.importe)}</span>}
               </span>
               <b style={{ fontSize: 14.5, flexShrink: 0, opacity: m.anulado ? .55 : 1, textDecoration: m.anulado ? "line-through" : "none" }}>{m.tipo === "retirada" ? "" : "−"}{money(m.importe)}</b>
               {!m.anulado && !cerrada && <>
@@ -319,7 +319,7 @@ function NuevaCaja({ ev, conVentas, busy, onClose, onCrear, onCrearPuntoTPV }) {
         <Field l="Forma de cobro">
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             {COBROS.map(o => (
-              <button key={o.k} type="button" onClick={() => setCobro(o.k)} aria-pressed={cobro === o.k} style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 48, padding: "8px 12px", borderRadius: 12, cursor: "pointer", font: "inherit", fontWeight: 800, color: "var(--text)", textAlign: "left",
+              <button key={o.k} type="button" onClick={() => setCobro(o.k)} aria-pressed={cobro === o.k} style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 48, padding: "8px 12px", borderRadius: 12, cursor: "pointer", font: "inherit", fontWeight: 680, color: "var(--text)", textAlign: "left",
                 border: `2px solid ${cobro === o.k ? "var(--accent)" : "var(--line)"}`, background: cobro === o.k ? "color-mix(in srgb, var(--accent) 10%, var(--surface2))" : "var(--surface2)" }}>
                 <Icon n={o.i} s={18} /><span style={{ flex: 1 }}>{o.t}</span>{cobro === o.k && <Icon n="check" s={18} c="var(--accent)" w={2.6} />}
               </button>
@@ -329,7 +329,7 @@ function NuevaCaja({ ev, conVentas, busy, onClose, onCrear, onCrearPuntoTPV }) {
       )}
       {tipo && <Field l="Nombre">
         <input value={nombre} onChange={e => setNombre(e.target.value.slice(0, 60))} placeholder={tipo === "tpv" ? "Taquilla, Barra 1…" : "Barra 1, Barra VIP…"} style={C.input} />
-        {choque && <div style={{ fontSize: 12.5, color: "var(--amber)", fontWeight: 700, marginTop: 6 }}>En el TPV ya hay «{choque.name}» con ventas. Si es la misma barra, no la crees aquí: lo vendido se contaría dos veces.</div>}
+        {choque && <div style={{ fontSize: 12.5, color: "var(--amber)", fontWeight: 640, marginTop: 6 }}>En el TPV ya hay «{choque.name}» con ventas. Si es la misma barra, no la crees aquí: lo vendido se contaría dos veces.</div>}
       </Field>}
       {tipo === "manual" && usaEfectivo(cobro) && <Field l="Fondo de cambio con el que empieza (opcional)"><MoneyInput value={fondo} onChange={setFondo} /></Field>}
       {tipo === "manual" && <div style={{ fontSize: 12.5, color: "var(--muted)" }}>Las cajas sin tickets no cuentan para el límite de barras de tu plan.</div>}
@@ -418,12 +418,12 @@ function ContarBilletes({ billetes, onCambio }) {
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(96px,1fr))", gap: 6, marginTop: 8 }}>
       {[...BILLETES, ...MONEDAS].map(d => (
         <label key={d} style={{ display: "flex", alignItems: "center", gap: 6, padding: "4px 8px", borderRadius: 10, border: "1px solid var(--line)", background: "var(--surface2)", minHeight: 44 }}>
-          <span style={{ fontWeight: 900, fontSize: 13, minWidth: 40 }}>{d >= 1 ? `${d} €` : `${Math.round(d * 100)} c`}</span>
+          <span style={{ fontWeight: 740, fontSize: 13, minWidth: 40 }}>{d >= 1 ? `${d} €` : `${Math.round(d * 100)} c`}</span>
           <span style={{ color: "var(--muted)", fontSize: 12 }}>×</span>
           <input inputMode="numeric" aria-label={`Cantidad de ${d >= 1 ? d + " euros" : Math.round(d * 100) + " céntimos"}`} value={billetes[String(d)] || ""} onChange={e => pon(d, e.target.value)} placeholder="0"
             style={{ ...C.input, padding: "6px 4px", fontSize: 16, textAlign: "center", minWidth: 0, width: "100%" }} />
         </label>))}
-      <div style={{ gridColumn: "1 / -1", fontSize: 13, fontWeight: 800 }}>Total contado: {money(totalBilletes(billetes))}</div>
+      <div style={{ gridColumn: "1 / -1", fontSize: 13, fontWeight: 680 }}>Total contado: {money(totalBilletes(billetes))}</div>
     </div>
   );
 }
@@ -459,7 +459,7 @@ function CierreSheet({ caja, color = "var(--accent)", modo, movs, socios, busy, 
 
   const Linea = ({ l, v: x, b, c, sub }) => (
     <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 10, padding: "7px 0", borderTop: "1px solid var(--line)" }}>
-      <span style={{ minWidth: 0 }}><span style={{ fontWeight: b ? 900 : 700 }}>{l}</span>{sub && <span style={{ display: "block", fontSize: 12, color: "var(--muted)" }}>{sub}</span>}</span>
+      <span style={{ minWidth: 0 }}><span style={{ fontWeight: b ? 740 : 640 }}>{l}</span>{sub && <span style={{ display: "block", fontSize: 12, color: "var(--muted)" }}>{sub}</span>}</span>
       <b style={{ flexShrink: 0, fontSize: b ? 17 : 15, color: c || "var(--text)" }}>{x}</b>
     </div>
   );
@@ -486,9 +486,9 @@ function CierreSheet({ caja, color = "var(--accent)", modo, movs, socios, busy, 
       {/* Resumen en directo */}
       <div style={{ ...C.hero, padding: 14, marginBottom: 16, borderLeft: `5px solid ${color}` }}>
         <div style={C.label}>{a.beneficio < -0.004 ? "Pérdida de la caja" : "Beneficio de la caja"}</div>
-        <div style={{ fontSize: 34, fontWeight: 900, lineHeight: 1.05, color: colorBen(a.beneficio) }}>{money(a.beneficio)}</div>
-        <div style={{ fontSize: 13.5, fontWeight: 700, marginTop: 6, color: "var(--muted)" }}>Ha entrado {money(a.recaudado)} − pagos {money(a.gastos)}</div>
-        {cuadre != null && <div style={{ fontSize: 14, fontWeight: 900, marginTop: 4, color: colorDesc(cuadre) }}>{textoDesc(cuadre)}{a.facturado != null && a.descuadre != null ? ` respecto a lo facturado (${money(a.facturado)})` : " en la caja al cerrar"}</div>}
+        <div style={{ fontSize: 34, fontWeight: 740, lineHeight: 1.05, color: colorBen(a.beneficio) }}>{money(a.beneficio)}</div>
+        <div style={{ fontSize: 13.5, fontWeight: 640, marginTop: 6, color: "var(--muted)" }}>Ha entrado {money(a.recaudado)} − pagos {money(a.gastos)}</div>
+        {cuadre != null && <div style={{ fontSize: 14, fontWeight: 740, marginTop: 4, color: colorDesc(cuadre) }}>{textoDesc(cuadre)}{a.facturado != null && a.descuadre != null ? ` respecto a lo facturado (${money(a.facturado)})` : " en la caja al cerrar"}</div>}
       </div>
 
       {m === "contar" && <>
@@ -502,7 +502,7 @@ function CierreSheet({ caja, color = "var(--accent)", modo, movs, socios, busy, 
 
       {m === "cerrar" && recuento && <>
         <div style={{ ...C.card, padding: 12, marginBottom: 14 }}>
-          <div style={{ fontWeight: 900, marginBottom: 4 }}>Recuento de las {hora(caja.contadoEn)}{caja.contadoPor ? ` · ${caja.contadoPor}` : ""}</div>
+          <div style={{ fontWeight: 740, marginBottom: 4 }}>Recuento de las {hora(caja.contadoEn)}{caja.contadoPor ? ` · ${caja.contadoPor}` : ""}</div>
           <div style={{ fontSize: 13.5, color: "var(--muted)" }}>{ef ? `Efectivo ${money(caja.efectivo || 0)}` : ""}{ef && usaDatafono(caja.cobro) ? " · " : ""}{usaDatafono(caja.cobro) ? `Datáfono ${money(caja.datafono || 0)}` : ""}</div>
           <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 4 }}>¿Está mal? Cierra esto y toca «Volver a contar».</div>
         </div>
@@ -559,7 +559,7 @@ function EditarCaja({ caja, nMovs, busy, onClose, onGuardar, onBorrar }) {
     <Sheet title="Caja" onClose={onClose}
       footer={<button disabled={busy || !nombre.trim()} onClick={() => onGuardar({ nombre: nombre.trim(), ...(cerrada || !usaEfectivo(caja.cobro) ? {} : { fondo: parseImporte(fondo) }) })} style={{ ...C.btnPrimary, width: "100%", minHeight: 50 }}>Guardar</button>}>
       <Field l="Nombre"><input value={nombre} onChange={e => setNombre(e.target.value.slice(0, 60))} style={C.input} /></Field>
-      <Field l="Forma de cobro"><div style={{ fontWeight: 800 }}>{cobroInfo(caja.cobro).t}</div><div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 4 }}>No se cambia: si te equivocaste, borra la caja y créala otra vez.</div></Field>
+      <Field l="Forma de cobro"><div style={{ fontWeight: 680 }}>{cobroInfo(caja.cobro).t}</div><div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 4 }}>No se cambia: si te equivocaste, borra la caja y créala otra vez.</div></Field>
       {usaEfectivo(caja.cobro) && !cerrada && <Field l="Fondo de cambio"><MoneyInput value={fondo} onChange={setFondo} /></Field>}
       {cerrada
         ? <div style={{ fontSize: 12.5, color: "var(--muted)" }}>Está cerrada: para borrarla o cambiar el fondo, reábrela primero.</div>

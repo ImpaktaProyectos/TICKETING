@@ -196,7 +196,7 @@ export default function Validador({ ev, punto, events = [], sales = [], onExit }
       <header style={V.top}>
         <img src="/brand/tixfast_isotipo_app.svg" alt="" width="30" height="30" style={{ flexShrink: 0 }} />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontWeight: 800, fontSize: 15, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>Validar tickets · {punto.name}</div>
+          <div style={{ fontWeight: 680, fontSize: 15, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>Validar tickets · {punto.name}</div>
           <div style={{ fontSize: 12, color: ev.endsAt && Date.now() > new Date(ev.endsAt).getTime() ? "#ff8a80" : "rgba(255,255,255,.65)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{ev.name}{ev.endsAt ? (Date.now() > new Date(ev.endsAt).getTime() ? " · evento terminado" : ` · valen hasta ${diaHora(ev.endsAt)}`) : ""}</div>
         </div>
         <span style={{ ...V.pill, background: online ? (cola ? "rgba(255,180,0,.18)" : "rgba(34,211,166,.16)") : "rgba(255,180,0,.2)", color: online && !cola ? "#5ee6bd" : "#ffcf5a" }}>
@@ -212,7 +212,7 @@ export default function Validador({ ev, punto, events = [], sales = [], onExit }
         </button>
         <button onClick={onExit} style={V.salir}>Salir</button>
       </header>
-      {!snd.mudo && !snd.listo && <button onClick={snd.probar} style={{ display: "block", width: "100%", minHeight: 44, border: 0, background: "#ffb400", color: "#1a1300", padding: "8px 12px", fontSize: 14, fontWeight: 700, fontFamily: "inherit", cursor: "pointer" }}><IcoUI n="altavoz" s={16} style={ikUI} />Toca aquí para activar el sonido</button>}
+      {!snd.mudo && !snd.listo && <button onClick={snd.probar} style={{ display: "block", width: "100%", minHeight: 44, border: 0, background: "#ffb400", color: "#1a1300", padding: "8px 12px", fontSize: 14, fontWeight: 640, fontFamily: "inherit", cursor: "pointer" }}><IcoUI n="altavoz" s={16} style={ikUI} />Toca aquí para activar el sonido</button>}
 
       {/* Cámara */}
       <div style={V.cam}>
@@ -220,7 +220,7 @@ export default function Validador({ ev, punto, events = [], sales = [], onExit }
         {!empezado && (
           <div style={V.centro}>
             <div style={{ fontSize: 46, marginBottom: 10 }}><IcoUI n="camara" s={34} w={1.6} /></div>
-            <div style={{ fontWeight: 800, fontSize: 20, marginBottom: 6 }}>Escanea el QR de cada ticket</div>
+            <div style={{ fontWeight: 680, fontSize: 20, marginBottom: 6 }}>Escanea el QR de cada ticket</div>
             <div style={{ fontSize: 14, color: "rgba(255,255,255,.7)", maxWidth: 320, margin: "0 auto 20px", lineHeight: 1.4 }}>Verde: sirve. Rojo: no sirvas (copia, anulado o falso). Cada ticket vale una sola vez, en cualquier barra, hasta que termina el evento.</div>
             <button onClick={arrancar} style={V.btnGrande}>Empezar a validar</button>
           </div>
@@ -228,7 +228,7 @@ export default function Validador({ ev, punto, events = [], sales = [], onExit }
         {empezado && camErr && (
           <div style={V.centro}>
             <div style={{ fontSize: 42, marginBottom: 8 }}><IcoUI n="prohibido" s={31} w={1.6} /></div>
-            <div style={{ fontWeight: 800, fontSize: 18, marginBottom: 6 }}>{camErr === "permiso" ? "Falta el permiso de la cámara" : camErr === "nocam" ? "No se encuentra la cámara" : camErr === "nosoporta" ? "Este navegador no deja usar la cámara" : "No se pudo abrir la cámara"}</div>
+            <div style={{ fontWeight: 680, fontSize: 18, marginBottom: 6 }}>{camErr === "permiso" ? "Falta el permiso de la cámara" : camErr === "nocam" ? "No se encuentra la cámara" : camErr === "nosoporta" ? "Este navegador no deja usar la cámara" : "No se pudo abrir la cámara"}</div>
             <div style={{ fontSize: 13.5, color: "rgba(255,255,255,.72)", maxWidth: 340, margin: "0 auto 18px", lineHeight: 1.45 }}>
               {camErr === "permiso" ? "Toca el candado de la barra de direcciones y permite la cámara para esta web. En iPhone: Ajustes › Safari › Cámara › Permitir." : "Ábrelo en Chrome (Android) o Safari (iPhone). Mientras tanto puedes validar escribiendo el folio."}
             </div>
@@ -256,23 +256,23 @@ export default function Validador({ ev, punto, events = [], sales = [], onExit }
             </div>
             {res.tipo === "ok" ? (
               <>
-                <div style={{ fontSize: 18, fontWeight: 800, letterSpacing: 2, opacity: .9 }}>{res.web ? "ADELANTE" : "SIRVE"}</div>
+                <div style={{ fontSize: 18, fontWeight: 680, letterSpacing: 2, opacity: .9 }}>{res.web ? "ADELANTE" : "SIRVE"}</div>
                 {res.web ? (<>
-                  <div style={{ fontSize: tamNombre(res.asistente), fontWeight: 900, lineHeight: 1.02, margin: "8px 0 6px", overflowWrap: "anywhere" }}>{res.asistente || "ENTRADA VÁLIDA"}</div>
-                  <div style={{ fontSize: 20, fontWeight: 800, opacity: .92 }}>{[res.nombre, res.numero ? `nº ${res.numero}` : null].filter(Boolean).join(" · ")}</div>
+                  <div style={{ fontSize: tamNombre(res.asistente), fontWeight: 740, lineHeight: 1.02, margin: "8px 0 6px", overflowWrap: "anywhere" }}>{res.asistente || "ENTRADA VÁLIDA"}</div>
+                  <div style={{ fontSize: 20, fontWeight: 680, opacity: .92 }}>{[res.nombre, res.numero ? `nº ${res.numero}` : null].filter(Boolean).join(" · ")}</div>
                   {res.desconocida && <div style={V.etq}>Firma correcta · aún no estaba en la lista de este móvil</div>}
-                </>) : <div style={{ fontSize: tamNombre(res.nombre), fontWeight: 900, lineHeight: 1.02, margin: "8px 0 10px", overflowWrap: "anywhere" }}>{res.nombre || "TICKET VÁLIDO"}</div>}
-                {res.unidades > 1 && <div style={{ fontSize: 28, fontWeight: 900 }}>× {res.unidades}</div>}
+                </>) : <div style={{ fontSize: tamNombre(res.nombre), fontWeight: 740, lineHeight: 1.02, margin: "8px 0 10px", overflowWrap: "anywhere" }}>{res.nombre || "TICKET VÁLIDO"}</div>}
+                {res.unidades > 1 && <div style={{ fontSize: 28, fontWeight: 740 }}>× {res.unidades}</div>}
                 {res.sinConexion && <div style={V.etq}>Sin conexión · se subirá solo</div>}
               </>
             ) : (
               <>
-                <div style={{ fontSize: 40, fontWeight: 900, lineHeight: 1.05, margin: "6px 0 12px" }}>{exp.t}</div>
-                {(res.asistente || res.nombre) && <div style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, opacity: .95 }}>{[res.asistente, res.nombre].filter(Boolean).join(" · ")}</div>}
+                <div style={{ fontSize: 40, fontWeight: 740, lineHeight: 1.05, margin: "6px 0 12px" }}>{exp.t}</div>
+                {(res.asistente || res.nombre) && <div style={{ fontSize: 20, fontWeight: 680, marginBottom: 8, opacity: .95 }}>{[res.asistente, res.nombre].filter(Boolean).join(" · ")}</div>}
                 <div style={{ fontSize: 17, fontWeight: 600, lineHeight: 1.35, maxWidth: 420 }}>{exp.d}</div>
               </>
             )}
-            <div style={{ position: "absolute", bottom: 18, left: 0, right: 0, fontSize: 14, fontWeight: 700, opacity: .85 }}>Escanea el siguiente: la cámara sigue activa</div>
+            <div style={{ position: "absolute", bottom: 18, left: 0, right: 0, fontSize: 14, fontWeight: 640, opacity: .85 }}>Escanea el siguiente: la cámara sigue activa</div>
           </button>
         )}
       </div>
@@ -305,7 +305,7 @@ export default function Validador({ ev, punto, events = [], sales = [], onExit }
       {folioAbierto && (
         <div style={V.hojaWrap} onClick={() => setFolioAbierto(false)}>
           <div style={V.hoja} onClick={e => e.stopPropagation()}>
-            <div style={{ fontWeight: 800, fontSize: 18, marginBottom: 4 }}>Escribir el folio</div>
+            <div style={{ fontWeight: 680, fontSize: 18, marginBottom: 4 }}>Escribir el folio</div>
             <div style={{ fontSize: 13, color: "rgba(255,255,255,.65)", marginBottom: 12, lineHeight: 1.4 }}>Está impreso al lado del QR. En los bonos, añade el número del vale: <b>BAR-0012·2</b></div>
             <input autoFocus value={folio} onChange={e => setFolio(e.target.value.toUpperCase())} onKeyDown={e => { if (e.key === "Enter") enviarFolio(); }} placeholder="Ej. BAR-0012" autoCapitalize="characters" autoCorrect="off" spellCheck={false} style={V.input} />
             <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
@@ -322,21 +322,21 @@ export default function Validador({ ev, punto, events = [], sales = [], onExit }
 const V = {
   wrap: { position: "fixed", inset: 0, zIndex: 60, background: "#05060a", color: "#fff", display: "flex", flexDirection: "column", fontFamily: "Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" },
   top: { display: "flex", alignItems: "center", gap: 10, padding: "calc(10px + env(safe-area-inset-top)) 12px 10px", background: "#0b0c10", borderBottom: "1px solid rgba(255,255,255,.08)" },
-  pill: { display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 700, padding: "6px 10px", borderRadius: 20, whiteSpace: "nowrap", flexShrink: 0 },
-  salir: { background: "transparent", color: "#fff", border: "1px solid rgba(255,255,255,.2)", borderRadius: 10, padding: "8px 12px", fontWeight: 700, fontSize: 13, cursor: "pointer", flexShrink: 0 },
+  pill: { display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 640, padding: "6px 10px", borderRadius: 20, whiteSpace: "nowrap", flexShrink: 0 },
+  salir: { background: "transparent", color: "#fff", border: "1px solid rgba(255,255,255,.2)", borderRadius: 10, padding: "8px 12px", fontWeight: 640, fontSize: 13, cursor: "pointer", flexShrink: 0 },
   cam: { position: "relative", flex: 1, overflow: "hidden", background: "#000" },
   video: { position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" },
   centro: { position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", padding: 24, background: "radial-gradient(circle at 50% 40%, #151826, #05060a 70%)" },
-  btnGrande: { background: "linear-gradient(160deg,#ff6a3d,#ff3d2e)", color: "#fff", border: 0, borderRadius: 14, padding: "16px 26px", fontWeight: 800, fontSize: 17, cursor: "pointer" },
+  btnGrande: { background: "linear-gradient(160deg,#ff6a3d,#ff3d2e)", color: "#fff", border: 0, borderRadius: 14, padding: "16px 26px", fontWeight: 680, fontSize: 17, cursor: "pointer" },
   marco: { position: "absolute", left: "50%", top: "46%", width: "min(64vw, 300px)", height: "min(64vw, 300px)", transform: "translate(-50%,-50%)", pointerEvents: "none" },
   esq: { position: "absolute", width: 38, height: 38, borderStyle: "solid", borderColor: "#fff", borderRadius: 6 },
-  comprobando: { position: "absolute", left: "50%", top: 16, transform: "translateX(-50%)", background: "rgba(0,0,0,.7)", borderRadius: 20, padding: "8px 16px", fontSize: 15, fontWeight: 800 },
-  pista: { position: "absolute", left: 0, right: 0, bottom: 18, textAlign: "center", fontSize: 14, fontWeight: 700, textShadow: "0 1px 4px rgba(0,0,0,.8)" },
+  comprobando: { position: "absolute", left: "50%", top: 16, transform: "translateX(-50%)", background: "rgba(0,0,0,.7)", borderRadius: 20, padding: "8px 16px", fontSize: 15, fontWeight: 680 },
+  pista: { position: "absolute", left: 0, right: 0, bottom: 18, textAlign: "center", fontSize: 14, fontWeight: 640, textShadow: "0 1px 4px rgba(0,0,0,.8)" },
   res: { position: "absolute", inset: 0, border: 0, color: "#fff", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", padding: "24px 22px", cursor: "pointer", fontFamily: "inherit" },
   icoRes: { width: 104, height: 104, borderRadius: 104, background: "rgba(255,255,255,.18)", display: "grid", placeItems: "center", marginBottom: 14 },
-  etq: { marginTop: 10, background: "rgba(0,0,0,.25)", borderRadius: 20, padding: "6px 14px", fontSize: 14, fontWeight: 700 },
+  etq: { marginTop: 10, background: "rgba(0,0,0,.25)", borderRadius: 20, padding: "6px 14px", fontSize: 14, fontWeight: 640 },
   pie: { padding: "12px 12px calc(12px + env(safe-area-inset-bottom))", background: "#0b0c10", borderTop: "1px solid rgba(255,255,255,.08)" },
-  btn: { flex: 1, background: "rgba(255,255,255,.06)", color: "#fff", border: "1px solid rgba(255,255,255,.16)", borderRadius: 12, padding: "12px 10px", fontWeight: 700, fontSize: 14.5, cursor: "pointer" },
+  btn: { flex: 1, background: "rgba(255,255,255,.06)", color: "#fff", border: "1px solid rgba(255,255,255,.16)", borderRadius: 12, padding: "12px 10px", fontWeight: 640, fontSize: 14.5, cursor: "pointer" },
   chip: { display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, padding: "6px 10px", borderRadius: 20, border: "1px solid", background: "rgba(255,255,255,.04)", flexShrink: 0 },
   hojaWrap: { position: "absolute", inset: 0, zIndex: 5, background: "rgba(0,0,0,.6)", display: "flex", alignItems: "flex-end", justifyContent: "center" },
   hoja: { width: "100%", maxWidth: 520, background: "#12141b", borderRadius: "18px 18px 0 0", padding: "18px 16px calc(18px + env(safe-area-inset-bottom))", border: "1px solid rgba(255,255,255,.1)" },

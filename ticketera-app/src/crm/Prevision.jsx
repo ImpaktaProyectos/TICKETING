@@ -151,7 +151,7 @@ export function Prevision({ ev, events, ingresos, gastos, G, F, ajustes, vinculo
         <span style={{ fontSize: 12.5, color: "var(--muted)", flex: 1, minWidth: 160 }}>
           {real ? (hayTicketera ? "Ventas de la ticketera + las que apuntes aquí, y los gastos de la pestaña Gastos." : "Apunta aquí las entradas vendidas. Los gastos son los de la pestaña Gastos.") : "Todo simulado: tramos, ventas y gastos. No toca nada real."}
         </span>
-        <span style={{ fontSize: 12, fontWeight: 700, color: estado === "error" ? "var(--red)" : "var(--muted)", display: "inline-flex", alignItems: "center", gap: 4 }}>
+        <span style={{ fontSize: 12, fontWeight: 640, color: estado === "error" ? "var(--red)" : "var(--muted)", display: "inline-flex", alignItems: "center", gap: 4 }}>
           {estado === "guardando" ? "Guardando…" : estado === "guardado" ? <><Icon n="check" s={13} w={2.6} />Guardado</> : estado === "error" ? "Sin guardar" : ""}
         </span>
         <button onClick={() => setCopiar(true)} style={C.btnSm}><Icon n="copy" s={14} />Copiar de otro evento</button>
@@ -164,7 +164,7 @@ export function Prevision({ ev, events, ingresos, gastos, G, F, ajustes, vinculo
           <div>
             {!real && calc.gastosTot === 0 ? (<>
               <div style={C.label}>Empieza por los gastos</div>
-              <div style={{ fontSize: isMobile ? 28 : 36, fontWeight: 900, lineHeight: 1.1, marginTop: 4 }}>¿Cuánto vas a gastar?</div>
+              <div style={{ fontSize: isMobile ? 28 : 36, fontWeight: 740, lineHeight: 1.1, marginTop: 4 }}>¿Cuánto vas a gastar?</div>
               <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 6, marginBottom: 12 }}>Pon los gastos simulados más abajo (o tráelos de la pestaña Gastos) y te digo cuántas entradas necesitas para no perder.</div>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                 <button onClick={traerGastos} style={C.btnPrimary}><Icon n="copy" s={16} />Traer de Gastos</button>
@@ -172,17 +172,17 @@ export function Prevision({ ev, events, ingresos, gastos, G, F, ajustes, vinculo
               </div>
             </>) : eq.yaCubierto ? (<>
               <div style={C.label}>{real ? "Ya cubres los gastos" : "Sin vender nada"}</div>
-              <div style={{ fontSize: isMobile ? 34 : 46, fontWeight: 900, lineHeight: 1.05, color: "var(--green)", marginTop: 4 }}>{real ? `Ganas ${money(res(base).total)}` : "No pierdes dinero"}</div>
+              <div style={{ fontSize: isMobile ? 34 : 46, fontWeight: 740, lineHeight: 1.05, color: "var(--green)", marginTop: 4 }}>{real ? `Ganas ${money(res(base).total)}` : "No pierdes dinero"}</div>
               <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 6 }}>{real ? `Con las ${nfmt(base)} entradas vendidas. Cada entrada más suma de media ${money(calc.media)}.` : "Los ingresos fijos ya cubren los gastos."}</div>
             </>) : eq.faltan == null ? (<>
               <div style={C.label}>Punto de equilibrio</div>
-              <div style={{ fontSize: isMobile ? 30 : 40, fontWeight: 900, lineHeight: 1.1, color: "var(--red)", marginTop: 4 }}>No llegas ni llenando</div>
+              <div style={{ fontSize: isMobile ? 30 : 40, fontWeight: 740, lineHeight: 1.1, color: "var(--red)", marginTop: 4 }}>No llegas ni llenando</div>
               <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 6 }}>Vendiendo todo ({nfmt(cap === Infinity ? null : cap)} entradas) seguirías perdiendo {money(Math.abs(res(cap === Infinity ? max : cap).total))}. Sube precios, baja gastos o amplía el aforo.</div>
             </>) : (<>
               <div style={C.label}>{real ? "Para no perder te faltan" : "Para no perder necesitas vender"}</div>
               <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap", marginTop: 4 }}>
-                <span style={{ fontSize: isMobile ? 46 : 62, fontWeight: 900, letterSpacing: "-.03em", lineHeight: 1 }}>{nfmt(real ? eq.faltan : totalEq)}</span>
-                <span style={{ fontSize: isMobile ? 18 : 22, fontWeight: 800, color: "var(--muted)" }}>{real ? "entradas más" : "entradas"}</span>
+                <span style={{ fontSize: isMobile ? 46 : 62, fontWeight: 740, letterSpacing: "-.03em", lineHeight: 1 }}>{nfmt(real ? eq.faltan : totalEq)}</span>
+                <span style={{ fontSize: isMobile ? 18 : 22, fontWeight: 680, color: "var(--muted)" }}>{real ? "entradas más" : "entradas"}</span>
               </div>
               <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 8 }}>
                 {real ? <>Llevas {nfmt(base)} vendidas y vas en <b style={{ color: "var(--text)" }}>{money(res(base).total)}</b>. Necesitas llegar a {nfmt(totalEq)} entradas{eq.tramo ? <> (siguiente tramo: <b style={{ color: "var(--text)" }}>{eq.tramo}</b>, deja {money(eq.deja)} cada una)</> : null}.</>
@@ -193,14 +193,14 @@ export function Prevision({ ev, events, ingresos, gastos, G, F, ajustes, vinculo
           <div>
             {real && !eq.yaCubierto && totalEq != null && totalEq > 0 && (
               <div style={{ marginBottom: 12 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12.5, fontWeight: 700, marginBottom: 6 }}><span>Vendidas {nfmt(base)}</span><span style={{ color: "var(--muted)" }}>Equilibrio {nfmt(totalEq)}</span></div>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12.5, fontWeight: 640, marginBottom: 6 }}><span>Vendidas {nfmt(base)}</span><span style={{ color: "var(--muted)" }}>Equilibrio {nfmt(totalEq)}</span></div>
                 <div style={{ height: 12, borderRadius: 8, background: "var(--surface2)", overflow: "hidden" }}><div style={{ width: `${Math.min(100, base / totalEq * 100)}%`, height: "100%", borderRadius: 8, background: base >= totalEq ? "var(--green)" : "linear-gradient(90deg,#ff5a3c,#ff8a3c)" }} /></div>
               </div>
             )}
             {!real && calc.plan && calc.plan.nuevas > 0 && (
               <div style={{ ...C.card, boxShadow: "none" }}>
                 <div style={C.label}>Con las ventas que has puesto ({nfmt(calc.plan.nuevas)})</div>
-                <div style={{ fontSize: 26, fontWeight: 900, color: calc.plan.total >= 0 ? "var(--green)" : "var(--red)" }}>{calc.plan.total >= 0 ? "Ganas " : "Pierdes "}{money(Math.abs(calc.plan.total))}</div>
+                <div style={{ fontSize: 26, fontWeight: 740, color: calc.plan.total >= 0 ? "var(--green)" : "var(--red)" }}>{calc.plan.total >= 0 ? "Ganas " : "Pierdes "}{money(Math.abs(calc.plan.total))}</div>
               </div>
             )}
             <Desglose T={T} calc={calc} />
@@ -212,17 +212,17 @@ export function Prevision({ ev, events, ingresos, gastos, G, F, ajustes, vinculo
       <section style={{ ...C.panel, padding: isMobile ? 16 : 20 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
           <Tile n="trend" s={34} />
-          <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 900, fontSize: 16.5 }}>¿Y si vendo…?</div><div style={{ fontSize: 12.5, color: "var(--muted)" }}>Mueve la barra o escribe las entradas{real ? " (en total, contando las ya vendidas)" : ""}</div></div>
+          <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 740, fontSize: 16.5 }}>¿Y si vendo…?</div><div style={{ fontSize: 12.5, color: "var(--muted)" }}>Mueve la barra o escribe las entradas{real ? " (en total, contando las ya vendidas)" : ""}</div></div>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
           <input type="range" min={real ? base : 0} max={max} step={1} value={simN} onChange={e => setSimular(+e.target.value)} aria-label="Entradas vendidas" style={{ flex: "1 1 220px", accentColor: "#ff5a3c", height: 28 }} />
           <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-            <input inputMode="numeric" value={simN} onChange={e => setSimular(Math.floor(num(limpioNum(e.target.value, false))))} aria-label="Entradas" style={{ ...C.input, width: 100, textAlign: "center", fontSize: 20, fontWeight: 900, padding: "8px" }} />
-            <span style={{ fontWeight: 800, color: "var(--muted)" }}>entradas</span>
+            <input inputMode="numeric" value={simN} onChange={e => setSimular(Math.floor(num(limpioNum(e.target.value, false))))} aria-label="Entradas" style={{ ...C.input, width: 100, textAlign: "center", fontSize: 20, fontWeight: 740, padding: "8px" }} />
+            <span style={{ fontWeight: 680, color: "var(--muted)" }}>entradas</span>
           </div>
         </div>
         <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap", marginTop: 12 }}>
-          <span style={{ fontSize: isMobile ? 34 : 42, fontWeight: 900, letterSpacing: "-.02em", color: sim.total >= 0 ? "var(--green)" : "var(--red)" }}>{sim.total >= 0 ? "Ganas " : "Pierdes "}{money(Math.abs(sim.total))}</span>
+          <span style={{ fontSize: isMobile ? 34 : 42, fontWeight: 740, letterSpacing: "-.02em", color: sim.total >= 0 ? "var(--green)" : "var(--red)" }}>{sim.total >= 0 ? "Ganas " : "Pierdes "}{money(Math.abs(sim.total))}</span>
           {cap !== Infinity && <span style={{ fontSize: 13, color: "var(--muted)" }}>{Math.round(simN / cap * 100)} % del aforo</span>}
         </div>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>
@@ -234,7 +234,7 @@ export function Prevision({ ev, events, ingresos, gastos, G, F, ajustes, vinculo
 
       {/* ===== Escenarios ===== */}
       <Seccion id="prev-escenarios" i="chart" t="Escenarios" sub="Pesimista, normal y optimista. Ponlos en % del aforo o en número de entradas.">
-        {cap === Infinity && d.escenarios.some(e => e.modo === "pct") && <div style={{ fontSize: 12.5, color: "var(--amber)", fontWeight: 700, marginBottom: 10 }}>Para usar % del aforo, pon el aforo en Configuración o un cupo en cada tramo.</div>}
+        {cap === Infinity && d.escenarios.some(e => e.modo === "pct") && <div style={{ fontSize: 12.5, color: "var(--amber)", fontWeight: 640, marginBottom: 10 }}>Para usar % del aforo, pon el aforo en Configuración o un cupo en cada tramo.</div>}
         <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(3,minmax(0,1fr))", gap: 10 }}>
           {d.escenarios.map((e, i) => {
             const n = P.entradasEscenario(e, T, calc.cfg); const tot = n == null ? null : Math.min(max, Math.max(base, n)); const r = tot == null ? null : res(tot);
@@ -246,11 +246,11 @@ export function Prevision({ ev, events, ingresos, gastos, G, F, ajustes, vinculo
                   <Seg size="sm" valor={e.modo} onChange={(m) => set({ modo: m, valor: m === "pct" ? (cap === Infinity ? 75 : Math.round((tot || 0) / cap * 100) || 75) : (tot || 0) })} opciones={[{ k: "pct", t: "% aforo" }, { k: "num", t: "Nº" }]} />
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <input inputMode="numeric" value={e.valor} onChange={ev2 => set({ valor: limpioNum(ev2.target.value, false) })} aria-label={`${e.t}: ${e.modo === "pct" ? "porcentaje" : "entradas"}`} style={{ ...C.input, width: 90, textAlign: "center", fontWeight: 900, fontSize: 18, padding: "8px" }} />
-                  <span style={{ fontWeight: 800, color: "var(--muted)" }}>{e.modo === "pct" ? "% del aforo" : "entradas"}</span>
+                  <input inputMode="numeric" value={e.valor} onChange={ev2 => set({ valor: limpioNum(ev2.target.value, false) })} aria-label={`${e.t}: ${e.modo === "pct" ? "porcentaje" : "entradas"}`} style={{ ...C.input, width: 90, textAlign: "center", fontWeight: 740, fontSize: 18, padding: "8px" }} />
+                  <span style={{ fontWeight: 680, color: "var(--muted)" }}>{e.modo === "pct" ? "% del aforo" : "entradas"}</span>
                 </div>
                 <div style={{ fontSize: 13, color: "var(--muted)" }}>{tot == null ? "Sin aforo definido" : e.modo === "pct" ? `${nfmt(tot)} entradas` : cap !== Infinity ? `${Math.round(tot / cap * 100)} % del aforo` : ""}</div>
-                <div style={{ fontSize: 24, fontWeight: 900, color: r == null ? "var(--muted)" : r.total >= 0 ? "var(--green)" : "var(--red)" }}>{r == null ? "—" : `${r.total >= 0 ? "+" : "−"}${money(Math.abs(r.total))}`}</div>
+                <div style={{ fontSize: 24, fontWeight: 740, color: r == null ? "var(--muted)" : r.total >= 0 ? "var(--green)" : "var(--red)" }}>{r == null ? "—" : `${r.total >= 0 ? "+" : "−"}${money(Math.abs(r.total))}`}</div>
                 {tot != null && <button onClick={() => setSimular(tot)} style={{ ...C.btnSm, alignSelf: "flex-start" }}><Icon n="trend" s={14} />Ver en el simulador</button>}
               </div>);
           })}
@@ -286,8 +286,8 @@ export function Prevision({ ev, events, ingresos, gastos, G, F, ajustes, vinculo
             <div key={g.id} style={{ display: "flex", gap: 8, alignItems: "center", padding: "6px 0", borderTop: "1px solid var(--line)" }}>
               <input value={g.concepto} placeholder="Concepto (ej. DJ)" aria-label="Concepto del gasto" onChange={e => setGastos(l => l.map(x => x.id === g.id ? { ...x, concepto: e.target.value.slice(0, 80) } : x))} style={{ ...C.input, flex: 1, minWidth: 0 }} />
               <div style={{ position: "relative", width: isMobile ? 120 : 150, flexShrink: 0 }}>
-                <input inputMode="decimal" value={g.importe} placeholder="0" aria-label="Importe del gasto" onChange={e => setGastos(l => l.map(x => x.id === g.id ? { ...x, importe: limpioNum(e.target.value) } : x))} style={{ ...C.input, textAlign: "right", paddingRight: 30, fontWeight: 800 }} />
-                <span style={{ position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)", color: "var(--muted)", fontWeight: 800 }}>€</span>
+                <input inputMode="decimal" value={g.importe} placeholder="0" aria-label="Importe del gasto" onChange={e => setGastos(l => l.map(x => x.id === g.id ? { ...x, importe: limpioNum(e.target.value) } : x))} style={{ ...C.input, textAlign: "right", paddingRight: 30, fontWeight: 680 }} />
+                <span style={{ position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)", color: "var(--muted)", fontWeight: 680 }}>€</span>
               </div>
               <button onClick={() => setGastos(l => l.filter(x => x.id !== g.id))} aria-label="Quitar gasto" style={{ ...C.btnSm, padding: 8 }}><Icon n="x" s={15} /></button>
             </div>))}
@@ -349,12 +349,12 @@ function TramoFila({ t, i, n, real, prep, isMobile, onChange, onDel, onMove }) {
   const deja = prep?.d?.deja ?? 0;
   const campo = (l, k, opts = {}) => (
     <label style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0, flex: opts.flex || 1 }}>
-      <span style={{ fontSize: 12, fontWeight: 800, color: "var(--muted)" }}>{l}</span>
+      <span style={{ fontSize: 12, fontWeight: 680, color: "var(--muted)" }}>{l}</span>
       <div style={{ position: "relative" }}>
         <input inputMode={opts.texto ? "text" : opts.dec ? "decimal" : "numeric"} disabled={opts.disabled} value={t[k] ?? ""} placeholder={opts.ph || ""}
           onChange={e => onChange({ [k]: opts.texto ? e.target.value.slice(0, 40) : limpioNum(e.target.value, !!opts.dec) })}
-          style={{ ...C.input, padding: "9px 10px", fontWeight: opts.texto ? 800 : 800, ...(opts.suf ? { paddingRight: 26 } : {}), ...(opts.disabled ? { opacity: .75 } : {}) }} />
-        {opts.suf && <span style={{ position: "absolute", right: 10, top: "50%", transform: "translateY(-50%)", color: "var(--muted)", fontWeight: 800 }}>{opts.suf}</span>}
+          style={{ ...C.input, padding: "9px 10px", fontWeight: opts.texto ? 680 : 680, ...(opts.suf ? { paddingRight: 26 } : {}), ...(opts.disabled ? { opacity: .75 } : {}) }} />
+        {opts.suf && <span style={{ position: "absolute", right: 10, top: "50%", transform: "translateY(-50%)", color: "var(--muted)", fontWeight: 680 }}>{opts.suf}</span>}
       </div>
     </label>
   );
@@ -362,11 +362,11 @@ function TramoFila({ t, i, n, real, prep, isMobile, onChange, onDel, onMove }) {
   return (
     <div style={{ padding: "12px 0", borderTop: i ? "1px solid var(--line)" : "none" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
-        <span style={{ width: 26, height: 26, borderRadius: 8, display: "grid", placeItems: "center", fontWeight: 900, fontSize: 13, background: "color-mix(in srgb, #ff5a3c 14%, var(--surface2))", color: "var(--accent)", flexShrink: 0 }}>{i + 1}</span>
+        <span style={{ width: 26, height: 26, borderRadius: 8, display: "grid", placeItems: "center", fontWeight: 740, fontSize: 13, background: "color-mix(in srgb, #ff5a3c 14%, var(--surface2))", color: "var(--accent)", flexShrink: 0 }}>{i + 1}</span>
         {t.ticketera ? <b style={{ flex: 1, minWidth: 0, fontSize: 15.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.nombre}</b>
-          : <input value={t.nombre} aria-label="Nombre del tramo" onChange={e => onChange({ nombre: e.target.value.slice(0, 40) })} style={{ ...C.input, flex: 1, minWidth: 0, padding: "8px 10px", fontWeight: 900 }} />}
+          : <input value={t.nombre} aria-label="Nombre del tramo" onChange={e => onChange({ nombre: e.target.value.slice(0, 40) })} style={{ ...C.input, flex: 1, minWidth: 0, padding: "8px 10px", fontWeight: 740 }} />}
         {t.ticketera && <Badge c="#a855f7"><Icon n="link" s={11} w={2.2} />Ticketera</Badge>}
-        <span style={{ fontSize: 12.5, fontWeight: 800, color: deja >= 0 ? "var(--green)" : "var(--red)", whiteSpace: "nowrap" }}>deja {money(deja)}</span>
+        <span style={{ fontSize: 12.5, fontWeight: 680, color: deja >= 0 ? "var(--green)" : "var(--red)", whiteSpace: "nowrap" }}>deja {money(deja)}</span>
         {!t.ticketera && <>
           <button onClick={() => onMove(-1)} disabled={i === 0} aria-label="Subir tramo" style={{ ...C.btnSm, padding: 6, opacity: i === 0 ? .35 : 1 }}><Icon n="up" s={14} /></button>
           <button onClick={() => onMove(1)} disabled={i === n - 1} aria-label="Bajar tramo" style={{ ...C.btnSm, padding: 6, opacity: i === n - 1 ? .35 : 1 }}><Icon n="chev" s={14} /></button>
@@ -378,16 +378,16 @@ function TramoFila({ t, i, n, real, prep, isMobile, onChange, onDel, onMove }) {
         {campo("Cupo", "cupo", { ph: "sin límite" })}
         {campo("Copas incluidas", "copas", { ph: "0" })}
         <label style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
-          <span style={{ fontSize: 12, fontWeight: 800, color: "var(--muted)" }}>{real ? "Vendidas" : "Vendidas (tu previsión)"}</span>
-          {t.ticketera ? <div style={{ ...C.input, padding: "9px 10px", fontWeight: 900, opacity: .85 }}>{nfmt(vend)} <span style={{ fontWeight: 600, color: "var(--muted)", fontSize: 12.5 }}>· {money(t.importeReal)}</span></div> : (
+          <span style={{ fontSize: 12, fontWeight: 680, color: "var(--muted)" }}>{real ? "Vendidas" : "Vendidas (tu previsión)"}</span>
+          {t.ticketera ? <div style={{ ...C.input, padding: "9px 10px", fontWeight: 740, opacity: .85 }}>{nfmt(vend)} <span style={{ fontWeight: 600, color: "var(--muted)", fontSize: 12.5 }}>· {money(t.importeReal)}</span></div> : (
             <div style={{ display: "flex", gap: 4 }}>
               <button onClick={() => onChange({ vendidas: String(Math.max(0, vend - 10)) })} aria-label="Restar 10" style={{ ...C.btnSm, padding: "0 8px" }}>−10</button>
-              <input inputMode="numeric" value={t.vendidas ?? ""} placeholder="0" aria-label="Entradas vendidas" onChange={e => onChange({ vendidas: limpioNum(e.target.value, false) })} style={{ ...C.input, padding: "9px 6px", textAlign: "center", fontWeight: 900, minWidth: 0 }} />
+              <input inputMode="numeric" value={t.vendidas ?? ""} placeholder="0" aria-label="Entradas vendidas" onChange={e => onChange({ vendidas: limpioNum(e.target.value, false) })} style={{ ...C.input, padding: "9px 6px", textAlign: "center", fontWeight: 740, minWidth: 0 }} />
               <button onClick={() => onChange({ vendidas: String(vend + 10) })} aria-label="Sumar 10" style={{ ...C.btnSm, padding: "0 8px" }}>+10</button>
             </div>)}
         </label>
       </div>
-      {prep?.cupo != null && vend > prep.cupo && <div style={{ fontSize: 12, color: "var(--amber)", fontWeight: 700, marginTop: 6 }}>Hay más vendidas que cupo.</div>}
+      {prep?.cupo != null && vend > prep.cupo && <div style={{ fontSize: 12, color: "var(--amber)", fontWeight: 640, marginTop: 6 }}>Hay más vendidas que cupo.</div>}
     </div>
   );
 }
@@ -445,8 +445,8 @@ function Configuracion({ cfg, fis, ajustes, events, ev, onSave, onClose }) {
   const Num = ({ l, sub, campo, suf, dec = true }) => (   // se llama como función (no como componente) para no perder el foco
     <Field l={l} mb={14}>
       <div style={{ position: "relative" }}>
-        <input inputMode={dec ? "decimal" : "numeric"} value={c[campo] ?? ""} onChange={e => set(campo, limpioNum(e.target.value, dec))} style={{ ...C.input, fontWeight: 900, fontSize: 18, paddingRight: 40 }} aria-label={l} />
-        {suf && <span style={{ position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)", fontWeight: 900, color: "var(--muted)" }}>{suf}</span>}
+        <input inputMode={dec ? "decimal" : "numeric"} value={c[campo] ?? ""} onChange={e => set(campo, limpioNum(e.target.value, dec))} style={{ ...C.input, fontWeight: 740, fontSize: 18, paddingRight: 40 }} aria-label={l} />
+        {suf && <span style={{ position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)", fontWeight: 740, color: "var(--muted)" }}>{suf}</span>}
       </div>
       {sub && <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 4 }}>{sub}</div>}
     </Field>
@@ -460,7 +460,7 @@ function Configuracion({ cfg, fis, ajustes, events, ev, onSave, onClose }) {
   return (
     <Sheet title="Configuración de la previsión" onClose={onClose}
       footer={<div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, fontWeight: 700, cursor: "pointer" }}><input type="checkbox" checked={defecto} onChange={e => setDefecto(e.target.checked)} style={{ width: 18, height: 18, accentColor: "#ff5a3c" }} />Usar también en los próximos eventos</label>
+        <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, fontWeight: 640, cursor: "pointer" }}><input type="checkbox" checked={defecto} onChange={e => setDefecto(e.target.checked)} style={{ width: 18, height: 18, accentColor: "#ff5a3c" }} />Usar también en los próximos eventos</label>
         <button onClick={() => onSave(P.cfgCon(c), defecto)} style={{ ...C.btnPrimary, width: "100%" }}><Icon n="check" s={17} w={2.4} />Guardar</button>
       </div>}>
       <div style={{ ...C.label, marginBottom: 10 }}>Barra</div>

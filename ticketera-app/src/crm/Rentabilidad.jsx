@@ -62,7 +62,7 @@ export function Rentabilidad({ ev, events, sales, ajustes, fuentes = {}, flash, 
     v == null ? `${nombre}: vuelve a usar la receta` : `${nombre}: coste ${money(v)} guardado`);
   const confirmarReceta = (f) => guardar(() => crm.saveReceta(f.nombre, f.items || []), `${f.nombre}: receta confirmada`);
 
-  if (error) return <div style={{ ...C.panel, borderColor: "var(--amber)", color: "var(--amber)", fontWeight: 700, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}><span>{error}</span><button onClick={cargar} style={C.btnGhost}>Reintentar</button></div>;
+  if (error) return <div style={{ ...C.panel, borderColor: "var(--amber)", color: "var(--amber)", fontWeight: 640, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}><span>{error}</span><button onClick={cargar} style={C.btnGhost}>Reintentar</button></div>;
   if (!R) return <div style={{ color: "var(--muted)", padding: 30, textAlign: "center" }}>Cargando rentabilidad…</div>;
 
   const { T, cfg } = R;
@@ -153,7 +153,7 @@ export function Rentabilidad({ ev, events, sales, ajustes, fuentes = {}, flash, 
       {/* Productos */}
       <section style={{ ...C.panel, padding: isMobile ? 12 : 16 }}>
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginBottom: 10 }}>
-          <b style={{ fontSize: 16, flex: 1 }}>Productos <span style={{ color: "var(--muted)", fontWeight: 700 }}>({lista.length})</span></b>
+          <b style={{ fontSize: 16, flex: 1 }}>Productos <span style={{ color: "var(--muted)", fontWeight: 640 }}>({lista.length})</span></b>
           {pendientes.length > 0 && <button onClick={() => setCompletar(true)} style={{ ...C.btnSm, fontSize: 13.5 }}><Icon n="edit" s={15} />Completar costes ({pendientes.length})</button>}
           <input aria-label="Buscar producto" value={buscar} onChange={e => setBuscar(e.target.value)} placeholder="Buscar…" style={{ ...C.input, width: isMobile ? "100%" : 220, minHeight: 44, fontSize: 16 }} />
         </div>
@@ -175,8 +175,8 @@ export function Rentabilidad({ ev, events, sales, ajustes, fuentes = {}, flash, 
 
 const Cifra = ({ l, v, sub, c }) => (
   <div style={{ ...C.card, padding: "12px 14px" }}>
-    <div style={{ fontSize: 12, color: "var(--muted)", fontWeight: 800 }}>{l}</div>
-    <div style={{ fontSize: 22, fontWeight: 900, letterSpacing: "-.02em", color: c || "var(--text)", fontVariantNumeric: "tabular-nums", overflowWrap: "anywhere" }}>{v}</div>
+    <div style={{ fontSize: 12, color: "var(--muted)", fontWeight: 680 }}>{l}</div>
+    <div style={{ fontSize: 22, fontWeight: 740, letterSpacing: "-.02em", color: c || "var(--text)", fontVariantNumeric: "tabular-nums", overflowWrap: "anywhere" }}>{v}</div>
     {sub && <div style={{ fontSize: 12.5, color: "var(--muted)" }}>{sub}</div>}
   </div>
 );
@@ -187,7 +187,7 @@ const TipoBadge = ({ f }) => <>
 </>;
 
 function Tabla({ lista, onClick }) {
-  const th = { padding: "9px 10px", fontSize: 12, color: "var(--muted)", fontWeight: 800, textTransform: "uppercase", letterSpacing: .4, textAlign: "right", whiteSpace: "nowrap", borderBottom: "1px solid var(--line)" };
+  const th = { padding: "9px 10px", fontSize: 12, color: "var(--muted)", fontWeight: 680, textAlign: "right", whiteSpace: "nowrap", borderBottom: "1px solid var(--line)" };
   const td = { padding: "10px", textAlign: "right", whiteSpace: "nowrap", borderBottom: "1px solid var(--line)", fontVariantNumeric: "tabular-nums" };
   return (
     <div style={{ overflowX: "auto" }}>
@@ -195,13 +195,13 @@ function Tabla({ lista, onClick }) {
         <thead><tr><th style={{ ...th, textAlign: "left" }}>Producto</th><th style={th}>Vendidas</th><th style={th}>Precio medio</th><th style={th}>Coste/ud</th><th style={th}>Beneficio/ud</th><th style={th}>Margen</th><th style={th}>Beneficio</th><th style={{ ...th, textAlign: "left" }}>Tipo</th></tr></thead>
         <tbody>{lista.map(f => (
           <tr key={f.nombre} onClick={() => onClick(f)} onKeyDown={e => { if (e.key === "Enter") onClick(f); }} tabIndex={0} style={{ cursor: "pointer" }}>
-            <td style={{ ...td, textAlign: "left" }}><span style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 800 }}><Muestra c={f.color} />{f.nombre}</span></td>
+            <td style={{ ...td, textAlign: "left" }}><span style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 680 }}><Muestra c={f.color} />{f.nombre}</span></td>
             <td style={td}>{num(f.uds, 0)}{f.inv > 0 && <span style={{ color: "var(--muted)", fontSize: 12 }}> +{f.inv} inv.</span>}</td>
             <td style={td}>{f.precioMedio != null ? money(f.precioMedio) : "—"}</td>
-            <td style={td}>{f.coste != null ? <>{money(f.coste)}{f.origen === "estimado" && <span title="Estimado" style={{ color: "var(--amber)" }}> ≈</span>}</> : <span style={{ color: "var(--amber)", fontWeight: 800 }}>Sin coste</span>}</td>
+            <td style={td}>{f.coste != null ? <>{money(f.coste)}{f.origen === "estimado" && <span title="Estimado" style={{ color: "var(--amber)" }}> ≈</span>}</> : <span style={{ color: "var(--amber)", fontWeight: 680 }}>Sin coste</span>}</td>
             <td style={{ ...td, color: f.benUd != null && f.benUd < 0 ? "var(--red)" : undefined }}>{f.benUd != null ? money(f.benUd) : "—"}</td>
-            <td style={{ ...td, color: f.bajoObjetivo ? "var(--red)" : undefined, fontWeight: f.bajoObjetivo ? 800 : undefined }} title={f.bajoObjetivo ? "Por debajo de tu margen objetivo" : undefined}>{pct(f.margen)}</td>
-            <td style={{ ...td, fontWeight: 900, color: f.beneficio != null && f.beneficio < 0 ? "var(--red)" : undefined }}>{f.beneficio != null ? money(f.beneficio) : "—"}</td>
+            <td style={{ ...td, color: f.bajoObjetivo ? "var(--red)" : undefined, fontWeight: f.bajoObjetivo ? 680 : undefined }} title={f.bajoObjetivo ? "Por debajo de tu margen objetivo" : undefined}>{pct(f.margen)}</td>
+            <td style={{ ...td, fontWeight: 740, color: f.beneficio != null && f.beneficio < 0 ? "var(--red)" : undefined }}>{f.beneficio != null ? money(f.beneficio) : "—"}</td>
             <td style={{ ...td, textAlign: "left" }}><TipoBadge f={f} /></td>
           </tr>))}</tbody>
       </table>
@@ -214,9 +214,9 @@ function Tarjeta({ f, onClick }) {
     <button onClick={onClick} style={{ ...C.listBtn, minHeight: 56, alignItems: "flex-start" }}>
       <span style={{ marginTop: 5 }}><Muestra c={f.color} /></span>
       <span style={{ flex: 1, minWidth: 0 }}>
-        <span style={{ display: "block", fontWeight: 800, overflowWrap: "anywhere" }}>{f.nombre}</span>
+        <span style={{ display: "block", fontWeight: 680, overflowWrap: "anywhere" }}>{f.nombre}</span>
         <span style={{ display: "block", fontSize: 12.5, color: "var(--muted)", marginTop: 2 }}>
-          {num(f.uds, 0)} vendidas{f.inv > 0 ? ` · ${f.inv} inv.` : ""}{f.benUd != null ? ` · ${money(f.benUd)} por unidad · ` : ""}{f.benUd != null && <span style={f.bajoObjetivo ? { color: "var(--red)", fontWeight: 800 } : undefined}>{pct(f.margen)}</span>}
+          {num(f.uds, 0)} vendidas{f.inv > 0 ? ` · ${f.inv} inv.` : ""}{f.benUd != null ? ` · ${money(f.benUd)} por unidad · ` : ""}{f.benUd != null && <span style={f.bajoObjetivo ? { color: "var(--red)", fontWeight: 680 } : undefined}>{pct(f.margen)}</span>}
         </span>
         <span style={{ display: "flex", gap: 6, marginTop: 5, flexWrap: "wrap" }}><TipoBadge f={f} />{f.origen === "estimado" && <Badge c="var(--amber)">Coste estimado</Badge>}</span>
       </span>
@@ -233,16 +233,16 @@ function Matriz({ filas, onClick }) {
   if (con.length < 3) return null;
   const caja = (k) => { const T = TIPOS[k]; const xs = con.filter(f => f.tipo === k).sort((a, b) => (b.beneficio || 0) - (a.beneficio || 0)); return (
     <div key={k} style={{ border: `1px solid color-mix(in srgb, ${T.c} 55%, var(--line))`, borderRadius: 14, padding: 12, display: "grid", alignContent: "start", gap: 6, minWidth: 0 }}>
-      <b style={{ color: T.c, fontSize: 15 }}>{T.t} <span style={{ color: "var(--muted)", fontWeight: 700 }}>({xs.length})</span></b>
+      <b style={{ color: T.c, fontSize: 15 }}>{T.t} <span style={{ color: "var(--muted)", fontWeight: 640 }}>({xs.length})</span></b>
       <div style={{ fontSize: 12.5, color: "var(--muted)", lineHeight: 1.4 }}>{T.consejo}</div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 2 }}>
-        {xs.map(f => <button key={f.nombre} onClick={() => onClick(f)} style={{ ...C.tag, cursor: "pointer", minHeight: 36, color: "var(--text)", font: "inherit", fontSize: 12.5, fontWeight: 700 }}><Muestra c={f.color} />{f.nombre}</button>)}
+        {xs.map(f => <button key={f.nombre} onClick={() => onClick(f)} style={{ ...C.tag, cursor: "pointer", minHeight: 36, color: "var(--text)", font: "inherit", fontSize: 12.5, fontWeight: 640 }}><Muestra c={f.color} />{f.nombre}</button>)}
         {!xs.length && <span style={{ fontSize: 12.5, color: "var(--muted)" }}>Ninguno</span>}
       </div>
     </div>); };
   return (
     <section style={C.panel}>
-      <div style={{ fontWeight: 900, fontSize: 16 }}>Qué hacer con cada producto</div>
+      <div style={{ fontWeight: 740, fontSize: 16 }}>Qué hacer con cada producto</div>
       <div style={{ fontSize: 12.5, color: "var(--muted)", margin: "2px 0 12px" }}>Cada producto se compara con el resto: si se vende más o menos que la media y si deja más o menos por unidad.</div>
       <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 10 }}>
         {caja("caballo")}{caja("estrella")}{caja("perro")}{caja("enigma")}
@@ -266,7 +266,7 @@ function Ficha({ f, cfg, busy, onClose, onCoste, onConfirmar, onIrStock }) {
       {f.tipo && <div style={{ fontSize: 13.5, color: "var(--muted)", marginBottom: 14 }}>{TIPOS[f.tipo].consejo}</div>}
 
       <div style={{ ...C.card, marginBottom: 14 }}>
-        <div style={{ fontWeight: 900, marginBottom: 4 }}>En este periodo</div>
+        <div style={{ fontWeight: 740, marginBottom: 4 }}>En este periodo</div>
         {linea(<span style={{ color: "var(--muted)" }}>Vendidas</span>, `${num(f.uds, 0)}${f.inv ? ` + ${f.inv} invitaciones` : ""}`)}
         {linea(<span style={{ color: "var(--muted)" }}>Ventas sin IVA</span>, money(f.sinIva))}
         {f.datafono > 0 && linea(<span style={{ color: "var(--muted)" }}>Datáfono</span>, `−${money(f.datafono)}`)}
@@ -277,15 +277,15 @@ function Ficha({ f, cfg, busy, onClose, onCoste, onConfirmar, onIrStock }) {
       </div>
 
       <div style={{ ...C.card, marginBottom: 14 }}>
-        <div style={{ fontWeight: 900, marginBottom: 4 }}>Qué cuesta una unidad</div>
+        <div style={{ fontWeight: 740, marginBottom: 4 }}>Qué cuesta una unidad</div>
         {f.lineas.length > 0 && f.origen !== "manual" && f.lineas.map((l, i) => <React.Fragment key={i}>{linea(
           <span style={{ minWidth: 0 }}>{l.nombre || famInfo(l.familia).corto}<span style={{ display: "block", fontSize: 12, color: "var(--muted)" }}>{l.origen === "extra" ? "Ajustes de rentabilidad" : `${num(l.cantidad, 0)} ${famInfo(l.familia).medida === "ml" ? "ml" : "ud"}${l.origen === "media" ? " · precio medio de la familia" : l.origen === "mezcla" ? " · según la mezcla de la copa (Stock › Recetas)" : ""}`}</span></span>,
-          l.coste != null ? money(l.coste) : <span style={{ color: "var(--amber)", fontWeight: 800 }}>Sin precio</span>)}</React.Fragment>)}
+          l.coste != null ? money(l.coste) : <span style={{ color: "var(--amber)", fontWeight: 680 }}>Sin precio</span>)}</React.Fragment>)}
         {f.origen === "proveedor" && <div style={{ fontSize: 13.5, color: "var(--muted)", padding: "6px 0" }}>Lo pone el proveedor: tú solo te quedas tu comisión, así que no tienes coste de producto.</div>}
         {f.origen === "nogasta" && <div style={{ fontSize: 13.5, color: "var(--muted)", padding: "6px 0" }}>Su receta dice que no gasta nada de stock (coste 0). Si tiene otro coste, escríbelo abajo.</div>}
         {f.origen === "sin" && !f.lineas.length && <div style={{ fontSize: 13.5, color: "var(--muted)", padding: "6px 0" }}>No sabemos qué lleva. Escribe lo que te cuesta una unidad o ponle receta en Stock.</div>}
         {f.faltaPrecio && <div style={{ fontSize: 13.5, color: "var(--amber)", padding: "6px 0" }}>Algún ingrediente no tiene precio de compra en el catálogo de Stock.</div>}
-        {f.coste != null && linea(<b>Coste por unidad</b>, <b>{money(f.coste)}{f.pctCoste != null ? <span style={{ color: "var(--muted)", fontWeight: 700 }}> · {f.pctCoste} %</span> : null}</b>, { borderTopWidth: 2 })}
+        {f.coste != null && linea(<b>Coste por unidad</b>, <b>{money(f.coste)}{f.pctCoste != null ? <span style={{ color: "var(--muted)", fontWeight: 640 }}> · {f.pctCoste} %</span> : null}</b>, { borderTopWidth: 2 })}
         {f.origen === "estimado" && f.items?.length > 0 && <button disabled={busy} onClick={() => onConfirmar(f)} style={{ ...C.btnGhost, width: "100%", minHeight: 44, marginTop: 10 }}><Icon n="check" s={16} />Confirmar esta receta</button>}
         {onIrStock && f.origen !== "proveedor" && <button onClick={onIrStock} style={{ ...C.btnGhost, width: "100%", minHeight: 44, marginTop: 8 }}><Icon n="glass" s={16} />Cambiar la receta en Stock</button>}
       </div>
@@ -301,11 +301,11 @@ function Ficha({ f, cfg, busy, onClose, onCoste, onConfirmar, onIrStock }) {
 
       {f.coste != null && f.origen !== "proveedor" && (
         <div style={C.card}>
-          <div style={{ fontWeight: 900, marginBottom: 8 }}>¿Y si cambio el precio?</div>
+          <div style={{ fontWeight: 740, marginBottom: 8 }}>¿Y si cambio el precio?</div>
           <Field l="Precio de venta (con IVA)" mb={10}><MoneyInput value={precio} onChange={setPrecio} /></Field>
           {sim && <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-            <div style={{ background: "var(--surface2)", borderRadius: 12, padding: "10px 12px" }}><div style={{ fontSize: 12, color: "var(--muted)", fontWeight: 800 }}>Beneficio por unidad</div><b style={{ fontSize: 20, color: sim.benUd < 0 ? "var(--red)" : "var(--text)" }}>{money(sim.benUd)}</b></div>
-            <div style={{ background: "var(--surface2)", borderRadius: 12, padding: "10px 12px" }}><div style={{ fontSize: 12, color: "var(--muted)", fontWeight: 800 }}>Margen</div><b style={{ fontSize: 20 }}>{pct(sim.margen)}</b></div>
+            <div style={{ background: "var(--surface2)", borderRadius: 12, padding: "10px 12px" }}><div style={{ fontSize: 12, color: "var(--muted)", fontWeight: 680 }}>Beneficio por unidad</div><b style={{ fontSize: 20, color: sim.benUd < 0 ? "var(--red)" : "var(--text)" }}>{money(sim.benUd)}</b></div>
+            <div style={{ background: "var(--surface2)", borderRadius: 12, padding: "10px 12px" }}><div style={{ fontSize: 12, color: "var(--muted)", fontWeight: 680 }}>Margen</div><b style={{ fontSize: 20 }}>{pct(sim.margen)}</b></div>
           </div>}
           {sim && f.uds > 0 && f.benUd != null && sim.benUd > 0 && Math.abs(sim.benUd - f.benUd) >= 0.01 && <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 10 }}>
             Para ganar lo mismo que ahora ({money(f.benUd * f.uds)}) te bastaría con vender <b style={{ color: "var(--text)" }}>{num(Math.ceil(f.benUd * f.uds / sim.benUd), 0)}</b> en vez de {num(f.uds, 0)}.
@@ -356,7 +356,7 @@ function AjustesRent({ cfg, rent, busy, onClose, onGuardar }) {
       </Field>
       <Field l="Margen objetivo">
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <input inputMode="numeric" value={objetivo} onChange={e => setObjetivo(e.target.value.replace(/\D/g, "").slice(0, 2))} aria-label="Margen objetivo en %" style={{ ...C.input, width: 90, fontSize: 18, fontWeight: 900, textAlign: "right" }} /><b>%</b>
+          <input inputMode="numeric" value={objetivo} onChange={e => setObjetivo(e.target.value.replace(/\D/g, "").slice(0, 2))} aria-label="Margen objetivo en %" style={{ ...C.input, width: 90, fontSize: 18, fontWeight: 740, textAlign: "right" }} /><b>%</b>
         </div>
         <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 6 }}>Con él se calcula el precio mínimo de cada producto. En barras suele estar entre el 75 % y el 85 %.</div>
       </Field>

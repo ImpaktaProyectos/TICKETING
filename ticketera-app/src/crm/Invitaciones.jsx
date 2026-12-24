@@ -82,7 +82,7 @@ export function Invitaciones({ ev, events, flash }) {
         </div>
         <button onClick={() => abrir()} disabled={!tramos.length} style={{ ...C.btnPrimary, minHeight: 48, flex: isMobile ? "1 1 100%" : "0 0 auto" }}><Icon n="plus" s={16} w={2.4} />Nueva invitación</button>
       </div>
-      {!tramos.length && lista && <div style={{ ...C.panel, color: "var(--amber)", fontWeight: 700 }}>Este evento aún no tiene tipos de entrada. Créalos en «Eventos › Entradas».</div>}
+      {!tramos.length && lista && <div style={{ ...C.panel, color: "var(--amber)", fontWeight: 640 }}>Este evento aún no tiene tipos de entrada. Créalos en «Eventos › Entradas».</div>}
 
       <Seccion id="inv-lista" i="ticket" t="Invitaciones" sub="Entradas nominativas a 0 € con QR de un solo uso. No cuentan como ventas." total={`${nEntradas} ${nEntradas === 1 ? "entrada" : "entradas"}`}>
         {!lista ? <div style={{ color: "var(--muted)" }}>Cargando…</div>

@@ -69,17 +69,17 @@ export function AvisosEvento({ R, anterior, ev, sales, online, onIr, onIrTPV }) 
 
   if (lista.length === 0) return (
     <div style={{ ...C.panel, display: "flex", alignItems: "center", gap: 10, marginBottom: 14, padding: "12px 16px" }}>
-      <Icon n="check" s={18} c="var(--green)" /><span style={{ fontWeight: 800 }}>Todo en orden</span><span style={{ color: "var(--muted)", fontSize: 13.5 }}>· no hay nada pendiente en este evento</span>
+      <Icon n="check" s={18} c="var(--green)" /><span style={{ fontWeight: 680 }}>Todo en orden</span><span style={{ color: "var(--muted)", fontSize: 13.5 }}>· no hay nada pendiente en este evento</span>
     </div>
   );
   return (
     <div style={{ ...C.panel, marginBottom: 14, padding: "12px 16px" }}>
-      <div style={{ fontWeight: 900, display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}><Icon n="alert" s={17} c="var(--accent)" />Pendiente <span style={{ color: "var(--muted)", fontWeight: 700, fontSize: 13 }}>· {lista.length}</span></div>
+      <div style={{ fontWeight: 740, display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}><Icon n="alert" s={17} c="var(--accent)" />Pendiente <span style={{ color: "var(--muted)", fontWeight: 640, fontSize: 13 }}>· {lista.length}</span></div>
       {lista.map((a, k) => (
         <div key={k} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 0", borderTop: k ? "1px solid var(--line)" : "none", flexWrap: "wrap" }}>
           <span style={{ width: 34, height: 34, borderRadius: 10, display: "grid", placeItems: "center", flexShrink: 0, background: `color-mix(in srgb, ${a.c} 15%, transparent)` }}><Icon n={a.i} s={17} c={a.c} /></span>
           <div style={{ flex: "1 1 180px", minWidth: 0 }}>
-            <div style={{ fontWeight: 800, fontSize: 14.5 }}>{a.t}</div>
+            <div style={{ fontWeight: 680, fontSize: 14.5 }}>{a.t}</div>
             <div style={{ color: "var(--muted)", fontSize: 13 }}>{a.sub}</div>
           </div>
           {a.f && <button onClick={a.f} style={C.btnSm}>{a.b} <Icon n="right" s={14} c="currentColor" /></button>}
@@ -103,12 +103,12 @@ export function VentaOnline({ online, flash }) {
   const cifra = (x) => (x === null ? "…" : x === false ? "—" : Number(x).toLocaleString("es-ES", { useGrouping: "always" }));
   const Grande = ({ i, c, n, l }) => (
     <div style={{ minWidth: 0, background: "var(--surface2)", borderRadius: 14, padding: "12px 14px" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 14, fontWeight: 700, color: "var(--muted)" }}><Icon n={i} s={17} c={c} />{l}</div>
-      <div style={{ fontSize: 36, fontWeight: 900, letterSpacing: "-.02em", lineHeight: 1.15, marginTop: 2 }}>{n}</div>
+      <div style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 14, fontWeight: 640, color: "var(--muted)" }}><Icon n={i} s={17} c={c} />{l}</div>
+      <div style={{ fontSize: 36, fontWeight: 740, letterSpacing: "-.02em", lineHeight: 1.15, marginTop: 2 }}>{n}</div>
     </div>);
   return (
     <div style={C.panel}>
-      <div style={{ fontWeight: 900, marginBottom: 12 }}>Página de venta</div>
+      <div style={{ fontWeight: 740, marginBottom: 12 }}>Página de venta</div>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
         <Grande i="eye" c="var(--blue)" n={cifra(v && Number(v.total ?? v.personas) || (v ? 0 : v))} l="Visitas" />
         <Grande i="ticket" c="var(--green)" n={cifra(ventas)} l="Ventas" />
@@ -119,10 +119,10 @@ export function VentaOnline({ online, flash }) {
       </div>}
       {conv != null && <div style={{ marginTop: 6, fontSize: 13.5, color: "var(--muted)" }}>Por cada 100 personas que entran, vendes <b style={{ color: "var(--text)" }}>{String(conv).replace(".", ",")}</b> entradas.</div>}
       <button type="button" onClick={copiar} aria-label={`Copiar el enlace de venta ${url}`} style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", minHeight: 52, marginTop: 12, padding: "6px 6px 6px 14px", borderRadius: 12, border: "1px solid var(--line)", background: "transparent", color: "var(--text)", font: "inherit", textAlign: "left", cursor: "pointer" }}>
-        <span style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 700, color: copiado ? "var(--green)" : "var(--text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{copiado ? "Enlace copiado" : url.replace(/^https?:\/\//, "")}</span>
+        <span style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 640, color: copiado ? "var(--green)" : "var(--text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{copiado ? "Enlace copiado" : url.replace(/^https?:\/\//, "")}</span>
         <span style={{ width: 40, height: 40, borderRadius: 10, display: "grid", placeItems: "center", flexShrink: 0, background: copiado ? "color-mix(in srgb, var(--green) 18%, transparent)" : "var(--surface2)" }}><Icon n={copiado ? "check" : "copy"} s={19} c={copiado ? "var(--green)" : "var(--accent)"} w={2.2} /></span>
       </button>
-      {!publicada && <div style={{ marginTop: 8, fontSize: 13.5, color: "var(--amber)", fontWeight: 700 }}>La página todavía no está publicada: nadie puede comprar con este enlace.</div>}
+      {!publicada && <div style={{ marginTop: 8, fontSize: 13.5, color: "var(--amber)", fontWeight: 640 }}>La página todavía no está publicada: nadie puede comprar con este enlace.</div>}
     </div>
   );
 }
@@ -138,7 +138,7 @@ export function RankingRRPP({ online, onIr }) {
   return (
     <div style={C.panel}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 10 }}>
-        <div style={{ fontWeight: 900, display: "flex", alignItems: "center", gap: 8 }}><Icon n="award" s={17} c="var(--accent)" />Quién vende más</div>
+        <div style={{ fontWeight: 740, display: "flex", alignItems: "center", gap: 8 }}><Icon n="award" s={17} c="var(--accent)" />Quién vende más</div>
         <button onClick={() => onIr("rrpp")} style={C.btnSm}>Ver RRPP <Icon n="right" s={14} c="currentColor" /></button>
       </div>
       {orden.map((r, i) => {
@@ -146,8 +146,8 @@ export function RankingRRPP({ online, onIr }) {
         return (
           <div key={r.rrpp_id} style={{ padding: "8px 0", borderTop: "1px solid var(--line)" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 14 }}>
-              <span style={{ width: 24, height: 24, borderRadius: 12, flexShrink: 0, display: "grid", placeItems: "center", fontSize: 12.5, fontWeight: 900, background: i < 3 && n > 0 ? `color-mix(in srgb, ${medalla[i]} 22%, transparent)` : "var(--surface2)", color: i < 3 && n > 0 ? medalla[i] : "var(--muted)" }}>{i + 1}</span>
-              <span style={{ flex: 1, minWidth: 0, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.nombre}</span>
+              <span style={{ width: 24, height: 24, borderRadius: 12, flexShrink: 0, display: "grid", placeItems: "center", fontSize: 12.5, fontWeight: 740, background: i < 3 && n > 0 ? `color-mix(in srgb, ${medalla[i]} 22%, transparent)` : "var(--surface2)", color: i < 3 && n > 0 ? medalla[i] : "var(--muted)" }}>{i + 1}</span>
+              <span style={{ flex: 1, minWidth: 0, fontWeight: 640, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.nombre}</span>
               <b>{n} {n === 1 ? "entrada" : "entradas"}</b>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 5, paddingLeft: 34 }}>

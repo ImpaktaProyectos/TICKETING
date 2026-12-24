@@ -27,7 +27,7 @@ function Vista({ m }) {
       </div>
     </div>);
 }
-const Paso = ({ n, children }) => <li style={{ display: "flex", gap: 11, alignItems: "flex-start", fontSize: 15, lineHeight: 1.45 }}><span style={{ width: 26, height: 26, borderRadius: 13, background: "var(--accent)", color: "#fff", fontWeight: 900, fontSize: 14, display: "grid", placeItems: "center", flexShrink: 0 }}>{n}</span><span style={{ paddingTop: 2 }}>{children}</span></li>;
+const Paso = ({ n, children }) => <li style={{ display: "flex", gap: 11, alignItems: "flex-start", fontSize: 15, lineHeight: 1.45 }}><span style={{ width: 26, height: 26, borderRadius: 13, background: "var(--accent)", color: "#fff", fontWeight: 740, fontSize: 14, display: "grid", placeItems: "center", flexShrink: 0 }}>{n}</span><span style={{ paddingTop: 2 }}>{children}</span></li>;
 const Pasos = ({ children }) => <ol style={{ listStyle: "none", margin: "12px 0 0", padding: 0, display: "flex", flexDirection: "column", gap: 11 }}>{children}</ol>;
 
 /* ---------- Este móvil: activar, probar, quitar ---------- */
@@ -42,7 +42,7 @@ export function EsteMovil({ estado, onCambio, flash }) {
       <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
         <Tile n="bell" c={activo ? "var(--green)" : "var(--accent)"} s={46} />
         <div style={{ minWidth: 0 }}>
-          <div style={{ fontWeight: 900, fontSize: 18 }}>{activo ? `Avisos activados en ${aqui}` : estado === "bloqueado" ? "Los avisos están bloqueados" : `Recibe avisos en ${aqui}`}</div>
+          <div style={{ fontWeight: 740, fontSize: 18 }}>{activo ? `Avisos activados en ${aqui}` : estado === "bloqueado" ? "Los avisos están bloqueados" : `Recibe avisos en ${aqui}`}</div>
           <div style={{ fontSize: 14, color: "var(--muted)", marginTop: 2, lineHeight: 1.4 }}>{activo ? "Llegan aunque la app esté cerrada." : "Ventas, reservados y entradas al momento, aunque la app esté cerrada."}</div>
         </div>
       </div>
@@ -64,7 +64,7 @@ export function EsteMovil({ estado, onCambio, flash }) {
         <button type="button" disabled={busy} onClick={() => hacer(() => probar(), "Aviso de prueba enviado")} style={{ ...C.btnGhost, flex: 1, minHeight: 48 }}>{busy ? "Enviando…" : "Enviar una prueba"}</button>
         <button type="button" disabled={busy} onClick={async () => { if (await confirmar(`¿Quitar los avisos de ${aqui}? Puedes volver a activarlos cuando quieras.`)) hacer(desactivar, "Avisos quitados"); }} style={{ ...C.btnGhost, minHeight: 48, color: "var(--muted)" }}>Quitar</button>
       </div>}
-      {fallo && <div role="alert" style={{ marginTop: 12, fontSize: 14, fontWeight: 700, color: "var(--red)" }}>{fallo}</div>}
+      {fallo && <div role="alert" style={{ marginTop: 12, fontSize: 14, fontWeight: 640, color: "var(--red)" }}>{fallo}</div>}
     </section>
   );
 }
@@ -88,7 +88,7 @@ function EditarTipo({ t, ajustes, evento, activo, onGuardar, onCerrar, flash }) 
   const n = Math.round(parseImporte(cada)), mal = t.cada ? !(n > 0 && n < 1e7) : t.porcentajes ? !pcts.length : false;
   const nuevo = { on: a.on, ...(t.cada ? { cada: n } : {}), ...(t.porcentajes ? { porcentajes: [...pcts].sort((x, y) => x - y) } : {}), ...(titulo.trim() && titulo.trim() !== t.titulo ? { titulo: titulo.trim() } : {}), ...(texto.trim() !== t.texto ? { texto: texto.trim() } : {}) };
   const guardar = async (prueba) => { if (busy || mal) return; setBusy(true); const ok = await onGuardar({ ...nuevo, on: true }); if (ok && prueba) { try { await probar(t.k); flash?.("Prueba enviada con este mensaje"); } catch (e) { flash?.(e.message, "warn"); } } setBusy(false); if (ok) onCerrar(); };
-  const Chip = ({ on, children, onClick }) => <button type="button" aria-pressed={on} onClick={onClick} style={{ ...C.seg, minHeight: 46, padding: "0 16px", fontSize: 15, fontWeight: 800, cursor: "pointer", ...(on ? C.segOn : {}) }}>{children}</button>;
+  const Chip = ({ on, children, onClick }) => <button type="button" aria-pressed={on} onClick={onClick} style={{ ...C.seg, minHeight: 46, padding: "0 16px", fontSize: 15, fontWeight: 680, cursor: "pointer", ...(on ? C.segOn : {}) }}>{children}</button>;
   return (
     <Sheet title={t.nombre} onClose={onCerrar} footer={<div style={{ display: "flex", gap: 8 }}>
       {activo && <button type="button" disabled={busy || mal} onClick={() => guardar(true)} style={{ ...C.btnGhost, minHeight: 50 }}>Guardar y probar</button>}
@@ -135,7 +135,7 @@ function EditarRegla({ r, ev, events, onGuardar, onBorrar, onCerrar }) {
       <button type="button" disabled={!!falta || busy} onClick={guardar} style={{ ...C.btnPrimary, flex: 1, minHeight: 50, opacity: falta || busy ? .5 : 1 }}>{busy ? "Guardando…" : falta || "Guardar aviso"}</button></div>}>
       <Field l="¿Qué quieres vigilar?">
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>{METRICAS.map(x => { const on = x.k === f.metrica; return (
-          <button key={x.k} type="button" aria-pressed={on} onClick={() => set({ metrica: x.k, ...(x.k === "producto" && !f.evento_id ? { evento_id: ev?.id || null } : {}) })} style={{ display: "flex", alignItems: "center", gap: 9, minHeight: 54, padding: "8px 11px", borderRadius: 13, border: `2px solid ${on ? "var(--accent)" : "var(--line)"}`, background: "var(--surface2)", color: "var(--text)", font: "inherit", fontWeight: 700, fontSize: 14, textAlign: "left", cursor: "pointer" }}><Icon n={x.icono} s={19} c={on ? "var(--accent)" : "var(--muted)"} />{x.nombre}</button>); })}</div>
+          <button key={x.k} type="button" aria-pressed={on} onClick={() => set({ metrica: x.k, ...(x.k === "producto" && !f.evento_id ? { evento_id: ev?.id || null } : {}) })} style={{ display: "flex", alignItems: "center", gap: 9, minHeight: 54, padding: "8px 11px", borderRadius: 13, border: `2px solid ${on ? "var(--accent)" : "var(--line)"}`, background: "var(--surface2)", color: "var(--text)", font: "inherit", fontWeight: 640, fontSize: 14, textAlign: "left", cursor: "pointer" }}><Icon n={x.icono} s={19} c={on ? "var(--accent)" : "var(--muted)"} />{x.nombre}</button>); })}</div>
       </Field>
       <Field l="Evento"><select style={{ ...C.input, cursor: "pointer" }} value={f.evento_id || ""} onChange={e => set({ evento_id: e.target.value || null, punto_id: null, producto: "" })}>{f.metrica !== "producto" && <option value="">{f.metrica === "fecha" ? "Ninguno en concreto" : "Todos los eventos"}</option>}{events.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}</select></Field>
       {m.barra && puntos.length > 0 && <Field l="Barra"><select style={{ ...C.input, cursor: "pointer" }} value={f.punto_id || ""} onChange={e => set({ punto_id: e.target.value || null, producto: "" })}><option value="">Todas las barras</option>{puntos.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>}
@@ -178,7 +178,7 @@ export function AvisosPanel({ ev, events = [], flash }) {
   };
   const guardarRegla = async (x) => { const { id, ...resto } = x; const ok = await intenta(id ? supabase.from("ticket_avisos_reglas").update(resto).eq("id", id) : supabase.from("ticket_avisos_reglas").insert(resto)); if (ok) { flash?.(id ? "Aviso cambiado" : "Aviso creado"); await cargar(); } return ok; };
   const detalle = (t) => { const a = ajusteDe(d.ajustes, t.k); return t.cada ? `Cada ${t.unidad === "€" ? euros(a.cada) : `${miles(a.cada)} ${t.unidad}`}` : t.porcentajes ? `Al llegar al ${a.porcentajes.join(", ").replace(/, (\d+)$/, " y $1")} %` : t.sub; };
-  const Titulo = ({ children, sub }) => <div style={{ marginBottom: 6 }}><div style={{ fontWeight: 900, fontSize: 17 }}>{children}</div>{sub && <div style={{ fontSize: 13.5, color: "var(--muted)", marginTop: 2, lineHeight: 1.4 }}>{sub}</div>}</div>;
+  const Titulo = ({ children, sub }) => <div style={{ marginBottom: 6 }}><div style={{ fontWeight: 740, fontSize: 17 }}>{children}</div>{sub && <div style={{ fontSize: 13.5, color: "var(--muted)", marginTop: 2, lineHeight: 1.4 }}>{sub}</div>}</div>;
   const Fila = ({ icono, c, t, sub, onClick, on, onOn }) => (
     <div style={{ display: "flex", alignItems: "center", borderTop: "1px solid var(--line)" }}>
       <button type="button" onClick={onClick} style={{ ...C.listBtn, borderTop: "none", flex: 1, minWidth: 0, minHeight: 66, opacity: on ? 1 : .6 }}>
@@ -202,12 +202,12 @@ export function AvisosPanel({ ev, events = [], flash }) {
         </section>
         {d.moviles.length > 0 && <section style={C.panel}>
           <Titulo sub="Todos reciben los mismos avisos.">Dispositivos con avisos</Titulo>
-          {d.moviles.map(m => <div key={m.id} style={{ ...C.row, minHeight: 44 }}><span style={{ minWidth: 0 }}><b>{m.etiqueta}</b>{m.endpoint === esteMovil() && <span style={{ color: "var(--green)", fontWeight: 700, fontSize: 13.5 }}> · este</span>}<span style={{ display: "block", fontSize: 13, color: "var(--muted)" }}>Desde el {cuando(m.creado_en)}</span></span>
+          {d.moviles.map(m => <div key={m.id} style={{ ...C.row, minHeight: 44 }}><span style={{ minWidth: 0 }}><b>{m.etiqueta}</b>{m.endpoint === esteMovil() && <span style={{ color: "var(--green)", fontWeight: 640, fontSize: 13.5 }}> · este</span>}<span style={{ display: "block", fontSize: 13, color: "var(--muted)" }}>Desde el {cuando(m.creado_en)}</span></span>
             {m.endpoint !== esteMovil() && <button type="button" onClick={async () => { if (await confirmar(`¿Quitar los avisos de «${m.etiqueta}»?`) && await intenta(supabase.from("ticket_avisos_moviles").delete().eq("id", m.id))) cargar(); }} style={C.btnSm}>Quitar</button>}</div>)}
         </section>}
         {d.envios.length > 0 && <section style={C.panel}>
           <Titulo>Últimos avisos</Titulo>
-          {d.envios.slice(0, mas ? 20 : 5).map(x => <div key={x.id} style={{ padding: "10px 0", borderTop: "1px solid var(--line)" }}><div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}><b style={{ fontSize: 14.5, minWidth: 0, overflowWrap: "anywhere" }}>{x.titulo}</b><span style={{ fontSize: 13, color: "var(--muted)", whiteSpace: "nowrap" }}>{cuando(x.creado_en)}</span></div>{x.texto && <div style={{ fontSize: 13.5, color: "var(--muted)", marginTop: 1 }}>{x.texto}</div>}{x.moviles === 0 && <div style={{ fontSize: 13, color: "var(--amber)", fontWeight: 700, marginTop: 2 }}>No llegó a ningún dispositivo</div>}</div>)}
+          {d.envios.slice(0, mas ? 20 : 5).map(x => <div key={x.id} style={{ padding: "10px 0", borderTop: "1px solid var(--line)" }}><div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}><b style={{ fontSize: 14.5, minWidth: 0, overflowWrap: "anywhere" }}>{x.titulo}</b><span style={{ fontSize: 13, color: "var(--muted)", whiteSpace: "nowrap" }}>{cuando(x.creado_en)}</span></div>{x.texto && <div style={{ fontSize: 13.5, color: "var(--muted)", marginTop: 1 }}>{x.texto}</div>}{x.moviles === 0 && <div style={{ fontSize: 13, color: "var(--amber)", fontWeight: 640, marginTop: 2 }}>No llegó a ningún dispositivo</div>}</div>)}
           {!mas && d.envios.length > 5 && <button type="button" onClick={() => setMas(true)} style={{ ...C.btnSm, marginTop: 6 }}>Ver más</button>}
         </section>}
       </>}

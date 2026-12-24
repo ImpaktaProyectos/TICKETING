@@ -2,6 +2,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { confirmar } from "../confirmar";
 import { Capa } from "../Capa";
+import { vidrio, VIDRIO_CLARO, VIDRIO_OSCURO } from "../vidrio";
 
 // Siempre con separador de miles (1.380,00 €): más fácil de leer de un vistazo
 const FMT = (() => { try { return new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR", useGrouping: "always" }); } catch { return new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" }); } })();
@@ -25,20 +26,14 @@ export const Dot = ({ c }) => <span style={{ width: 10, height: 10, borderRadius
    fondo casi blanco, tarjetas blancas con sombra suave y el coral solo en lo activo. */
 export const TEMAS = {
   oscuro: {
-    "--bg": "#0b0c10", "--surface": "#14161d", "--surface2": "#1c1f29", "--line": "#2a2e3a", "--text": "#eceef5", "--muted": "#838aa0",
-    "--accent": "#ff5a3c", "--green": "#22d3a6", "--amber": "#ffb400", "--red": "#ff4d4d",
+    ...VIDRIO_OSCURO, "--accent": "#ff5a3c", "--green": "#22d3a6", "--amber": "#ffb400", "--red": "#ff4d4d",
     "--blue": "#60a5fa", "--wa": "#4ade80", "--teal": "#2dd4bf", "--rose": "#fb7185",
-    "--shadow": "none", "--overlay": "rgba(0,0,0,.72)",
-    "--hero": "#14161d",   // tarjetas lisas: el naranja queda solo para lo activo y los botones
-    "--head": "#14161d", colorScheme: "dark",
+    "--shadow": VIDRIO_OSCURO["--sombra"], "--overlay": "var(--velo)", "--hero": "var(--surface)", "--head": "var(--barra)", colorScheme: "dark",
   },
   claro: {
-    "--bg": "#f5f6f8", "--surface": "#ffffff", "--surface2": "#f4f5f7", "--line": "#e6e8eb", "--text": "#15171a", "--muted": "#6f747d",
-    "--accent": "#ff5a3c", "--green": "#0e9f75", "--amber": "#a16207", "--red": "#dc2626",
+    ...VIDRIO_CLARO, "--accent": "#ff5a3c", "--green": "#0b7f5e", "--amber": "#8f5606", "--red": "#dc2626",
     "--blue": "#2563eb", "--wa": "#15803d", "--teal": "#0f766e", "--rose": "#e11d48",
-    "--shadow": "0 1px 2px rgba(15,17,22,.04), 0 10px 28px -16px rgba(15,17,22,.14)", "--overlay": "rgba(21,23,26,.38)",
-    "--hero": "#ffffff",
-    "--head": "rgba(250,250,251,.9)", colorScheme: "light",
+    "--shadow": VIDRIO_CLARO["--sombra"], "--overlay": "var(--velo)", "--hero": "var(--surface)", "--head": "var(--barra)", colorScheme: "light",
   },
 };
 const K_TEMA = "tixfast_crm_tema";
@@ -53,39 +48,39 @@ export function useTema() {
 
 /* ===================== ESTILOS DEL CRM ===================== */
 export const C = {
-  btnPrimary: { display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8, background: "var(--accent)", color: "#fff", border: "none", borderRadius: 12, padding: "11px 18px", fontWeight: 900, fontSize: 14.5, cursor: "pointer", whiteSpace: "nowrap" },
-  btnGhost: { display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8, background: "var(--surface2)", color: "var(--text)", border: "1px solid var(--line)", borderRadius: 12, padding: "11px 16px", fontWeight: 800, fontSize: 14, cursor: "pointer", whiteSpace: "nowrap" },
-  btnSm: { display: "inline-flex", alignItems: "center", gap: 6, minHeight: 44, background: "var(--surface2)", color: "var(--text)", border: "1px solid var(--line)", borderRadius: 10, padding: "7px 11px", fontWeight: 800, fontSize: 12.5, cursor: "pointer", whiteSpace: "nowrap" },
+  btnPrimary: { display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8, background: "var(--accent)", color: "#fff", border: "none", borderRadius: 16, padding: "11px 18px", fontWeight: 740, fontSize: 14.5, cursor: "pointer", whiteSpace: "nowrap" },
+  btnGhost: { display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8, background: "var(--surface2)", color: "var(--text)", border: "1px solid var(--line)", borderRadius: 16, padding: "11px 16px", fontWeight: 680, fontSize: 14, cursor: "pointer", whiteSpace: "nowrap" },
+  btnSm: { display: "inline-flex", alignItems: "center", gap: 6, minHeight: 44, background: "var(--surface2)", color: "var(--text)", border: "1px solid var(--line)", borderRadius: 14, padding: "7px 11px", fontWeight: 680, fontSize: 12.5, cursor: "pointer", whiteSpace: "nowrap" },
   listBtn: { display: "flex", alignItems: "center", gap: 12, width: "100%", padding: "11px 4px", background: "transparent", border: "none", borderTop: "1px solid var(--line)", color: "var(--text)", cursor: "pointer", textAlign: "left", font: "inherit" },
-  miniSelect: { background: "var(--surface2)", color: "var(--text)", border: "1px solid var(--line)", borderRadius: 10, padding: "7px 28px 7px 10px", fontWeight: 800, fontSize: 12.5, outline: "none", cursor: "pointer", maxWidth: "100%" },
-  head: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, background: "var(--head)", backdropFilter: "saturate(1.6) blur(14px)", WebkitBackdropFilter: "saturate(1.6) blur(14px)", borderBottom: "1px solid var(--line)", color: "var(--text)", flexShrink: 0, paddingTop: "max(10px, env(safe-area-inset-top))" },
-  crmPill: { background: "rgba(255,90,60,.14)", color: "var(--accent)", fontWeight: 900, letterSpacing: 2, fontSize: 13, borderRadius: 8, padding: "4px 10px" },
-  headSelect: { flex: 1, minWidth: 0, background: "var(--surface2)", color: "var(--text)", border: "1px solid var(--line)", borderRadius: 10, padding: "9px 32px 9px 10px", fontWeight: 600, outline: "none", minHeight: 44, boxSizing: "border-box", fontSize: 16, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
-  backBtn: { flexShrink: 0, background: "var(--surface2)", color: "var(--text)", border: "1px solid var(--line)", borderRadius: 10, padding: "0 14px", minHeight: 44, minWidth: 44, boxSizing: "border-box", fontWeight: 600, fontSize: 14, cursor: "pointer" },
-  tabs: { display: "flex", gap: 4, background: "var(--surface)", borderBottom: "1px solid var(--line)", flexShrink: 0, overflowX: "auto" },
-  tab: { background: "transparent", border: "none", borderBottomWidth: 3, borderBottomStyle: "solid", borderBottomColor: "transparent", color: "var(--muted)", padding: "13px 14px 11px", fontWeight: 800, fontSize: 15, cursor: "pointer", whiteSpace: "nowrap" },
+  miniSelect: { background: "var(--surface2)", color: "var(--text)", border: "1px solid var(--line)", borderRadius: 13, padding: "7px 28px 7px 10px", fontWeight: 680, fontSize: 12.5, outline: "none", cursor: "pointer", maxWidth: "100%" },
+  head: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, background: "var(--head)", ...vidrio, borderBottom: "1px solid var(--line)", color: "var(--text)", flexShrink: 0, paddingTop: "max(10px, env(safe-area-inset-top))" },
+  crmPill: { background: "rgba(255,90,60,.14)", color: "var(--accent)", fontWeight: 740, letterSpacing: 2, fontSize: 13, borderRadius: 8, padding: "4px 10px" },
+  headSelect: { flex: 1, minWidth: 0, background: "var(--surface2)", color: "var(--text)", border: "1px solid var(--line)", borderRadius: 15, padding: "9px 32px 9px 10px", fontWeight: 600, outline: "none", minHeight: 44, boxSizing: "border-box", fontSize: 16, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
+  backBtn: { flexShrink: 0, background: "var(--surface2)", color: "var(--text)", border: "1px solid var(--line)", borderRadius: 15, padding: "0 14px", minHeight: 44, minWidth: 44, boxSizing: "border-box", fontWeight: 600, fontSize: 14, cursor: "pointer" },
+  tabs: { display: "flex", gap: 4, background: "transparent", borderBottom: "1px solid var(--line)", flexShrink: 0, overflowX: "auto" },
+  tab: { background: "transparent", border: "none", borderBottomWidth: 3, borderBottomStyle: "solid", borderBottomColor: "transparent", color: "var(--muted)", padding: "13px 14px 11px", fontWeight: 680, fontSize: 15, cursor: "pointer", whiteSpace: "nowrap" },
   tabOn: { color: "var(--text)", borderBottomColor: "var(--accent)" },
-  hero: { background: "var(--hero)", border: "1px solid var(--line)", borderRadius: 18, boxShadow: "var(--shadow)" },
-  label: { fontSize: 12, color: "var(--muted)", textTransform: "uppercase", letterSpacing: 1.2, fontWeight: 800, marginBottom: 6 },
-  tag: { display: "inline-flex", alignItems: "center", gap: 4, fontSize: 12.5, fontWeight: 700, border: "1px solid var(--line)", borderRadius: 20, padding: "4px 10px", background: "var(--surface2)" },
-  card: { background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 14, padding: 14, minWidth: 0, boxShadow: "var(--shadow)" },
-  panel: { background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 16, padding: 16, boxShadow: "var(--shadow)" },
+  hero: { background: "var(--hero)", border: "1px solid var(--line)", borderRadius: 26, boxShadow: "var(--sombra)" },
+  label: { fontSize: 12, color: "var(--muted)", fontWeight: 680, marginBottom: 6 },
+  tag: { display: "inline-flex", alignItems: "center", gap: 4, fontSize: 12.5, fontWeight: 640, border: "1px solid var(--line)", borderRadius: 20, padding: "4px 10px", background: "var(--surface2)" },
+  card: { background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 20, padding: 14, minWidth: 0, boxShadow: "var(--sombra)" },
+  panel: { background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 24, padding: 16, boxShadow: "var(--sombra)" },
   row: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "10px 0", borderTop: "1px solid var(--line)" },
   ingRow: { display: "flex", alignItems: "center", gap: 12, width: "100%", padding: "11px 8px", borderTop: "1px solid var(--line)", background: "transparent", border: "none", borderTopStyle: "solid", borderTopWidth: 1, borderTopColor: "var(--line)", color: "var(--text)", cursor: "pointer", borderRadius: 0 },
-  live: { fontSize: 12, color: "var(--green)", fontWeight: 800, marginLeft: 6 },
-  seg: { display: "inline-flex", alignItems: "center", gap: 6, background: "var(--surface2)", color: "var(--text)", border: "1px solid var(--line)", borderRadius: 20, padding: "0 12px", minHeight: 44, boxSizing: "border-box", fontWeight: 700, fontSize: 13, cursor: "pointer", whiteSpace: "nowrap" },
+  live: { fontSize: 12, color: "var(--green)", fontWeight: 680, marginLeft: 6 },
+  seg: { display: "inline-flex", alignItems: "center", gap: 6, background: "var(--surface2)", color: "var(--text)", border: "1px solid var(--line)", borderRadius: 20, padding: "0 12px", minHeight: 44, boxSizing: "border-box", fontWeight: 640, fontSize: 13, cursor: "pointer", whiteSpace: "nowrap" },
   segOn: { background: "var(--accent)", borderColor: "var(--accent)", color: "#fff" },
-  primary: { background: "var(--accent)", color: "#fff", border: "none", borderRadius: 12, padding: "12px 18px", fontWeight: 900, fontSize: 15, cursor: "pointer" },
-  ghost: { background: "var(--surface2)", color: "var(--text)", border: "1px solid var(--line)", borderRadius: 12, padding: "11px 16px", fontWeight: 700, cursor: "pointer" },
-  small: { background: "var(--surface2)", color: "var(--text)", border: "1px solid var(--line)", borderRadius: 8, padding: "6px 10px", fontSize: 12.5, fontWeight: 800, cursor: "pointer" },
-  input: { width: "100%", maxWidth: "100%", minWidth: 0, boxSizing: "border-box", background: "var(--surface2)", color: "var(--text)", border: "1px solid var(--line)", borderRadius: 10, padding: "11px 13px", minHeight: 44, fontSize: 16, outline: "none" },
-  empty: { textAlign: "center", padding: "22px 12px", color: "var(--muted)", border: "2px dashed var(--line)", borderRadius: 14, fontSize: 13.5 },
-  modalWrap: { position: "fixed", inset: 0, zIndex: 90, background: "var(--overlay)", backdropFilter: "blur(4px)", display: "flex", alignItems: "center", justifyContent: "center" },
-  modal: { width: "100%", maxWidth: 520, background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 22, padding: 20, paddingBottom: "calc(20px + env(safe-area-inset-bottom))", maxHeight: "92dvh", overflow: "auto", boxSizing: "border-box", alignSelf: "center", margin: "0 auto" },
-  toggleRow: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, fontSize: 14, fontWeight: 700 },
+  primary: { background: "var(--accent)", color: "#fff", border: "none", borderRadius: 16, padding: "12px 18px", fontWeight: 740, fontSize: 15, cursor: "pointer" },
+  ghost: { background: "var(--surface2)", color: "var(--text)", border: "1px solid var(--line)", borderRadius: 16, padding: "11px 16px", fontWeight: 640, cursor: "pointer" },
+  small: { background: "var(--surface2)", color: "var(--text)", border: "1px solid var(--line)", borderRadius: 12, padding: "6px 10px", fontSize: 12.5, fontWeight: 680, cursor: "pointer" },
+  input: { width: "100%", maxWidth: "100%", minWidth: 0, boxSizing: "border-box", background: "var(--surface2)", color: "var(--text)", border: "1px solid var(--line)", borderRadius: 14, padding: "11px 13px", minHeight: 44, fontSize: 16, outline: "none" },
+  empty: { textAlign: "center", padding: "22px 12px", color: "var(--muted)", border: "1.5px dashed var(--line)", borderRadius: 20, fontSize: 13.5 },
+  modalWrap: { position: "fixed", inset: 0, zIndex: 90, background: "var(--velo)", ...vidrio, display: "flex", alignItems: "center", justifyContent: "center" },
+  modal: { width: "100%", maxWidth: 520, background: "var(--hoja)", border: "1px solid var(--line)", borderRadius: 28, padding: 20, paddingBottom: "calc(20px + env(safe-area-inset-bottom))", maxHeight: "92dvh", overflow: "auto", boxSizing: "border-box", alignSelf: "center", margin: "0 auto", boxShadow: "var(--sombra-alta)" },
+  toggleRow: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, fontSize: 14, fontWeight: 640 },
   switch: { width: 44, height: 24, borderRadius: 20, border: "none", position: "relative", cursor: "pointer", flexShrink: 0, padding: 0 },
   knob: { position: "absolute", top: 2, left: 0, width: 20, height: 20, borderRadius: "50%", background: "#fff", transition: "transform .15s" },
-  check: { width: 28, height: 28, borderRadius: 8, border: "2px solid var(--line)", background: "var(--surface2)", color: "#fff", fontWeight: 900, flexShrink: 0, cursor: "pointer", display: "grid", placeItems: "center", padding: 0 },
+  check: { width: 28, height: 28, borderRadius: 10, border: "2px solid var(--line)", background: "var(--surface2)", color: "#fff", fontWeight: 740, flexShrink: 0, cursor: "pointer", display: "grid", placeItems: "center", padding: 0 },
   checkOn: { background: "var(--accent)", borderColor: "var(--accent)" },
 };
 
@@ -133,18 +128,18 @@ export const Tile = ({ n, c = "var(--accent)", s = 38, i }) => (
   <span style={{ width: s, height: s, borderRadius: Math.round(s * 0.3), background: `color-mix(in srgb, ${c} 16%, transparent)`, color: c, display: "grid", placeItems: "center", flexShrink: 0 }}><Icon n={n} s={i || Math.round(s * 0.5)} /></span>
 );
 export const Avatar = ({ nombre = "?", c, s = 26 }) => (
-  <span style={{ width: s, height: s, borderRadius: "50%", background: c || "var(--muted)", color: "#fff", fontWeight: 900, fontSize: Math.round(s * 0.42), display: "grid", placeItems: "center", flexShrink: 0, lineHeight: 1 }}>{String(nombre).trim().charAt(0).toUpperCase() || "?"}</span>
+  <span style={{ width: s, height: s, borderRadius: "50%", background: c || "var(--muted)", color: "#fff", fontWeight: 740, fontSize: Math.round(s * 0.42), display: "grid", placeItems: "center", flexShrink: 0, lineHeight: 1 }}>{String(nombre).trim().charAt(0).toUpperCase() || "?"}</span>
 );
 export const Badge = ({ children, c = "var(--muted)", solid }) => (
-  <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 12, fontWeight: 800, letterSpacing: .2, borderRadius: 6, padding: "2px 7px", whiteSpace: "nowrap", color: solid ? "#0b0c10" : c, background: solid ? c : `color-mix(in srgb, ${c} 14%, transparent)` }}>{children}</span>
+  <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 12, fontWeight: 680, letterSpacing: .2, borderRadius: 6, padding: "2px 7px", whiteSpace: "nowrap", color: solid ? "#0b0c10" : c, background: solid ? c : `color-mix(in srgb, ${c} 14%, transparent)` }}>{children}</span>
 );
 // Control segmentado (opciones excluyentes), igual en móvil y ordenador
 export function Seg({ opciones, valor, onChange, full, size = "md" }) {
   const pad = size === "sm" ? "7px 10px" : "10px 12px";
   return (
-    <div style={{ display: full ? "flex" : "inline-flex", gap: 4, padding: 4, borderRadius: 12, background: "var(--surface2)", border: "1px solid var(--line)", maxWidth: "100%", overflowX: "auto" }}>
+    <div style={{ display: full ? "flex" : "inline-flex", gap: 4, padding: 4, borderRadius: 18, background: "var(--surface2)", border: "1px solid var(--line)", maxWidth: "100%", overflowX: "auto" }}>
       {opciones.map(o => { const on = o.k === valor; return (
-        <button key={o.k} type="button" onClick={() => onChange(o.k)} style={{ flex: full ? 1 : "none", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 44, padding: pad, borderRadius: 9, border: "none", cursor: "pointer", fontWeight: 800, fontSize: size === "sm" ? 12.5 : 13.5, whiteSpace: "nowrap", background: on ? (o.c || "var(--accent)") : "transparent", color: on ? (o.ink || "#fff") : "var(--muted)", transition: "background .12s" }}>
+        <button key={o.k} type="button" onClick={() => onChange(o.k)} style={{ flex: full ? 1 : "none", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 44, padding: pad, borderRadius: 14, border: "none", cursor: "pointer", fontWeight: 680, fontSize: size === "sm" ? 12.5 : 13.5, whiteSpace: "nowrap", background: on ? (o.c || "var(--accent)") : "transparent", color: on ? (o.ink || "#fff") : "var(--muted)", transition: "background-color 180ms ease, color 180ms ease, transform 140ms cubic-bezier(.23,1,.32,1)" }}>
           {o.i && <Icon n={o.i} s={15} />}{o.t}
         </button>); })}
     </div>
@@ -155,7 +150,7 @@ export const Head = ({ i, t, sub, right, c }) => (
   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 12, flexWrap: "wrap" }}>
     <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
       {i && <Tile n={i} c={c} s={32} />}
-      <div style={{ minWidth: 0 }}><div style={{ fontWeight: 900, fontSize: 15.5 }}>{t}</div>{sub && <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 1 }}>{sub}</div>}</div>
+      <div style={{ minWidth: 0 }}><div style={{ fontWeight: 740, fontSize: 15.5 }}>{t}</div>{sub && <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 1 }}>{sub}</div>}</div>
     </div>
     {right}
   </div>
@@ -171,7 +166,7 @@ export function usePlegado(id, inicial = false) {
   return [p, toggle];
 }
 // Cabecera de sección lisa (opción A): sin degradado ni barra naranja; el color queda para lo activo
-const FRANJA = "var(--surface)";
+const FRANJA = "transparent";
 export function Seccion({ id, i, c, t, sub, total, totalColor, acciones, children, inicial = false, aviso }) {
   const [plegado, toggle] = usePlegado(id, inicial);
   const isMobile = useIsMobile();
@@ -181,7 +176,7 @@ export function Seccion({ id, i, c, t, sub, total, totalColor, acciones, childre
         <button type="button" onClick={toggle} aria-expanded={!plegado} style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 12, padding: isMobile ? "13px 12px 13px 16px" : "14px 16px 14px 20px", background: "transparent", border: "none", color: "var(--text)", cursor: "pointer", textAlign: "left", font: "inherit" }}>
           {i && <Tile n={i} c={c || "var(--accent)"} s={34} />}
           <span style={{ flex: 1, minWidth: 0 }}>
-            <span style={{ display: "block", fontWeight: 900, fontSize: 16.5, letterSpacing: "-.01em" }}>{t}</span>
+            <span style={{ display: "block", fontWeight: 740, fontSize: 16.5, letterSpacing: "-.01em" }}>{t}</span>
             {sub && !plegado && <span style={{ display: "block", fontSize: 12.5, color: "var(--muted)", marginTop: 2 }}>{sub}</span>}
           </span>
           {total != null && <b style={{ fontSize: isMobile ? 17 : 19, flexShrink: 0, color: totalColor || "var(--text)" }}>{total}</b>}
@@ -206,7 +201,7 @@ export function Grupo({ id, i, c, t, n, total, totalColor, children }) {
       <button type="button" onClick={toggle} aria-expanded={!plegado} style={{ width: "100%", display: "flex", alignItems: "center", gap: 9, padding: "9px 10px 9px 12px", borderRadius: 10, border: "none", cursor: "pointer", font: "inherit", textAlign: "left", color: "var(--text)", position: "relative", overflow: "hidden",
         background: "var(--surface2)" }}>
         {i && <span style={{ color: c || "var(--accent)", display: "flex" }}><Icon n={i} s={16} w={2.1} /></span>}
-        <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 900, textTransform: "uppercase", letterSpacing: .8, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t}{n != null && <span style={{ color: "var(--muted)", fontWeight: 700, letterSpacing: 0, textTransform: "none" }}> · {n}</span>}</span>
+        <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 740, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t}{n != null && <span style={{ color: "var(--muted)", fontWeight: 640, letterSpacing: 0, textTransform: "none" }}> · {n}</span>}</span>
         {total != null && <b style={{ fontSize: 14.5, flexShrink: 0, color: totalColor || "var(--text)" }}>{total}</b>}
         <span style={{ color: "var(--muted)", flexShrink: 0, transition: "transform .18s", transform: plegado ? "rotate(-90deg)" : "none" }}><Icon n="chev" s={17} w={2.2} /></span>
       </button>
@@ -217,7 +212,7 @@ export function Grupo({ id, i, c, t, n, total, totalColor, children }) {
 
 // Hoja/modal con pie fijo (el botón de guardar siempre a mano en el móvil)
 // Movimiento de las hojas: en el móvil suben desde abajo; en el ordenador aparecen. Sin desplazamientos si el equipo pide menos movimiento.
-const HOJA_CSS = `
+export const HOJA_CSS = `
 @keyframes hojaSube{from{transform:translateY(100%)}}
 @keyframes hojaEntra{from{opacity:0;transform:scale(.97)}}
 @keyframes hojaFondo{from{opacity:0}}
@@ -263,12 +258,12 @@ export function Sheet({ title, onClose, children, footer, libre }) {
   return (<Capa>
     <style>{HOJA_CSS}</style>
     <div className="hoja-fondo" style={C.modalWrap} onClick={cerrar}>
-      <div ref={hoja} className={isMobile ? "hoja movil" : "hoja"} role="dialog" aria-modal="true" aria-label={typeof title === "string" ? title : undefined} onClick={e => e.stopPropagation()} style={{ width: "100%", maxWidth: 540, background: "var(--surface)", border: "1px solid var(--line)", display: "flex", flexDirection: "column", boxSizing: "border-box",
-        ...(isMobile ? { borderRadius: "22px 22px 0 0", maxHeight: "94dvh", alignSelf: "flex-end" } : { borderRadius: 22, maxHeight: "90dvh", alignSelf: "center" }) }}>
+      <div ref={hoja} className={isMobile ? "hoja movil" : "hoja"} role="dialog" aria-modal="true" aria-label={typeof title === "string" ? title : undefined} onClick={e => e.stopPropagation()} style={{ width: "100%", maxWidth: 540, background: "var(--hoja)", border: "1px solid var(--line)", boxShadow: "var(--sombra-alta)", display: "flex", flexDirection: "column", boxSizing: "border-box",
+        ...(isMobile ? { borderRadius: "30px 30px 0 0", maxHeight: "94dvh", alignSelf: "flex-end" } : { borderRadius: 28, maxHeight: "90dvh", alignSelf: "center" }) }}>
         <div {...gesto} style={{ borderBottom: "1px solid var(--line)", padding: isMobile ? "8px 18px 12px" : "16px 18px 12px", ...(isMobile ? { touchAction: "none", userSelect: "none", WebkitUserSelect: "none" } : {}) }}>
-          {isMobile && <div aria-hidden="true" style={{ width: 40, height: 4, borderRadius: 4, background: "var(--line)", margin: "0 auto 6px" }} />}
+          {isMobile && <div aria-hidden="true" style={{ width: 40, height: 5, borderRadius: 5, background: "color-mix(in srgb, var(--text) 26%, transparent)", margin: "0 auto 6px" }} />}
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
-            <div style={{ fontWeight: 900, fontSize: 18, minWidth: 0 }}>{title}</div>
+            <div style={{ fontWeight: 740, fontSize: 18, minWidth: 0 }}>{title}</div>
             <button onClick={cerrar} aria-label="Cerrar" style={{ width: 44, height: 44, borderRadius: 10, border: "1px solid var(--line)", background: "var(--surface2)", color: "var(--text)", display: "grid", placeItems: "center", cursor: "pointer", flexShrink: 0 }}><Icon n="x" s={18} /></button>
           </div>
         </div>
@@ -292,7 +287,7 @@ export function IconGrid({ items, valor, onChange, cols }) {
         <button key={it.k} type="button" onClick={() => onChange(it.k)} aria-pressed={on} style={{ display: "flex", flexDirection: fila ? "row" : "column", alignItems: "center", gap: fila ? 8 : 6, padding: fila ? "7px 8px" : "10px 6px", minHeight: fila ? 46 : undefined, borderRadius: 12, cursor: "pointer", minWidth: 0,
           border: `2px solid ${on ? (it.c || "var(--accent)") : "var(--line)"}`, background: on ? `color-mix(in srgb, ${it.c || "var(--accent)"} 12%, var(--surface2))` : "var(--surface2)", color: "var(--text)" }}>
           <Tile n={it.i} c={it.c} s={fila ? 28 : 34} />
-          <span style={{ fontSize: fila ? 13 : 12, fontWeight: 800, lineHeight: 1.15, textAlign: fila ? "left" : "center", overflow: "hidden", textOverflow: "ellipsis", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", width: "100%" }}>{it.t || it.k}</span>
+          <span style={{ fontSize: fila ? 13 : 12, fontWeight: 680, lineHeight: 1.15, textAlign: fila ? "left" : "center", overflow: "hidden", textOverflow: "ellipsis", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", width: "100%" }}>{it.t || it.k}</span>
         </button>); })}
     </div>
   );
@@ -307,7 +302,7 @@ export function CategoriaDesplegable({ items, valor, onChange, abierto: inicial 
       <button type="button" onClick={() => setAbierto(a => !a)} aria-expanded={abierto} style={{ width: "100%", minHeight: 52, display: "flex", alignItems: "center", gap: 10, padding: "8px 12px", borderRadius: 12, border: "1px solid var(--line)", background: "var(--surface2)", color: "var(--text)", cursor: "pointer", font: "inherit", textAlign: "left" }}>
         {it && <Tile n={it.i} c={it.c} s={32} />}
         <b style={{ flex: 1, minWidth: 0, fontSize: 15.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{it ? it.t || it.k : "Elige una categoría"}</b>
-        <span style={{ fontSize: 13, color: "var(--muted)", fontWeight: 700 }}>{abierto ? "Cerrar" : "Cambiar"}</span>
+        <span style={{ fontSize: 13, color: "var(--muted)", fontWeight: 640 }}>{abierto ? "Cerrar" : "Cambiar"}</span>
         <span style={{ color: "var(--muted)", flexShrink: 0, transition: "transform .18s", transform: abierto ? "none" : "rotate(-90deg)" }}><Icon n="chev" s={18} w={2.2} /></span>
       </button>
       {abierto && <div style={{ marginTop: 8 }}><IconGrid items={items} valor={valor} onChange={(k) => { onChange(k); setAbierto(false); }} /></div>}
@@ -318,7 +313,7 @@ export function CategoriaDesplegable({ items, valor, onChange, abierto: inicial 
 export const MoneyInput = ({ value, onChange, big, autoFocus, color, placeholder = "0,00" }) => (
   <div style={{ position: "relative" }}>
     <input autoFocus={autoFocus} inputMode="decimal" value={value} onChange={e => onChange(e.target.value.replace(/[^\d.,]/g, "").slice(0, 12))} placeholder={placeholder}
-      style={{ ...C.input, fontSize: big ? 30 : 18, fontWeight: 900, textAlign: big ? "center" : "right", padding: big ? "12px 44px" : "11px 36px 11px 12px", color: color || "var(--text)" }} />
-    <span style={{ position: "absolute", right: 14, top: "50%", transform: "translateY(-50%)", fontSize: big ? 22 : 16, fontWeight: 900, color: "var(--muted)" }}>€</span>
+      style={{ ...C.input, fontSize: big ? 30 : 18, fontWeight: 740, textAlign: big ? "center" : "right", padding: big ? "12px 44px" : "11px 36px 11px 12px", color: color || "var(--text)" }} />
+    <span style={{ position: "absolute", right: 14, top: "50%", transform: "translateY(-50%)", fontSize: big ? 22 : 16, fontWeight: 740, color: "var(--muted)" }}>€</span>
   </div>
 );

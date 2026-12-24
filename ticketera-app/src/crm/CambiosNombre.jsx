@@ -26,7 +26,7 @@ export function CambiosNombre({ ev, f, setFicha, flash, isMobile }) {
         <Field l="Precio del cambio (0 = gratis)" mb={0}>
           <div style={{ position: "relative" }}>
             <input inputMode="decimal" value={precio} onChange={e => guardarPrecio(e.target.value)} style={{ ...C.input, paddingRight: 36 }} />
-            <span style={{ position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)", color: "var(--muted)", fontWeight: 700 }}>€</span>
+            <span style={{ position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)", color: "var(--muted)", fontWeight: 640 }}>€</span>
           </div>
         </Field>
         <Field l="Se puede cambiar hasta" mb={0}>
@@ -40,7 +40,7 @@ export function CambiosNombre({ ev, f, setFicha, flash, isMobile }) {
         {" "}Enlace para tus clientes: <button onClick={copiar} style={{ ...C.btnSm, minHeight: 36 }}>Copiar enlace</button>
       </div>}
       {hechos.length > 0 && <div style={{ marginTop: 14 }}>
-        <div style={{ fontWeight: 800, fontSize: 13, color: "var(--muted)", marginBottom: 4 }}>Cambios hechos ({hechos.length})</div>
+        <div style={{ fontWeight: 680, fontSize: 13, color: "var(--muted)", marginBottom: 4 }}>Cambios hechos ({hechos.length})</div>
         {hechos.slice(0, 30).map(c => (
           <div key={c.id} style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "7px 0", borderTop: "1px solid var(--line)", fontSize: 13.5 }}>
             <span style={{ minWidth: 0 }}>Nº {c.numero}{c.tramo ? ` · ${c.tramo}` : ""} · {c.anterior} → <b>{c.nuevo}</b></span>

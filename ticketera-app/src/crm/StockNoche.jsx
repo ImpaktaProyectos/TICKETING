@@ -49,11 +49,11 @@ export function CatalogoNoche({ ev, d, busy, run, isMobile, sala, guardarSala, i
   return (<>
     <section style={{ ...C.hero, padding: isMobile ? 16 : 22 }}>
       <div style={C.label}>Catálogo de la noche · {ev.name}</div>
-      <div style={{ fontSize: isMobile ? 34 : 44, fontWeight: 900, letterSpacing: "-.02em", lineHeight: 1.05, marginTop: 4 }}>{noche.length ? money(valor) : "Sin productos"}</div>
+      <div style={{ fontSize: isMobile ? 34 : 44, fontWeight: 740, letterSpacing: "-.02em", lineHeight: 1.05, marginTop: 4 }}>{noche.length ? money(valor) : "Sin productos"}</div>
       <div style={{ marginTop: 8 }}><Badge c="var(--accent)"><Icon n="lock" s={12} w={2.2} />Solo de esta fiesta</Badge></div>
       <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 6 }}>{noche.length ? `Stock inicial a precio de la noche, sin IVA · ${noche.length} ${noche.length === 1 ? "producto" : "productos"}` : "Pega lo que hay al empezar y pon los precios de esta fiesta."}</div>
       <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 4 }}>Este stock y estos precios son solo de <b style={{ color: "var(--text)" }}>{ev.name}</b>: no cambian los de otras fiestas.</div>
-      {sinPrecio.length > 0 && <div style={{ fontSize: 13, color: "var(--amber)", fontWeight: 800, marginTop: 6 }}>{sinPrecio.length} sin precio: sin él no se puede calcular lo consumido.</div>}
+      {sinPrecio.length > 0 && <div style={{ fontSize: 13, color: "var(--amber)", fontWeight: 680, marginTop: 6 }}>{sinPrecio.length} sin precio: sin él no se puede calcular lo consumido.</div>}
     </section>
 
     <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(3,minmax(0,1fr))", gap: 8 }}>
@@ -77,7 +77,7 @@ export function CatalogoNoche({ ev, d, busy, run, isMobile, sala, guardarSala, i
             </span>
           </span>
           {p?.precio != null
-            ? <button onClick={() => setPrecio(a)} aria-label={`Cambiar el precio de ${a.nombre}`} style={{ ...C.btnSm, fontWeight: 900, flexShrink: 0 }}>{pTxt(p.precio)}<Icon n="edit" s={14} c="var(--accent)" /></button>
+            ? <button onClick={() => setPrecio(a)} aria-label={`Cambiar el precio de ${a.nombre}`} style={{ ...C.btnSm, fontWeight: 740, flexShrink: 0 }}>{pTxt(p.precio)}<Icon n="edit" s={14} c="var(--accent)" /></button>
             : <button onClick={() => setPrecio(a)} style={{ ...C.btnSm, color: "var(--amber)", border: "1px solid var(--amber)", flexShrink: 0 }}><Icon n="plus" s={14} />Precio</button>}
         </div>); })}
     </section>
@@ -94,7 +94,7 @@ export const Accion = ({ i, c, t, sub, onClick, solid }) => (
   <button onClick={onClick} style={{ display: "flex", alignItems: "center", gap: 12, padding: "14px 16px", minHeight: 64, borderRadius: 16, cursor: "pointer", textAlign: "left", minWidth: 0,
     border: solid ? "none" : `1px solid color-mix(in srgb, ${c} 45%, var(--line))`, background: solid ? c : "var(--surface)", color: solid ? "#fff" : "var(--text)" }}>
     <span style={{ width: 40, height: 40, borderRadius: 12, display: "grid", placeItems: "center", flexShrink: 0, background: solid ? "rgba(255,255,255,.2)" : `color-mix(in srgb, ${c} 18%, transparent)`, color: solid ? "#fff" : c }}><Icon n={i} s={20} w={2.2} /></span>
-    <span style={{ minWidth: 0 }}><span style={{ display: "block", fontWeight: 900, fontSize: 15.5 }}>{t}</span><span style={{ display: "block", fontSize: 12.5, opacity: .85 }}>{sub}</span></span>
+    <span style={{ minWidth: 0 }}><span style={{ display: "block", fontWeight: 740, fontSize: 15.5 }}>{t}</span><span style={{ display: "block", fontSize: 12.5, opacity: .85 }}>{sub}</span></span>
   </button>
 );
 
@@ -189,10 +189,10 @@ export function PegarStock({ ev, d, busy, run, sala, guardarSala, onClose }) {
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
               <input inputMode="decimal" aria-label="Cantidad" value={f.cantidad == null ? "" : String(f.cantidad).replace(".", ",")} disabled={f.quitar}
                 onChange={e => { const q = e.target.value === "" ? null : parseImporte(e.target.value.replace(/[^\d.,]/g, "").slice(0, 7)); set(i, { cantidad: q, unidades: q != null ? Math.round(q * f.cajaDe * 1000) / 1000 : null }); }}
-                style={{ ...C.input, width: 72, minHeight: 44, textAlign: "right", fontWeight: 900, fontSize: 17, padding: "8px 10px" }} />
-              {f.cajas && <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 700 }}>cajas ×
+                style={{ ...C.input, width: 72, minHeight: 44, textAlign: "right", fontWeight: 740, fontSize: 17, padding: "8px 10px" }} />
+              {f.cajas && <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 640 }}>cajas ×
                 <input inputMode="numeric" aria-label="Unidades por caja" value={f.cajaDe} onChange={e => { const c = Math.max(1, Math.min(500, Number(e.target.value.replace(/\D/g, "")) || 1)); set(i, { cajaDe: c, unidades: f.cantidad != null ? Math.round(f.cantidad * c * 1000) / 1000 : null, confirmarCaja: false }); }}
-                  style={{ ...C.input, width: 58, minHeight: 44, textAlign: "center", fontWeight: 900, padding: "8px 6px", border: `1px solid ${f.confirmarCaja ? "var(--amber)" : "var(--line)"}` }} />
+                  style={{ ...C.input, width: 58, minHeight: 44, textAlign: "center", fontWeight: 740, padding: "8px 6px", border: `1px solid ${f.confirmarCaja ? "var(--amber)" : "var(--line)"}` }} />
                 = <b>{f.unidades != null ? num(f.unidades) : "—"}</b></span>}
               <button disabled={f.quitar} onClick={() => setElegir(i)} style={{ flex: "1 1 180px", minWidth: 0, minHeight: 44, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "6px 10px", borderRadius: 12, cursor: "pointer", textAlign: "left",
                 border: `1px solid ${f.confianza === "alta" ? "var(--line)" : "var(--amber)"}`, background: "var(--surface2)", color: "var(--text)" }}>
@@ -201,9 +201,9 @@ export function PegarStock({ ev, d, busy, run, sala, guardarSala, onClose }) {
               </button>
               <button onClick={() => set(i, { quitar: !f.quitar })} aria-label={f.quitar ? "Volver a incluir" : "Quitar"} style={{ ...C.btnSm, width: 44, justifyContent: "center", padding: 0 }}><Icon n={f.quitar ? "refresh" : "x"} s={16} /></button>
             </div>
-            {f.confirmarCaja && !f.quitar && <div style={{ fontSize: 12, color: "var(--amber)", fontWeight: 700, marginTop: 4 }}>Comprueba cuántas trae cada caja.</div>}
+            {f.confirmarCaja && !f.quitar && <div style={{ fontSize: 12, color: "var(--amber)", fontWeight: 640, marginTop: 4 }}>Comprueba cuántas trae cada caja.</div>}
             {f.precio != null && !f.quitar && <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 4 }}>Precio: {pTxt(f.precio)}</div>}
-            {!(f.cantidad > 0) && !f.quitar && <div style={{ fontSize: 12, color: "var(--amber)", fontWeight: 700, marginTop: 4 }}>Falta la cantidad.</div>}
+            {!(f.cantidad > 0) && !f.quitar && <div style={{ fontSize: 12, color: "var(--amber)", fontWeight: 640, marginTop: 4 }}>Falta la cantidad.</div>}
           </div>))}
       </>)}
       {elegir != null && <ElegirProducto texto={filas[elegir].nombre} noche={noche} onClose={() => setElegir(null)} onElegir={(p) => {
@@ -289,7 +289,7 @@ export function ImportarPrecios({ modo, ev, d, busy, run, sala, guardarSala, onC
       </>)}
       {estado === "leyendo" && <div style={{ padding: 30, textAlign: "center", color: "var(--muted)" }}>Leyendo {archivo}…</div>}
       {estado === "error" && (<>
-        <div style={{ ...C.panel, borderColor: "var(--amber)", color: "var(--amber)", fontWeight: 700, display: "flex", gap: 8, alignItems: "flex-start" }}><Icon n="alert" s={18} />{error}</div>
+        <div style={{ ...C.panel, borderColor: "var(--amber)", color: "var(--amber)", fontWeight: 640, display: "flex", gap: 8, alignItems: "flex-start" }}><Icon n="alert" s={18} />{error}</div>
         <button onClick={() => setEstado(modo === "pegar" ? "pegar" : "elegir")} style={{ ...C.btnGhost, width: "100%", minHeight: 48, marginTop: 10 }}>Probar otra vez</button>
       </>)}
       {estado === "pegar" && (<>
@@ -303,7 +303,7 @@ export function ImportarPrecios({ modo, ev, d, busy, run, sala, guardarSala, onC
           <div key={i} style={{ padding: "10px 0", borderBottom: "1px solid var(--line)", opacity: l.destino === "ignorar" ? .55 : 1 }}>
             <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center" }}>
               <span style={{ minWidth: 0 }}><b style={{ display: "block", fontSize: 13.5 }}>{l.nombre}</b><span style={{ fontSize: 12, color: "var(--muted)" }}>{l.ref ? `Ref. ${l.ref} · ` : ""}{l.cajaDe > 1 ? `caja de ${l.cajaDe} → ${base != null ? pTxt(base) : "—"} la unidad` : base != null && conIva ? `${pTxt(base)} sin IVA` : ""}</span>
-                {l.cajaDe > 1 && <button type="button" onClick={() => set(i, { cajaDe: 1 })} style={{ display: "block", minHeight: 44, padding: "0 2px", background: "none", border: "none", color: "var(--accent)", fontWeight: 700, fontSize: 12.5, fontFamily: "inherit", cursor: "pointer", textAlign: "left" }}>Es precio por unidad, no dividir</button>}</span>
+                {l.cajaDe > 1 && <button type="button" onClick={() => set(i, { cajaDe: 1 })} style={{ display: "block", minHeight: 44, padding: "0 2px", background: "none", border: "none", color: "var(--accent)", fontWeight: 640, fontSize: 12.5, fontFamily: "inherit", cursor: "pointer", textAlign: "left" }}>Es precio por unidad, no dividir</button>}</span>
               <span style={{ width: 104, flexShrink: 0 }}><MoneyInput value={l.precioTxt} onChange={(v) => set(i, { precioTxt: v, precio: parseImporte(v) })} /></span>
             </div>
             <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 6 }}>
@@ -317,7 +317,7 @@ export function ImportarPrecios({ modo, ev, d, busy, run, sala, guardarSala, onC
               {!l.tocado && <Conf k={l.destino === "ignorar" && l.confianza === "fuera" ? "fuera" : l.confianza} />}
             </div>
           </div>); })}
-        {repetidos.length > 0 && <div style={{ fontSize: 12.5, color: "var(--red)", fontWeight: 700, marginTop: 8 }}>Hay productos elegidos en dos líneas: deja solo una.</div>}
+        {repetidos.length > 0 && <div style={{ fontSize: 12.5, color: "var(--red)", fontWeight: 640, marginTop: 8 }}>Hay productos elegidos en dos líneas: deja solo una.</div>}
       </>)}
     </Sheet>
   );
@@ -385,7 +385,7 @@ export function PegarNoche({ modo, ev, d, busy, run, sala, guardarSala, onClose 
       footer={filas
         ? <div style={{ display: "flex", gap: 8 }}><button onClick={() => setFilas(null)} style={{ ...C.btnGhost, minHeight: 52 }}>Editar texto</button><button disabled={!n || busy || (final && sellado)} onClick={guardar} style={{ ...C.btnPrimary, flex: 1, minHeight: 52, fontSize: 16, opacity: n && !busy && !(final && sellado) ? 1 : .45 }}>{busy ? "Guardando…" : final ? `Guardar ${n} ${n === 1 ? "bebida" : "bebidas"}` : `Reponer ${n} ${n === 1 ? "línea" : "líneas"}`}</button></div>
         : <button disabled={!texto.trim()} onClick={leer} style={{ ...C.btnPrimary, width: "100%", minHeight: 52, fontSize: 16, opacity: texto.trim() ? 1 : .45 }}><Icon n="search" s={18} />Leer el mensaje</button>}>
-      {final && sellado && <div style={{ ...C.panel, borderColor: "var(--amber)", color: "var(--amber)", fontWeight: 700, marginBottom: 10 }}>El recuento está sellado. Reábrelo en «Recuento final» para cambiarlo.</div>}
+      {final && sellado && <div style={{ ...C.panel, borderColor: "var(--amber)", color: "var(--amber)", fontWeight: 640, marginBottom: 10 }}>El recuento está sellado. Reábrelo en «Recuento final» para cambiarlo.</div>}
       {!filas ? (<>
         <div style={{ fontSize: 13.5, color: "var(--muted)", marginBottom: 10, lineHeight: 1.5 }}>{final
           ? <>Pega el mensaje con lo que queda, tal cual: «3 negrita, 2,5 jagger, 12 cocas pequeñas». Si escribís cada barra por separado, se suman. Las botellas abiertas con decimales: 0,5 es media.</>
@@ -400,7 +400,7 @@ export function PegarNoche({ modo, ev, d, busy, run, sala, guardarSala, onClose 
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <input inputMode="decimal" aria-label="Cantidad" value={f.cantidad == null ? "" : String(f.cantidad).replace(".", ",")} disabled={f.quitar}
                 onChange={ev2 => { const q = ev2.target.value === "" ? null : parseImporte(ev2.target.value.replace(/[^\d.,]/g, "").slice(0, 7)); set(i, { cantidad: q, unidades: q != null ? Math.round(q * f.cajaDe * 1000) / 1000 : null }); }}
-                style={{ ...C.input, width: 70, minHeight: 44, textAlign: "right", fontWeight: 900, fontSize: 17, padding: "8px 10px", flexShrink: 0 }} />
+                style={{ ...C.input, width: 70, minHeight: 44, textAlign: "right", fontWeight: 740, fontSize: 17, padding: "8px 10px", flexShrink: 0 }} />
               <button disabled={f.quitar} onClick={() => setElegir(i)} style={{ flex: 1, minWidth: 0, minHeight: 44, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "6px 10px", borderRadius: 12, cursor: "pointer", textAlign: "left",
                 border: `1px solid ${f.confianza === "alta" && !duda ? "var(--line)" : "var(--amber)"}`, background: "var(--surface2)", color: "var(--text)" }}>
                 <b style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{duda ? "¿Cuál es?" : a.nombre}</b>
@@ -409,11 +409,11 @@ export function PegarNoche({ modo, ev, d, busy, run, sala, guardarSala, onClose 
               <button onClick={() => set(i, { quitar: !f.quitar })} aria-label={f.quitar ? "Volver a incluir" : "Quitar esta línea"} style={{ ...C.btnSm, width: 44, justifyContent: "center", padding: 0, flexShrink: 0 }}><Icon n={f.quitar ? "refresh" : "x"} s={16} /></button>
             </div>
             {!f.quitar && duda && f.candidatos?.length > 0 && <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6 }}>{f.candidatos.slice(0, 6).map(c => <button key={c.id} onClick={() => elegirArt(i, c)} style={{ ...C.btnSm, minHeight: 44 }}>{c.nombre}</button>)}</div>}
-            {!f.quitar && f.cajas && <div style={{ fontSize: 12, color: f.confirmarCaja ? "var(--amber)" : "var(--muted)", fontWeight: 700, marginTop: 4 }}>{f.cantidad} {f.cantidad === 1 ? "caja" : "cajas"} × {f.cajaDe} = {f.unidades != null ? num(f.unidades) : "—"}{f.confirmarCaja ? " · comprueba cuántas trae cada caja" : ""}</div>}
+            {!f.quitar && f.cajas && <div style={{ fontSize: 12, color: f.confirmarCaja ? "var(--amber)" : "var(--muted)", fontWeight: 640, marginTop: 4 }}>{f.cantidad} {f.cantidad === 1 ? "caja" : "cajas"} × {f.cajaDe} = {f.unidades != null ? num(f.unidades) : "—"}{f.confirmarCaja ? " · comprueba cuántas trae cada caja" : ""}</div>}
             {!f.quitar && a && !final && <div style={{ fontSize: 12.5, marginTop: 4, color: "var(--muted)" }}>Stock inicial <b style={{ color: "var(--text)" }}>{num(e?.inicial || 0)}</b>{e?.repuesto ? <> + repuesto <b style={{ color: "var(--text)" }}>{num(e.repuesto)}</b></> : ""} + ahora <b style={{ color: "#14b8a6" }}>{f.unidades != null ? num(f.unidades) : "—"}</b> = <b style={{ color: "var(--text)" }}>{num((e?.total || 0) + (f.unidades || 0))} {uniTxt(a.unidad, 2)}</b></div>}
             {!f.quitar && a && final && <div style={{ fontSize: 12.5, marginTop: 4, color: "var(--muted)" }}>{l ? <>Ya contado <b style={{ color: "var(--text)" }}>{num(l.total)}</b> · {sumar ? "se suma" : "se sustituye"}</> : "Sin contar todavía"}</div>}
-            {!f.quitar && a && f.fueraNoche && <div style={{ fontSize: 12, color: "var(--amber)", fontWeight: 700, marginTop: 4 }}>No estaba en el stock de esta noche: comprueba que es esta bebida.</div>}
-            {!f.quitar && f.unidades == null && <div style={{ fontSize: 12, color: "var(--amber)", fontWeight: 700, marginTop: 4 }}>Falta la cantidad.</div>}
+            {!f.quitar && a && f.fueraNoche && <div style={{ fontSize: 12, color: "var(--amber)", fontWeight: 640, marginTop: 4 }}>No estaba en el stock de esta noche: comprueba que es esta bebida.</div>}
+            {!f.quitar && f.unidades == null && <div style={{ fontSize: 12, color: "var(--amber)", fontWeight: 640, marginTop: 4 }}>Falta la cantidad.</div>}
           </div>); })}
         {final && porArt.some(x => x.lineas.length > 1) && <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 8 }}>Se suman: {porArt.filter(x => x.lineas.length > 1).map(x => `${x.nombre} (${x.lineas.map(f => num(f.unidades)).join(" + ")} = ${num(x.unidades)})`).join(" · ")}</div>}
       </>)}
@@ -465,7 +465,7 @@ export function BebidasRepetidas({ d, busy, run, ajustes, onGuardarAjustes }) {
       <Head i="alert" c="var(--amber)" t={repetidas.length === 1 ? "Hay una bebida repetida" : `Hay ${repetidas.length} bebidas repetidas`} sub="Mismo producto, mismo tamaño y mismo envase: deberían ser una sola" />
       {repetidas.map(g => (
         <div key={g.map(a => a.id).join()} style={{ display: "flex", gap: 10, alignItems: "center", padding: "10px 0", borderTop: "1px solid var(--line)" }}>
-          <span style={{ flex: 1, minWidth: 0, fontSize: 13.5 }}>{g.map((a, i) => <b key={a.id} style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: i ? 600 : 800 }}>{a.nombre}{formato(a) ? <span style={{ fontWeight: 500, color: "var(--muted)" }}> · {formato(a)}</span> : null}</b>)}</span>
+          <span style={{ flex: 1, minWidth: 0, fontSize: 13.5 }}>{g.map((a, i) => <b key={a.id} style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: i ? 600 : 680 }}>{a.nombre}{formato(a) ? <span style={{ fontWeight: 500, color: "var(--muted)" }}> · {formato(a)}</span> : null}</b>)}</span>
           <button disabled={busy} onClick={() => setUnir(g)} style={{ ...C.btnPrimary, minHeight: 44, flexShrink: 0 }}>Unir</button>
         </div>))}
     </section>

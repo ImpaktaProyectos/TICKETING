@@ -17,11 +17,11 @@ import { Icono as IcoUI, enTexto as ikUI } from "../iconos";
 const COLORES = ["#ff5a3c", "#a855f7", "#3b82f6", "#22d3a6", "#ffb400", "#ec4899", "#14b8a6", "#f97316"];
 const K = {
   panel: { background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 16, padding: 14, boxSizing: "border-box" },
-  btn: { minHeight: 44, padding: "0 14px", borderRadius: 12, border: "1px solid var(--line)", background: "var(--surface2)", color: "var(--text)", fontWeight: 800, fontSize: 14, cursor: "pointer" },
-  prim: { minHeight: 50, padding: "0 16px", borderRadius: 14, border: "none", background: "var(--accent)", color: "#fff", fontWeight: 900, fontSize: 15.5, cursor: "pointer" },
+  btn: { minHeight: 44, padding: "0 14px", borderRadius: 12, border: "1px solid var(--line)", background: "var(--surface2)", color: "var(--text)", fontWeight: 680, fontSize: 14, cursor: "pointer" },
+  prim: { minHeight: 50, padding: "0 16px", borderRadius: 14, border: "none", background: "var(--accent)", color: "#fff", fontWeight: 740, fontSize: 15.5, cursor: "pointer" },
   input: { width: "100%", boxSizing: "border-box", minHeight: 46, padding: "0 12px", borderRadius: 12, border: "1px solid var(--line)", background: "var(--surface2)", color: "var(--text)", fontSize: 16, font: "inherit" },
-  lbl: { display: "block", fontSize: 12, fontWeight: 800, color: "var(--muted)", textTransform: "uppercase", letterSpacing: .7, margin: "14px 0 6px" },
-  badge: (c) => ({ display: "inline-block", fontSize: 11.5, fontWeight: 900, color: c, border: `1px solid ${c}`, borderRadius: 999, padding: "2px 8px", whiteSpace: "nowrap" }),
+  lbl: { display: "block", fontSize: 12, fontWeight: 680, color: "var(--muted)", margin: "14px 0 6px" },
+  badge: (c) => ({ display: "inline-block", fontSize: 11.5, fontWeight: 740, color: c, border: `1px solid ${c}`, borderRadius: 999, padding: "2px 8px", whiteSpace: "nowrap" }),
   hojaWrap: { position: "fixed", inset: 0, zIndex: 170, background: "rgba(0,0,0,.6)", display: "grid", placeItems: "end center" },
   hoja: { width: "100%", maxWidth: 620, maxHeight: "94dvh", display: "flex", flexDirection: "column", background: "var(--surface)", border: "1px solid var(--line)", borderRadius: "22px 22px 0 0", boxSizing: "border-box" },
 };
@@ -127,7 +127,7 @@ function EditorPuesto({ ev, puesto, consumiciones, flash, onCerrar }) {
     <div style={K.hojaWrap} onClick={() => !busy && onCerrar(false)}>
       <div role="dialog" aria-modal="true" aria-label={nuevo ? "Nuevo puesto" : `Editar ${puesto.nombre}`} onClick={e => e.stopPropagation()} style={K.hoja}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "14px 16px 10px", borderBottom: "1px solid var(--line)" }}>
-          <div style={{ flex: 1, fontWeight: 900, fontSize: 18 }}>{nuevo ? "Nuevo puesto" : puesto.nombre}</div>
+          <div style={{ flex: 1, fontWeight: 740, fontSize: 18 }}>{nuevo ? "Nuevo puesto" : puesto.nombre}</div>
           <button onClick={() => onCerrar(false)} disabled={busy} style={K.btn} aria-label="Cerrar">✕</button>
         </div>
         <div data-scroll style={{ flex: 1, overflow: "auto", overscrollBehavior: "contain", padding: "4px 16px 16px" }}>
@@ -177,7 +177,7 @@ function EditorPuesto({ ev, puesto, consumiciones, flash, onCerrar }) {
           {!nuevo && <button type="button" disabled={busy} onClick={borrar} style={{ ...K.btn, width: "100%", marginTop: 14, color: "var(--red)" }}>{puesto.canjes ? "Desactivar puesto" : "Borrar puesto"}</button>}
         </div>
         <div style={{ borderTop: "1px solid var(--line)", padding: "10px 16px calc(12px + env(safe-area-inset-bottom))" }}>
-          {errores.length > 0 && <div role="alert" style={{ color: "var(--red)", fontSize: 13.5, fontWeight: 700, marginBottom: 8 }}>{errores.map((x, i) => <div key={i}>{x}</div>)}</div>}
+          {errores.length > 0 && <div role="alert" style={{ color: "var(--red)", fontSize: 13.5, fontWeight: 640, marginBottom: 8 }}>{errores.map((x, i) => <div key={i}>{x}</div>)}</div>}
           <button onClick={guardar} disabled={busy} style={{ ...K.prim, width: "100%", opacity: busy ? .5 : 1 }}>{busy ? "Guardando…" : nuevo ? "Añadir puesto" : "Guardar"}</button>
         </div>
       </div>
@@ -200,7 +200,7 @@ function HojaActivar({ puesto, codigo, caduca_en, minutos, ev, onOtro, onCerrar 
     <div style={K.hojaWrap} onClick={onCerrar}>
       <div role="dialog" aria-modal="true" aria-label={`Activar un móvil de ${puesto.nombre}`} onClick={e => e.stopPropagation()} style={K.hoja}>
         <div style={{ padding: "14px 16px 10px", borderBottom: "1px solid var(--line)", display: "flex", gap: 10, alignItems: "center" }}>
-          <div style={{ flex: 1 }}><div style={{ fontWeight: 900, fontSize: 18 }}>{enlace ? "Enlace de activación" : "Activar un móvil"} · {puesto.nombre}</div>
+          <div style={{ flex: 1 }}><div style={{ fontWeight: 740, fontSize: 18 }}>{enlace ? "Enlace de activación" : "Activar un móvil"} · {puesto.nombre}</div>
             <div style={{ fontSize: 13, color: "var(--muted)" }}>{enlace ? "Envíalo al puesto: lo abre en su móvil y entra." : "Que lo escaneen con la cámara del móvil o tablet del puesto."} {puesto.tiene_pin ? "Entra directo." : "La primera vez creará su PIN."}</div></div>
           <button onClick={onCerrar} style={K.btn} aria-label="Cerrar">✕</button>
         </div>
@@ -212,9 +212,9 @@ function HojaActivar({ puesto, codigo, caduca_en, minutos, ev, onOtro, onCerrar 
               <a href={wa} target="_blank" rel="noopener noreferrer" style={{ ...K.prim, display: "grid", placeItems: "center", textDecoration: "none" }}>Enviar por WhatsApp</a>
               <button onClick={copiar} style={K.btn}>{copiado ? "✓ Copiado" : "Copiar enlace"}</button>
             </div>}
-            <div style={{ fontSize: 15, fontWeight: 800, marginTop: 12 }}>Vale una sola vez · caduca en {tiempo}</div>
+            <div style={{ fontSize: 15, fontWeight: 680, marginTop: 12 }}>Vale una sola vez · caduca en {tiempo}</div>
             <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 6, lineHeight: 1.45 }}>El móvil queda vinculado todo el evento y pide el PIN del puesto cada 12 horas. Para otro móvil, genera otro {enlace ? "enlace" : "QR"}.</div>
-          </> : <div style={{ fontSize: 15, color: "var(--amber)", fontWeight: 800, padding: "30px 0" }}>Ha caducado. Genera otro.</div>}
+          </> : <div style={{ fontSize: 15, color: "var(--amber)", fontWeight: 680, padding: "30px 0" }}>Ha caducado. Genera otro.</div>}
         </div>
         <div style={{ borderTop: "1px solid var(--line)", padding: "10px 16px calc(12px + env(safe-area-inset-bottom))", display: "flex", gap: 8 }}>
           <button onClick={onOtro} style={{ ...K.btn, flex: 1 }}>{enlace ? "Otro enlace" : "Otro QR"} (otro móvil)</button>

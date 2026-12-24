@@ -18,10 +18,10 @@ const fecha = (d) => { try { return new Date(d + "T12:00").toLocaleDateString("e
 const K = {
   wrap: { position: "fixed", inset: 0, zIndex: 130, background: "rgba(0,0,0,.6)", display: "grid", placeItems: "center", padding: 12 },
   card: { width: "100%", maxWidth: 520, maxHeight: "94dvh", overflow: "auto", background: "var(--surface)", color: "var(--text)", border: "1px solid var(--line)", borderRadius: 20, padding: 18, boxSizing: "border-box" },
-  label: { display: "block", fontSize: 12, color: "var(--muted)", fontWeight: 800, textTransform: "uppercase", letterSpacing: .8, margin: "14px 0 6px" },
+  label: { display: "block", fontSize: 12, color: "var(--muted)", fontWeight: 680, margin: "14px 0 6px" },
   input: { width: "100%", boxSizing: "border-box", padding: "12px 13px", borderRadius: 12, border: "1px solid var(--line)", background: "var(--surface2)", color: "var(--text)", fontSize: 16, font: "inherit" },
   check: (on) => ({ display: "flex", alignItems: "flex-start", gap: 10, padding: "11px 12px", borderRadius: 12, border: `1px solid ${on ? "var(--accent)" : "var(--line)"}`, background: on ? "color-mix(in srgb, var(--accent) 10%, transparent)" : "var(--surface2)", cursor: "pointer", marginBottom: 6 }),
-  btn: { minHeight: 52, borderRadius: 14, border: "none", fontWeight: 900, fontSize: 16, cursor: "pointer" },
+  btn: { minHeight: 52, borderRadius: 14, border: "none", fontWeight: 740, fontSize: 16, cursor: "pointer" },
 };
 
 export function NuevoEvento({ events, ev, flash, onCreado, onCerrar }) {
@@ -66,11 +66,11 @@ export function NuevoEvento({ events, ev, flash, onCreado, onCerrar }) {
     <div style={K.wrap} onClick={() => !busy && onCerrar()}>
       <div role="dialog" aria-modal="true" aria-label="Nuevo evento" style={K.card} onClick={e => e.stopPropagation()}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <div style={{ flex: 1, fontWeight: 900, fontSize: 20 }}><IcoUI n="mas" s={16} style={ikUI} />Nuevo evento</div>
+          <div style={{ flex: 1, fontWeight: 740, fontSize: 20 }}><IcoUI n="mas" s={16} style={ikUI} />Nuevo evento</div>
           <button onClick={onCerrar} disabled={busy} aria-label="Cerrar" style={{ width: 42, height: 42, borderRadius: 12, border: "1px solid var(--line)", background: "var(--surface2)", color: "var(--text)", fontSize: 18, cursor: "pointer" }}>✕</button>
         </div>
         <label style={K.label} htmlFor="ne-nombre">Nombre</label>
-        <input id="ne-nombre" value={x.nombre} autoFocus maxLength={80} onChange={e => set("nombre", e.target.value)} placeholder="Ej.: AULA 69 - NAVIDAD" style={{ ...K.input, fontWeight: 800, textTransform: "uppercase" }} />
+        <input id="ne-nombre" value={x.nombre} autoFocus maxLength={80} onChange={e => set("nombre", e.target.value)} placeholder="Ej.: AULA 69 - NAVIDAD" style={{ ...K.input, fontWeight: 680, textTransform: "uppercase" }} />
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 8 }}>
           <div><label style={K.label} htmlFor="ne-ini">Empieza</label><input id="ne-ini" type="datetime-local" value={x.inicio} onChange={e => set("inicio", e.target.value)} style={K.input} /></div>
           <div><label style={K.label} htmlFor="ne-fin">Termina (opcional)</label><input id="ne-fin" type="datetime-local" value={x.fin} onChange={e => set("fin", e.target.value)} style={K.input} /></div>
@@ -98,7 +98,7 @@ export function NuevoEvento({ events, ev, flash, onCreado, onCerrar }) {
           {!sinOnline && <label style={K.check(x.online)}><input type="checkbox" checked={x.online} onChange={e => set("online", e.target.checked)} style={{ marginTop: 3 }} /><span><b>Tarifas de entradas online</b><span style={{ display: "block", fontSize: 12.5, color: "var(--muted)" }}>Ficha y tramos de precio, en borrador (si el evento tenía venta online)</span></span></label>}
           <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 4 }}>No se copian ventas, cierres, ingresos ni gastos: cada fiesta empieza con sus cuentas a cero.</div>
         </div>}
-        {avisoLimite && <div style={{ marginTop: 14, padding: "11px 12px", borderRadius: 12, border: "1px solid var(--amber)", color: "var(--amber)", fontSize: 13.5, fontWeight: 700 }}><IcoUI n="candado" s={16} style={ikUI} />{avisoLimite}</div>}
+        {avisoLimite && <div style={{ marginTop: 14, padding: "11px 12px", borderRadius: 12, border: "1px solid var(--amber)", color: "var(--amber)", fontSize: 13.5, fontWeight: 640 }}><IcoUI n="candado" s={16} style={ikUI} />{avisoLimite}</div>}
         <button onClick={crear} disabled={!listo || busy || !!avisoLimite} style={{ ...K.btn, width: "100%", marginTop: 16, background: "var(--accent)", color: "#fff", opacity: listo && !busy && !avisoLimite ? 1 : .45 }}>{avisoLimite ? "Límite del plan alcanzado" : busy ? "Creando…" : listo ? `Crear ${x.nombre.trim().toUpperCase().slice(0, 30)}` : "Pon el nombre y cuándo empieza"}</button>
       </div>
     </div>

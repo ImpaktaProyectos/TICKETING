@@ -61,7 +61,7 @@ export function DineroSocios({ ev, socios = [], flash, onTotales }) {
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <span style={{ display: "block" }}>{it.concepto}</span>
                   <span style={{ display: "block", fontSize: 12, color: "var(--muted)" }}>{it.evento}{it.eventoFecha ? ` · ${fechaEv(it.eventoFecha)}` : ""}</span>
-                  {it.pendiente <= 0 && <span style={{ display: "block", fontSize: 12, color: "var(--green)", fontWeight: 700 }}>Devuelto {fechaHora(it.devueltoEn)}{it.devueltoPor ? ` · ${it.devueltoPor}` : ""}</span>}
+                  {it.pendiente <= 0 && <span style={{ display: "block", fontSize: 12, color: "var(--green)", fontWeight: 640 }}>Devuelto {fechaHora(it.devueltoEn)}{it.devueltoPor ? ` · ${it.devueltoPor}` : ""}</span>}
                   {it.pendiente > 0 && it.devuelto > 0 && <span style={{ display: "block", fontSize: 12, color: "var(--amber)" }}>Devolvió {money(it.devuelto)}: falta {money(it.pendiente)}</span>}
                 </span>
                 <b style={{ flexShrink: 0, textDecoration: it.pendiente > 0 ? "none" : "line-through", color: it.pendiente > 0 ? "var(--text)" : "var(--muted)" }}>{money(it.importe)}</b>
@@ -78,7 +78,7 @@ export function DineroSocios({ ev, socios = [], flash, onTotales }) {
           <button onClick={() => devolver(confirmar)} disabled={busy} style={{ ...C.btnPrimary, flex: 1.5, justifyContent: "center", background: "var(--green)", color: "#04231a" }}><Icon n="check" s={16} w={2.6} />{busy ? "Guardando…" : "Sí, lo ha devuelto"}</button></div>}>
         <div style={{ fontSize: 14, color: "var(--muted)", marginBottom: 10 }}>Confírmalo cuando lo haya repuesto en la caja. Su deuda desaparece aquí y en el TPV.</div>
         {confirmar.items.map(it => <div key={it.eventId + it.clave} style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 13.5, padding: "6px 0", borderTop: "1px solid var(--line)" }}><span style={{ minWidth: 0 }}>{it.concepto} <span style={{ color: "var(--muted)" }}>· {it.evento}</span></span><b>{money(it.pendiente)}</b></div>)}
-        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 17, fontWeight: 900, paddingTop: 10, borderTop: "2px solid var(--line)" }}><span>Total</span><span style={{ color: "var(--green)" }}>{money(confirmar.items.reduce((t, x) => t + x.pendiente, 0))}</span></div>
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 17, fontWeight: 740, paddingTop: 10, borderTop: "2px solid var(--line)" }}><span>Total</span><span style={{ color: "var(--green)" }}>{money(confirmar.items.reduce((t, x) => t + x.pendiente, 0))}</span></div>
       </Sheet>}
     </section>
   );

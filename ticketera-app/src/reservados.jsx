@@ -8,6 +8,7 @@ import { Capa } from "./Capa";
 import { IconoProducto, SelectorIcono } from "./iconosProducto";
 import { Icono, enTexto as IK } from "./iconos";
 import { enlacePedirBebidas, waNumero } from "./mensajesReservados";
+import { vidrio } from "./vidrio";
 import React, { useEffect, useMemo, useRef, useState, lazy, Suspense } from "react";
 import * as db from "./db";
 import { uid, supabase } from "./supabase";
@@ -165,16 +166,16 @@ export const MEZCLAS = ["Coca-Cola", "Coca-Cola Zero", "Fanta Naranja", "Fanta L
    ============================================================ */
 const R = {
   panel: { background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 16, padding: 16 },
-  h3: { fontSize: 15.5, fontWeight: 800, margin: 0 },
+  h3: { fontSize: 15.5, fontWeight: 680, margin: 0 },
   sub: { fontSize: 12.5, color: "var(--muted)", marginTop: 3, lineHeight: 1.45 },
   label: { fontSize: 12, color: "var(--muted)", marginBottom: 5, fontWeight: 600 },
   input: { width: "100%", boxSizing: "border-box", background: "var(--surface2)", color: "var(--text)", border: "1px solid var(--line)", borderRadius: 10, padding: "11px 12px", fontSize: 16, outline: "none" },
-  primary: { display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8, background: "var(--accent)", color: "#fff", border: "none", borderRadius: 12, padding: "12px 18px", fontWeight: 800, fontSize: 15, cursor: "pointer" },
-  ghost: { display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8, background: "var(--surface2)", color: "var(--text)", border: "1px solid var(--line)", borderRadius: 12, padding: "11px 16px", fontWeight: 700, fontSize: 14, cursor: "pointer" },
-  small: { display: "inline-flex", alignItems: "center", gap: 6, minHeight: 44, background: "var(--surface2)", color: "var(--text)", border: "1px solid var(--line)", borderRadius: 9, padding: "7px 11px", fontWeight: 700, fontSize: 13, cursor: "pointer" },
-  chip: { display: "inline-flex", alignItems: "center", gap: 6, padding: "8px 12px", borderRadius: 20, border: "1px solid var(--line)", background: "transparent", color: "var(--text)", fontWeight: 700, fontSize: 13.5, cursor: "pointer" },
-  wrap: { position: "fixed", inset: 0, zIndex: 85, background: "rgba(0,0,0,.72)", backdropFilter: "blur(4px)", display: "flex", alignItems: "flex-end", justifyContent: "center" },
-  sheet: { width: "100%", maxWidth: 560, background: "var(--surface)", border: "1px solid var(--line)", borderRadius: "22px 22px 0 0", padding: 18, paddingBottom: "calc(18px + env(safe-area-inset-bottom))", maxHeight: "92dvh", overflow: "auto", boxSizing: "border-box" },
+  primary: { display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8, background: "var(--accent)", color: "#fff", border: "none", borderRadius: 12, padding: "12px 18px", fontWeight: 680, fontSize: 15, cursor: "pointer" },
+  ghost: { display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8, background: "var(--surface2)", color: "var(--text)", border: "1px solid var(--line)", borderRadius: 12, padding: "11px 16px", fontWeight: 640, fontSize: 14, cursor: "pointer" },
+  small: { display: "inline-flex", alignItems: "center", gap: 6, minHeight: 44, background: "var(--surface2)", color: "var(--text)", border: "1px solid var(--line)", borderRadius: 9, padding: "7px 11px", fontWeight: 640, fontSize: 13, cursor: "pointer" },
+  chip: { display: "inline-flex", alignItems: "center", gap: 6, padding: "8px 12px", borderRadius: 20, border: "1px solid var(--line)", background: "transparent", color: "var(--text)", fontWeight: 640, fontSize: 13.5, cursor: "pointer" },
+  wrap: { position: "fixed", inset: 0, zIndex: 85, background: "var(--velo)", ...vidrio, display: "flex", alignItems: "flex-end", justifyContent: "center" },
+  sheet: { width: "100%", maxWidth: 560, background: "var(--hoja)", border: "1px solid var(--line)", boxShadow: "var(--sombra-alta)", borderRadius: "30px 30px 0 0", padding: 18, paddingBottom: "calc(18px + env(safe-area-inset-bottom))", maxHeight: "92dvh", overflow: "auto", boxSizing: "border-box" },
   grab: { width: 40, height: 5, borderRadius: 5, background: "var(--line)", margin: "-4px auto 14px" },
   row: { display: "flex", alignItems: "center", gap: 10, padding: "10px 0", borderTop: "1px solid var(--line)" },
 };
@@ -203,16 +204,16 @@ function Hoja({ title, sub, onClose, children, footer, ancho = 560 }) {
       <div className="sheet-anim" style={{ ...R.sheet, maxWidth: ancho }} onClick={e => e.stopPropagation()} role="dialog" aria-label={title}>
         <div style={R.grab} />
         <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 10, marginBottom: 14 }}>
-          <div style={{ minWidth: 0 }}><div style={{ fontSize: 19, fontWeight: 800 }}>{title}</div>{sub && <div style={R.sub}>{sub}</div>}</div>
+          <div style={{ minWidth: 0 }}><div style={{ fontSize: 19, fontWeight: 680 }}>{title}</div>{sub && <div style={R.sub}>{sub}</div>}</div>
           <button onClick={onClose} style={{ ...R.small, padding: "8px 11px" }} aria-label="Cerrar"><Icono n="cerrar" s={15} /></button>
         </div>
         {children}
-        {footer && <div style={{ position: "sticky", bottom: -18, background: "var(--surface)", paddingTop: 12, marginTop: 6 }}>{footer}</div>}
+        {footer && <div style={{ position: "sticky", bottom: "calc(-18px - env(safe-area-inset-bottom))", background: "var(--solido)", borderTop: "1px solid var(--line)", padding: "12px 18px calc(16px + env(safe-area-inset-bottom))", margin: "6px -18px calc(-18px - env(safe-area-inset-bottom))" }}>{footer}</div>}
       </div>
     </div>
   </Capa>);
 }
-function Estado({ e, big }) { const x = ESTADOS[e] || ESTADOS.libre; return <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: big ? 13 : 11.5, fontWeight: 800, color: x.c, background: x.bg, borderRadius: 20, padding: big ? "5px 11px" : "3px 9px", whiteSpace: "nowrap" }}><span style={{ width: 7, height: 7, borderRadius: 7, background: x.c }} />{x.t}</span>; }
+function Estado({ e, big }) { const x = ESTADOS[e] || ESTADOS.libre; return <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: big ? 13 : 11.5, fontWeight: 680, color: x.c, background: x.bg, borderRadius: 20, padding: big ? "5px 11px" : "3px 9px", whiteSpace: "nowrap" }}><span style={{ width: 7, height: 7, borderRadius: 7, background: x.c }} />{x.t}</span>; }
 
 /* ============================================================
    LÍNEA «RESERVADOS» EN EL TPV (solo en los puntos elegidos)
@@ -225,7 +226,7 @@ export function LineaReservados({ ev, punto, res, testMode, isMobile, onElegir, 
   return (
     <div style={{ marginTop: 22 }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 10, flexWrap: "wrap" }}>
-        <div style={{ fontSize: 12, color: "var(--muted)", textTransform: "uppercase", letterSpacing: 1, fontWeight: 800 }}><Icono n="estrella" s={12} style={IK} />Reservados VIP</div>
+        <div style={{ fontSize: 12, color: "var(--muted)", fontWeight: 680 }}><Icono n="estrella" s={12} style={IK} />Reservados VIP</div>
         <button onClick={onVerMapa} style={{ ...R.small, borderColor: "rgba(168,85,247,.5)" }}><Icono n="mapa" s={15} style={IK} />Mapa · <span style={{ color: ESTADOS.llegado.c }}>{cuenta("llegado")} dentro</span> · <span style={{ color: ESTADOS.reservado.c }}>{cuenta("reservado")} por llegar</span></button>
       </div>
       {items.length === 0 ? (
@@ -236,11 +237,11 @@ export function LineaReservados({ ev, punto, res, testMode, isMobile, onElegir, 
             const c = it.color || (it.tipo === "tarifa" ? "#a855f7" : "#ffb400");
             return (
               <button key={it.id} onClick={() => onElegir(it)} className="tile" style={{ position: "relative", minHeight: 140, border: "none", borderRadius: 18, padding: "32px 10px 14px", color: "#fff", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4, cursor: "pointer", background: `linear-gradient(160deg, ${c}, ${c}cc)`, boxShadow: `0 8px 22px ${c}33` }}>
-                <span style={{ position: "absolute", top: 9, left: 9, background: "rgba(0,0,0,.24)", borderRadius: 8, padding: "2px 8px", fontWeight: 900, fontSize: 11.5 }}>{it.tipo === "tarifa" ? "RESERVADO" : `${it.botellas || 0} bot.`}</span>
-                {testMode && <span style={{ position: "absolute", top: 9, right: 9, background: "#ffb400", color: "#1a1205", borderRadius: 6, padding: "1px 6px", fontWeight: 900, fontSize: 11.5 }}>PRUEBA</span>}
+                <span style={{ position: "absolute", top: 9, left: 9, background: "rgba(0,0,0,.24)", borderRadius: 8, padding: "2px 8px", fontWeight: 740, fontSize: 11.5 }}>{it.tipo === "tarifa" ? "RESERVADO" : `${it.botellas || 0} bot.`}</span>
+                {testMode && <span style={{ position: "absolute", top: 9, right: 9, background: "#ffb400", color: "#1a1205", borderRadius: 6, padding: "1px 6px", fontWeight: 740, fontSize: 11.5 }}>PRUEBA</span>}
                 <IconoProducto v={it.emoji || (it.tipo === "tarifa" ? "i:reservado" : "i:botella")} s={30} />
-                <span style={{ fontSize: 16.5, fontWeight: 900, lineHeight: 1.1, textAlign: "center", textShadow: "0 1px 2px rgba(0,0,0,.25)" }}>{it.nombre}</span>
-                <span style={{ fontSize: 19, fontWeight: 900, textShadow: "0 1px 2px rgba(0,0,0,.25)" }}>{money(it.precio)}</span>
+                <span style={{ fontSize: 16.5, fontWeight: 740, lineHeight: 1.1, textAlign: "center", textShadow: "0 1px 2px rgba(0,0,0,.25)" }}>{it.nombre}</span>
+                <span style={{ fontSize: 19, fontWeight: 740, textShadow: "0 1px 2px rgba(0,0,0,.25)" }}>{money(it.precio)}</span>
               </button>
             );
           })}
@@ -276,8 +277,8 @@ export function CobrarReservado({ ev, item: itemTpv, res, sales, fijo, onCobrar,
           : <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(118px,1fr))", gap: 10 }}>
             {lista.map(x => { const e = ESTADOS[x.estado] || ESTADOS.libre; return (
               <button key={x.id} onClick={() => setSel(x.id)} style={{ textAlign: "left", background: e.bg, border: `2px solid ${e.c}`, borderRadius: 14, padding: "12px 12px", color: "var(--text)", cursor: "pointer", minHeight: 84 }}>
-                <div style={{ fontSize: 22, fontWeight: 900, lineHeight: 1 }}>{x.nombre}</div>
-                <div style={{ fontSize: 12, color: e.c, fontWeight: 800, marginTop: 5 }}>{e.t}</div>
+                <div style={{ fontSize: 22, fontWeight: 740, lineHeight: 1 }}>{x.nombre}</div>
+                <div style={{ fontSize: 12, color: e.c, fontWeight: 680, marginTop: 5 }}>{e.t}</div>
                 {x.cliente && <div style={{ fontSize: 12.5, marginTop: 2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{x.cliente}</div>}
               </button>); })}
           </div>
@@ -285,14 +286,14 @@ export function CobrarReservado({ ev, item: itemTpv, res, sales, fijo, onCobrar,
       {r && (
         <div>
           <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12, flexWrap: "wrap" }}><Estado e={r.estado} big />{r.cliente && <b>{r.cliente}</b>}<span style={{ color: "var(--muted)", fontSize: 13 }}>{TAMANOS[r.tamano]}</span></div>
-          {r.estado === "libre" && <div style={{ background: "rgba(255,180,0,.1)", border: "1px solid rgba(255,180,0,.4)", color: "var(--amber)", borderRadius: 12, padding: "10px 12px", fontSize: 13.5, fontWeight: 700, marginBottom: 12 }}><Icono n="aviso" s={15} style={IK} />{r.nombre} está libre. Puedes cobrar igual{tarifa ? " y pasará a «Ha llegado»" : ""}.</div>}
-          {r.estado === "novino" && <div style={{ background: "rgba(255,77,77,.1)", border: "1px solid rgba(255,77,77,.4)", color: "var(--red)", borderRadius: 12, padding: "10px 12px", fontSize: 13.5, fontWeight: 700, marginBottom: 12 }}><Icono n="aviso" s={15} style={IK} />{r.nombre} está marcado como «No vino».</div>}
-          {tarifa && cobro?.yaCobrada && <div style={{ background: "rgba(255,180,0,.1)", border: "1px solid rgba(255,180,0,.4)", color: "var(--amber)", borderRadius: 12, padding: "10px 12px", fontSize: 13.5, fontWeight: 700, marginBottom: 12 }}><Icono n="aviso" s={15} style={IK} />Este reservado ya tiene una tarifa cobrada esta noche.</div>}
+          {r.estado === "libre" && <div style={{ background: "rgba(255,180,0,.1)", border: "1px solid rgba(255,180,0,.4)", color: "var(--amber)", borderRadius: 12, padding: "10px 12px", fontSize: 13.5, fontWeight: 640, marginBottom: 12 }}><Icono n="aviso" s={15} style={IK} />{r.nombre} está libre. Puedes cobrar igual{tarifa ? " y pasará a «Ha llegado»" : ""}.</div>}
+          {r.estado === "novino" && <div style={{ background: "rgba(255,77,77,.1)", border: "1px solid rgba(255,77,77,.4)", color: "var(--red)", borderRadius: 12, padding: "10px 12px", fontSize: 13.5, fontWeight: 640, marginBottom: 12 }}><Icono n="aviso" s={15} style={IK} />{r.nombre} está marcado como «No vino».</div>}
+          {tarifa && cobro?.yaCobrada && <div style={{ background: "rgba(255,180,0,.1)", border: "1px solid rgba(255,180,0,.4)", color: "var(--amber)", borderRadius: 12, padding: "10px 12px", fontSize: 13.5, fontWeight: 640, marginBottom: 12 }}><Icono n="aviso" s={15} style={IK} />Este reservado ya tiene una tarifa cobrada esta noche.</div>}
           <div style={{ background: "var(--surface2)", border: "1px solid var(--line)", borderRadius: 14, padding: 14 }}>
             {tarifa ? (<>
               <Linea t={item.nombre} v={money(cobro.total)} />
               {item.incluye && <div style={{ fontSize: 12.5, color: "var(--muted)", margin: "-2px 0 6px" }}>{item.pedido ? "" : "Incluye: "}{item.incluye}</div>}
-              {item.pedido && item !== itemTpv && <div style={{ fontSize: 12.5, color: "var(--accent)", fontWeight: 700, margin: "0 0 6px" }}>Se cobra la reserva apuntada de {r.nombre}{r.cliente ? ` (${r.cliente})` : ""}</div>}
+              {item.pedido && item !== itemTpv && <div style={{ fontSize: 12.5, color: "var(--accent)", fontWeight: 640, margin: "0 0 6px" }}>Se cobra la reserva apuntada de {r.nombre}{r.cliente ? ` (${r.cliente})` : ""}</div>}
               {cobro.senal > 0 && <Linea t={`Señal pagada${r.senalMetodo ? " (" + METODOS[r.senalMetodo] + ")" : ""}`} v={"− " + money(cobro.senal)} c="var(--green)" />}
             </>) : <Linea t={`${item.nombre}${item.botellas ? ` · cuenta ${item.botellas} botella${item.botellas > 1 ? "s" : ""}` : ""}`} v={money(item.precio)} />}
             <div style={{ borderTop: "1px solid var(--line)", marginTop: 8, paddingTop: 10, display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
@@ -370,14 +371,14 @@ export function ReservadosVista({ ev, punto, role, res, sales, isMobile, flash, 
     <div>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 14, flexWrap: "wrap" }}>
         <div>
-          <div style={{ fontSize: isMobile ? 19 : 22, fontWeight: 800 }}><Icono n="estrella" s={18} style={{ ...IK, verticalAlign: "-2.5px" }} />Reservados VIP</div>
+          <div style={{ fontSize: isMobile ? 19 : 22, fontWeight: 680 }}><Icono n="estrella" s={18} style={{ ...IK, verticalAlign: "-2.5px" }} />Reservados VIP</div>
           <div style={{ ...R.sub, display: isMobile ? "none" : "block" }}>{ev.name}{cfg.puntos.length ? ` · se cobran en ${ev.puntos.filter(p => cfg.puntos.includes(p.id)).map(p => p.name).join(", ")}` : " · aún sin punto de venta elegido"}</div>
         </div>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
           {!isMobile && puedeReservar && tab === "mapa" && <button onClick={nuevaReserva} style={{ ...R.small, background: "var(--accent)", color: "#fff", border: "none", padding: "9px 13px" }}>+ Nueva reserva</button>}
           {!isMobile && onVentaSocio && puedeReservar && tab === "mapa" && <button onClick={() => onVentaSocio(null)} style={{ ...R.small, background: "var(--green)", color: "#04231a", border: "none", padding: "9px 13px" }}><Icono n="dinero" s={15} style={IK} />Vender sin ticket</button>}
           {role === "admin" && <div style={{ display: "inline-flex", background: "var(--surface2)", border: "1px solid var(--line)", borderRadius: 12, padding: 3 }}>
-            {[["mapa", "Mapa"], ["config", "Configuración"]].map(([k, t]) => <button key={k} onClick={() => setTab(k)} style={{ border: "none", borderRadius: 9, minHeight: 44, padding: "0 14px", fontWeight: 800, fontSize: 13.5, cursor: "pointer", background: tab === k ? "var(--accent)" : "transparent", color: tab === k ? "#fff" : "var(--text)" }}>{t}</button>)}
+            {[["mapa", "Mapa"], ["config", "Configuración"]].map(([k, t]) => <button key={k} onClick={() => setTab(k)} style={{ border: "none", borderRadius: 9, minHeight: 44, padding: "0 14px", fontWeight: 680, fontSize: 13.5, cursor: "pointer", background: tab === k ? "var(--accent)" : "transparent", color: tab === k ? "#fff" : "var(--text)" }}>{t}</button>)}
           </div>}
           {tab === "mapa" && res.reservados.length > 0 && <button onClick={exportar} disabled={exportando} style={{ ...R.small, padding: "9px 13px", opacity: exportando ? .6 : 1 }} title="Hoja para imprimir con todos los reservados"><Icono n="imprimir" s={15} style={IK} />{exportando ? "Preparando…" : "Exportar reservados"}</button>}
           {onCerrar && <button onClick={onCerrar} style={R.small}>← Volver al TPV</button>}
@@ -394,7 +395,7 @@ export function ReservadosVista({ ev, punto, role, res, sales, isMobile, flash, 
         {isMobile ? (
           <div style={{ display: "flex", gap: 6, overflowX: "auto", marginBottom: 12, paddingBottom: 2 }}>
             {[["dentro", cuenta("llegado"), ESTADOS.llegado.c], ["por llegar", cuenta("reservado"), ESTADOS.reservado.c], ["libres", cuenta("libre"), ESTADOS.libre.c], [<Icono key="b" n="botella" s={14} style={{ display: "inline-block", verticalAlign: "-2px" }} />, totBot, "var(--text)"], ["", money(totImp), "var(--green)"]].map(([l, v, c], i) => (
-              <div key={i} style={{ flexShrink: 0, background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 12, padding: "7px 11px", fontSize: 13, fontWeight: 700, color: "var(--muted)", whiteSpace: "nowrap" }}><b style={{ color: c, fontSize: 16 }}>{v}</b> {l}</div>))}
+              <div key={i} style={{ flexShrink: 0, background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 12, padding: "7px 11px", fontSize: 13, fontWeight: 640, color: "var(--muted)", whiteSpace: "nowrap" }}><b style={{ color: c, fontSize: 16 }}>{v}</b> {l}</div>))}
           </div>
         ) : <div style={{ display: "grid", gridTemplateColumns: "repeat(5,minmax(0,1fr))", gap: 10, marginBottom: 14 }}>
           <Kpi l="Han llegado" v={cuenta("llegado")} c={ESTADOS.llegado.c} />
@@ -411,7 +412,7 @@ export function ReservadosVista({ ev, punto, role, res, sales, isMobile, flash, 
           </div>
         )}
         {!sinConfig && <div role="tablist" aria-label="Vista de los reservados" style={{ display: "inline-flex", background: "var(--surface2)", border: "1px solid var(--line)", borderRadius: 12, padding: 3, marginBottom: 12 }}>
-          {[["tarjetas", <><Icono n="tarjetas" s={14} style={IK} />Tarjetas</>], ["plano", <><Icono n="mapa" s={14} style={IK} />Plano de la sala</>]].map(([k, t]) => <button key={k} role="tab" aria-selected={vistaRes === k} onClick={() => elegirVista(k)} style={{ border: "none", borderRadius: 9, minHeight: 44, padding: "0 14px", fontWeight: 800, fontSize: 13.5, cursor: "pointer", background: vistaRes === k ? "var(--accent)" : "transparent", color: vistaRes === k ? "#fff" : "var(--text)" }}>{t}</button>)}
+          {[["tarjetas", <><Icono n="tarjetas" s={14} style={IK} />Tarjetas</>], ["plano", <><Icono n="mapa" s={14} style={IK} />Plano de la sala</>]].map(([k, t]) => <button key={k} role="tab" aria-selected={vistaRes === k} onClick={() => elegirVista(k)} style={{ border: "none", borderRadius: 9, minHeight: 44, padding: "0 14px", fontWeight: 680, fontSize: 13.5, cursor: "pointer", background: vistaRes === k ? "var(--accent)" : "transparent", color: vistaRes === k ? "#fff" : "var(--text)" }}>{t}</button>)}
         </div>}
         {vistaRes === "plano" && !sinConfig && <Suspense fallback={<div style={{ color: "var(--muted)", padding: 20 }}>Cargando el plano…</div>}>
           <PlanoReservados cfg={cfg} res={res} role={role} nombreEvento={ev.venue || ev.name || ""} isMobile={isMobile} onAbrir={(id) => setFicha({ id })}
@@ -419,24 +420,24 @@ export function ReservadosVista({ ev, punto, role, res, sales, isMobile, flash, 
         </Suspense>}
         {(() => { const sinBeb = res.reservados.filter(z => ["reservado", "llegado"].includes(z.estado) && !(pedidoDe(z)?.botellas?.length)); return !sinConfig && sinBeb.length > 0 && (
           <div style={{ background: "rgba(255,180,0,.08)", border: "1px dashed rgba(255,180,0,.5)", borderRadius: 14, padding: "10px 12px", marginBottom: 12, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            <span style={{ color: "var(--amber)", fontSize: 13.5, fontWeight: 800 }}><Icono n="aviso" s={14} style={IK} />{sinBeb.length === 1 ? "1 reserva sin bebidas apuntadas" : `${sinBeb.length} reservas sin bebidas apuntadas`} · pídelas antes del evento:</span>
-            {sinBeb.map(z => <button key={z.id} onClick={() => setFicha({ id: z.id })} style={{ ...R.small, minHeight: 44, borderColor: "rgba(255,180,0,.5)", color: "var(--amber)", fontWeight: 800 }}>{z.nombre}{z.cliente ? ` · ${z.cliente}` : ""}</button>)}
+            <span style={{ color: "var(--amber)", fontSize: 13.5, fontWeight: 680 }}><Icono n="aviso" s={14} style={IK} />{sinBeb.length === 1 ? "1 reserva sin bebidas apuntadas" : `${sinBeb.length} reservas sin bebidas apuntadas`} · pídelas antes del evento:</span>
+            {sinBeb.map(z => <button key={z.id} onClick={() => setFicha({ id: z.id })} style={{ ...R.small, minHeight: 44, borderColor: "rgba(255,180,0,.5)", color: "var(--amber)", fontWeight: 680 }}>{z.nombre}{z.cliente ? ` · ${z.cliente}` : ""}</button>)}
           </div>); })()}
         {(vistaRes !== "plano" || sinConfig) && <div style={{ display: "grid", gridTemplateColumns: isMobile ? "repeat(2,minmax(0,1fr))" : "repeat(auto-fill, minmax(190px,1fr))", gap: isMobile ? 10 : 12, alignItems: isMobile ? "start" : "stretch" }}>
           {res.reservados.map(r => { const e = ESTADOS[r.estado] || ESTADOS.libre; const s = stats[r.id]; const t = tarifaDe(r); const P = calcPedido(r, cfg); return (
             <button key={r.id} onClick={() => setFicha({ id: r.id })} style={{ textAlign: "left", background: `linear-gradient(180deg, ${e.bg}, var(--surface))`, border: `2px solid ${e.c}`, borderRadius: 18, padding: 14, color: "var(--text)", cursor: "pointer", minHeight: isMobile && r.estado === "libre" ? 0 : 150, display: "flex", flexDirection: "column", gap: 4 }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 6 }}>
-                <span style={{ fontSize: 28, fontWeight: 900, lineHeight: 1 }}>{r.nombre}</span>
-                <span style={{ fontSize: 11, color: "var(--muted)", fontWeight: 700, textAlign: "right" }}>{TAMANOS[r.tamano]}{P.personas != null ? <><br /><b style={{ color: "var(--text)", fontSize: 12.5 }}><Icono n="personas" s={12} style={{ ...IK, marginRight: 3, verticalAlign: "-2px" }} />{P.personas}</b></> : r.personas ? ` · ${r.personas} pers.` : ""}</span>
+                <span style={{ fontSize: 28, fontWeight: 740, lineHeight: 1 }}>{r.nombre}</span>
+                <span style={{ fontSize: 11, color: "var(--muted)", fontWeight: 640, textAlign: "right" }}>{TAMANOS[r.tamano]}{P.personas != null ? <><br /><b style={{ color: "var(--text)", fontSize: 12.5 }}><Icono n="personas" s={12} style={{ ...IK, marginRight: 3, verticalAlign: "-2px" }} />{P.personas}</b></> : r.personas ? ` · ${r.personas} pers.` : ""}</span>
               </div>
               <Estado e={r.estado} />
-              {(r.cliente || !isMobile) && <div style={{ fontWeight: 800, fontSize: 14.5, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minHeight: 20 }}>{r.cliente || <span style={{ color: "var(--muted)", fontWeight: 600 }}>Sin cliente</span>}</div>}
+              {(r.cliente || !isMobile) && <div style={{ fontWeight: 680, fontSize: 14.5, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minHeight: 20 }}>{r.cliente || <span style={{ color: "var(--muted)", fontWeight: 600 }}>Sin cliente</span>}</div>}
               <div style={{ fontSize: 12, color: "var(--muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{P.desc || (t ? t.nombre : r.estado === "libre" ? "" : "Sin botellas apuntadas")}</div>
-              {r.estado !== "libre" && P.total != null && <div style={{ fontSize: 12.5, fontWeight: 800 }}>Reserva {money(P.total)}</div>}
-              {r.estado !== "libre" && r.senal > 0 && <div style={{ fontSize: 12, fontWeight: 700, color: "var(--amber)" }}>Señal {money(r.senal)}{r.senalSocio ? ` · ${r.senalSocio}` : ""}</div>}
+              {r.estado !== "libre" && P.total != null && <div style={{ fontSize: 12.5, fontWeight: 680 }}>Reserva {money(P.total)}</div>}
+              {r.estado !== "libre" && r.senal > 0 && <div style={{ fontSize: 12, fontWeight: 640, color: "var(--amber)" }}>Señal {money(r.senal)}{r.senalSocio ? ` · ${r.senalSocio}` : ""}</div>}
               <div style={{ marginTop: "auto", display: "flex", justifyContent: "space-between", alignItems: "baseline", paddingTop: 6, borderTop: "1px solid var(--line)" }}>
-                <span style={{ fontSize: 13, fontWeight: 800 }}><Icono n="botella" s={14} style={IK} />{s.botellas}{P.n && s.botellas !== P.n && r.estado !== "libre" ? <span style={{ color: "var(--muted)", fontWeight: 700 }}> / {P.n}</span> : null}</span>
-                <span style={{ fontSize: 15, fontWeight: 900, color: s.total > 0 ? "var(--green)" : "var(--muted)" }}>{money(s.total)}</span>
+                <span style={{ fontSize: 13, fontWeight: 680 }}><Icono n="botella" s={14} style={IK} />{s.botellas}{P.n && s.botellas !== P.n && r.estado !== "libre" ? <span style={{ color: "var(--muted)", fontWeight: 640 }}> / {P.n}</span> : null}</span>
+                <span style={{ fontSize: 15, fontWeight: 740, color: s.total > 0 ? "var(--green)" : "var(--muted)" }}>{money(s.total)}</span>
               </div>
             </button>); })}
         </div>}
@@ -459,7 +460,7 @@ export function ReservadosVista({ ev, punto, role, res, sales, isMobile, flash, 
     </div>
   );
 }
-const Kpi = ({ l, v, c }) => <div style={{ background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 14, padding: "12px 14px", minWidth: 0 }}><div style={{ fontSize: 11.5, color: "var(--muted)", textTransform: "uppercase", letterSpacing: .6, fontWeight: 700 }}>{l}</div><div style={{ fontSize: 24, fontWeight: 800, color: c || "var(--text)", lineHeight: 1.2 }}>{v}</div></div>;
+const Kpi = ({ l, v, c }) => <div style={{ background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 14, padding: "12px 14px", minWidth: 0 }}><div style={{ fontSize: 11.5, color: "var(--muted)", fontWeight: 640 }}>{l}</div><div style={{ fontSize: 24, fontWeight: 680, color: c || "var(--text)", lineHeight: 1.2 }}>{v}</div></div>;
 
 /* ---------- Ficha de un reservado: la reserva completa, señal, llegada y consumos ---------- */
 // Se usa también para «Nueva reserva» (nueva = true). El selector de arriba deja colocar la reserva
@@ -505,16 +506,16 @@ function SolicitarBebidas({ ev, cfg, reservado, tarifaId, cliente, telefono, onC
       <div role="dialog" aria-modal="true" aria-label="Ficha de bebidas para el cliente" onClick={e => e.stopPropagation()}
         style={{ width: "100%", maxWidth: 520, background: "var(--surface)", border: "1px solid var(--line)", borderRadius: "22px 22px 0 0", padding: "16px 16px calc(18px + env(safe-area-inset-bottom))", boxSizing: "border-box" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <div style={{ flex: 1 }}><div style={{ fontWeight: 900, fontSize: 18 }}><Icono n="botella" s={16} style={IK} />Que el cliente elija sus bebidas</div>
+          <div style={{ flex: 1 }}><div style={{ fontWeight: 740, fontSize: 18 }}><Icono n="botella" s={16} style={IK} />Que el cliente elija sus bebidas</div>
             <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 2 }}>Mándale este enlace: solo ve su mesa y las listas de bebidas, nada más. Lo que elija se apunta solo en esta ficha.</div></div>
           <button onClick={onCerrar} aria-label="Cerrar" style={{ ...R.small, width: 44, justifyContent: "center", padding: 0 }}><Icono n="cerrar" s={15} /></button>
         </div>
-        {enlace === null && <div style={{ color: "var(--muted)", padding: "18px 0", fontWeight: 700 }}>Preparando el enlace…</div>}
-        {enlace === false && <div style={{ color: "var(--red)", padding: "16px 0", fontWeight: 700 }}>No se ha podido crear el enlace. Guarda la reserva y prueba otra vez (hace falta internet).</div>}
+        {enlace === null && <div style={{ color: "var(--muted)", padding: "18px 0", fontWeight: 640 }}>Preparando el enlace…</div>}
+        {enlace === false && <div style={{ color: "var(--red)", padding: "16px 0", fontWeight: 640 }}>No se ha podido crear el enlace. Guarda la reserva y prueba otra vez (hace falta internet).</div>}
         {enlace && <>
           <div style={{ background: "var(--surface2)", border: "1px solid var(--line)", borderRadius: 12, padding: "11px 12px", fontSize: 13, marginTop: 14, wordBreak: "break-all", color: "var(--muted)" }}>{enlace}</div>
           <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
-            {wa && <a href={`https://wa.me/${wa}?text=${encodeURIComponent(msgWa)}`} target="_blank" rel="noopener noreferrer" style={{ ...R.small, flex: "1 1 180px", justifyContent: "center", textDecoration: "none", background: "#22d3a6", color: "#04231a", border: "none", fontWeight: 900 }}><Icono n="chat" s={15} style={IK} />Enviar por WhatsApp</a>}
+            {wa && <a href={`https://wa.me/${wa}?text=${encodeURIComponent(msgWa)}`} target="_blank" rel="noopener noreferrer" style={{ ...R.small, flex: "1 1 180px", justifyContent: "center", textDecoration: "none", background: "#22d3a6", color: "#04231a", border: "none", fontWeight: 740 }}><Icono n="chat" s={15} style={IK} />Enviar por WhatsApp</a>}
             <button onClick={copiar} style={{ ...R.small, flex: "1 1 140px", justifyContent: "center", borderColor: copiado ? "var(--green)" : "var(--line)", color: copiado ? "var(--green)" : "var(--text)" }}>{copiado ? "✓ Copiado" : "Copiar enlace"}</button>
           </div>
           <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 10, lineHeight: 1.5 }}>El enlace vale hasta el día siguiente al evento y el cliente puede cambiar sus bebidas por el mismo enlace. Si tienes esta ficha abierta cuando conteste, ciérrala y vuelve a abrirla para ver sus botellas.</div>
@@ -555,7 +556,7 @@ function FichaReservado({ ev, cfg, r, reservados, conVentas, stats, nueva, puede
   const promotor = cfg.promotores.find(p => p.id === x.promotorId);
   const dest = reservados.find(z => z.id === destino) || r;
   const sugeridas = (k, base) => [...new Set([...reservados.flatMap(z => (pedidoDe(z)?.botellas || []).map(b => b[k]).filter(Boolean)), ...base])];
-  const seg = (on) => ({ flex: 1, border: "none", borderRadius: 9, padding: "9px 6px", fontWeight: 800, fontSize: 13, cursor: "pointer", background: on ? "var(--accent)" : "transparent", color: on ? "#fff" : "var(--text)" });
+  const seg = (on) => ({ flex: 1, border: "none", borderRadius: 9, padding: "9px 6px", fontWeight: 680, fontSize: 13, cursor: "pointer", background: on ? "var(--accent)" : "transparent", color: on ? "#fff" : "var(--text)" });
   const mover = !conVentas;
   return (
     <Hoja title={nueva ? "Nueva reserva" : `Reservado ${dest.nombre}`} sub={nueva ? "Elige el reservado y apunta lo que lleva. Se guarda al momento en todos los equipos." : `${TAMANOS[dest.tamano]}${dest.personas ? ` · caben ${dest.personas}` : ""}`} onClose={onClose}
@@ -569,16 +570,16 @@ function FichaReservado({ ev, cfg, r, reservados, conVentas, stats, nueva, puede
         <span style={{ flex: 1 }}><Icono n="lapiz" s={14} style={IK} />Seguimos con lo que habías escrito{borr?.ts ? ` (${hora(new Date(borr.ts).toISOString())})` : ""}.</span>
         <button onClick={descartar} style={{ ...R.small, padding: "7px 10px" }}>Descartar</button>
       </div>}
-      {r.estado === "pendiente" && <div style={{ background: "rgba(192,132,252,.12)", border: "1px solid rgba(192,132,252,.45)", color: "#c084fc", borderRadius: 12, padding: "10px 12px", fontSize: 13.5, fontWeight: 700, marginBottom: 12 }}>
+      {r.estado === "pendiente" && <div style={{ background: "rgba(192,132,252,.12)", border: "1px solid rgba(192,132,252,.45)", color: "#c084fc", borderRadius: 12, padding: "10px 12px", fontSize: 13.5, fontWeight: 640, marginBottom: 12 }}>
         <Icono n="web" s={15} style={IK} />Un cliente está pagando esta mesa por la web. Si paga, quedará reservada con sus datos; si no, se libera sola en unos minutos.</div>}
-      {/^🌐 Reserva web/.test(r.nota || "") && <div style={{ background: "rgba(34,211,166,.1)", border: "1px solid rgba(34,211,166,.4)", color: "var(--green)", borderRadius: 12, padding: "10px 12px", fontSize: 13.5, fontWeight: 700, marginBottom: 12 }}>
+      {/^🌐 Reserva web/.test(r.nota || "") && <div style={{ background: "rgba(34,211,166,.1)", border: "1px solid rgba(34,211,166,.4)", color: "var(--green)", borderRadius: 12, padding: "10px 12px", fontSize: 13.5, fontWeight: 640, marginBottom: 12 }}>
         <Icono n="web" s={15} style={IK} />Reservada por la web{r.senal > 0 ? ` · adelanto de ${money(r.senal)} pagado con tarjeta` : ""}.</div>}
       <Field label={nueva ? "Reservado" : mover ? "Reservado · toca otro para moverla" : "Reservado"}>
         <div style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 4, WebkitOverflowScrolling: "touch" }}>
           {reservados.map(z => { const libre = z.estado === "libre" || z.id === r.id; const on = z.id === destino; const e = ESTADOS[z.id === r.id ? "libre" : z.estado] || ESTADOS.libre; const puede = libre && (mover || z.id === r.id); return (
             <button key={z.id} disabled={!puede} onClick={() => setDestino(z.id)} aria-pressed={on} style={{ flexShrink: 0, minWidth: 64, textAlign: "center", borderRadius: 12, padding: "8px 10px", cursor: puede ? "pointer" : "default", border: `2px solid ${on ? "var(--accent)" : "var(--line)"}`, background: on ? "rgba(255,90,60,.14)" : "transparent", color: "var(--text)", opacity: puede ? 1 : .35 }}>
-              <div style={{ fontWeight: 900, fontSize: 17 }}>{z.nombre}</div>
-              <div style={{ fontSize: 11.5, fontWeight: 800, color: on ? "var(--accent)" : z.id === r.id || z.estado === "libre" ? e.c : (ESTADOS[z.estado] || e).c }}>{z.id === r.id && !nueva ? "Actual" : z.estado === "libre" ? (z.tamano === "grande" ? "Libre · G" : "Libre") : (ESTADOS[z.estado] || e).t}</div>
+              <div style={{ fontWeight: 740, fontSize: 17 }}>{z.nombre}</div>
+              <div style={{ fontSize: 11.5, fontWeight: 680, color: on ? "var(--accent)" : z.id === r.id || z.estado === "libre" ? e.c : (ESTADOS[z.estado] || e).c }}>{z.id === r.id && !nueva ? "Actual" : z.estado === "libre" ? (z.tamano === "grande" ? "Libre · G" : "Libre") : (ESTADOS[z.estado] || e).t}</div>
             </button>); })}
         </div>
         {conVentas && <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 4 }}>Ya tiene ventas esta noche: no se puede mover a otro reservado.</div>}
@@ -590,13 +591,13 @@ function FichaReservado({ ev, cfg, r, reservados, conVentas, stats, nueva, puede
       </Field>}
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
         <Field label="Cliente" style={{ flex: "2 1 180px" }}><input value={x.cliente} maxLength={120} onChange={e => set("cliente", e.target.value)} placeholder="Reserva de…" autoFocus={nueva} style={R.input} /></Field>
-        <Field label="Personas" style={{ flex: "0 1 96px" }}><input value={x.pedido.personas} inputMode="numeric" onChange={e => setP("personas", e.target.value.replace(/\D/g, "").slice(0, 3))} placeholder={dest.personas ? String(dest.personas) : "—"} style={{ ...R.input, fontWeight: 800, textAlign: "center" }} /></Field>
+        <Field label="Personas" style={{ flex: "0 1 96px" }}><input value={x.pedido.personas} inputMode="numeric" onChange={e => setP("personas", e.target.value.replace(/\D/g, "").slice(0, 3))} placeholder={dest.personas ? String(dest.personas) : "—"} style={{ ...R.input, fontWeight: 680, textAlign: "center" }} /></Field>
         <Field label="Teléfono" style={{ flex: "1 1 140px" }}><input value={x.telefono} maxLength={40} inputMode="tel" onChange={e => set("telefono", e.target.value)} style={R.input} /></Field>
       </div>
 
       <div style={{ background: "var(--surface2)", border: "1px solid var(--line)", borderRadius: 14, padding: 12, marginBottom: 12 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 10 }}>
-          <div style={{ fontWeight: 800 }}><Icono n="botella" s={15} style={IK} />Botellas <span style={{ color: "var(--muted)", fontWeight: 700 }}>· {x.pedido.botellas.length}</span></div>
+          <div style={{ fontWeight: 680 }}><Icono n="botella" s={15} style={IK} />Botellas <span style={{ color: "var(--muted)", fontWeight: 640 }}>· {x.pedido.botellas.length}</span></div>
           <select value={x.tarifaId || ""} onChange={e => set("tarifaId", e.target.value)} aria-label="Tarifa" style={{ ...R.input, width: "auto", maxWidth: "58%", padding: "8px 10px", fontSize: 16 }}>
             <option value="">Sin tarifa</option>
             {cfg.tarifas.map(z => <option key={z.id} value={z.id}>{z.nombre} · {money(z.precio)}{z.botellas ? ` · ${z.botellas} bot.` : ""}</option>)}
@@ -606,9 +607,9 @@ function FichaReservado({ ev, cfg, r, reservados, conVentas, stats, nueva, puede
         <datalist id="res-mezclas">{sugeridas("mezcla", MEZCLAS).map(v => <option key={v} value={v} />)}</datalist>
         {C.botellas.map((b, i) => (
           <div key={b.id} style={{ display: "grid", gridTemplateColumns: x.pedido.precioModo === "botella" ? "1fr 1fr 84px 34px" : "1fr 1fr 34px", gap: 6, alignItems: "center", marginBottom: 6 }}>
-            <input value={x.pedido.botellas[i].bebida} list="res-bebidas" maxLength={60} onChange={e => setB(b.id, { bebida: e.target.value })} placeholder={`Botella ${i + 1}`} aria-label={`Botella ${i + 1}`} style={{ ...R.input, padding: "10px", fontWeight: 700 }} />
+            <input value={x.pedido.botellas[i].bebida} list="res-bebidas" maxLength={60} onChange={e => setB(b.id, { bebida: e.target.value })} placeholder={`Botella ${i + 1}`} aria-label={`Botella ${i + 1}`} style={{ ...R.input, padding: "10px", fontWeight: 640 }} />
             <input value={x.pedido.botellas[i].mezcla} list="res-mezclas" maxLength={60} onChange={e => setB(b.id, { mezcla: e.target.value })} placeholder="Mezcla" aria-label={`Mezcla de la botella ${i + 1}`} style={{ ...R.input, padding: "10px" }} />
-            {x.pedido.precioModo === "botella" && <input value={x.pedido.botellas[i].precio} inputMode="decimal" onChange={e => setB(b.id, { precio: e.target.value.replace(/[^\d.,]/g, "").slice(0, 8) })} placeholder={b.auto != null ? String(b.auto).replace(".", ",") : "€"} aria-label={`Precio de la botella ${i + 1}`} style={{ ...R.input, padding: "10px 8px", fontWeight: 800, textAlign: "right" }} />}
+            {x.pedido.precioModo === "botella" && <input value={x.pedido.botellas[i].precio} inputMode="decimal" onChange={e => setB(b.id, { precio: e.target.value.replace(/[^\d.,]/g, "").slice(0, 8) })} placeholder={b.auto != null ? String(b.auto).replace(".", ",") : "€"} aria-label={`Precio de la botella ${i + 1}`} style={{ ...R.input, padding: "10px 8px", fontWeight: 680, textAlign: "right" }} />}
             <button onClick={() => delB(b.id)} aria-label={`Quitar la botella ${i + 1}`} style={{ ...R.small, padding: "9px 0", justifyContent: "center", color: "var(--muted)" }}><Icono n="cerrar" s={14} /></button>
           </div>))}
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -621,19 +622,19 @@ function FichaReservado({ ev, cfg, r, reservados, conVentas, stats, nueva, puede
         </div>
         {x.pedido.precioModo === "auto" && <div style={{ fontSize: 12.5, color: "var(--muted)", lineHeight: 1.5 }}>
           {C.tarifa ? <>{C.tarifa.nombre} {money(C.tarifa.precio)}{C.incl ? ` con ${C.incl} botella${C.incl > 1 ? "s" : ""}` : ""}</> : "Sin tarifa"}
-          {Math.max(0, C.botellas.length - C.incl) > 0 && (C.pExtra != null ? <> + {Math.max(0, C.botellas.length - C.incl)} × {money(C.pExtra)} (botella extra)</> : <span style={{ color: "var(--amber)", fontWeight: 700 }}> · no hay precio de botella extra en Configuración: pon el precio por botella o el total</span>)}
+          {Math.max(0, C.botellas.length - C.incl) > 0 && (C.pExtra != null ? <> + {Math.max(0, C.botellas.length - C.incl)} × {money(C.pExtra)} (botella extra)</> : <span style={{ color: "var(--amber)", fontWeight: 640 }}> · no hay precio de botella extra en Configuración: pon el precio por botella o el total</span>)}
         </div>}
         {x.pedido.precioModo === "botella" && <div style={{ fontSize: 12.5, color: "var(--muted)" }}>Escribe el precio de cada botella. Si lo dejas vacío se usa el automático.</div>}
-        {x.pedido.precioModo === "total" && <Field label="Precio total del reservado (€)" style={{ marginBottom: 0 }}><input value={x.pedido.total} inputMode="decimal" onChange={e => setP("total", e.target.value.replace(/[^\d.,]/g, "").slice(0, 8))} placeholder="0,00" style={{ ...R.input, fontWeight: 900, fontSize: 20 }} /></Field>}
+        {x.pedido.precioModo === "total" && <Field label="Precio total del reservado (€)" style={{ marginBottom: 0 }}><input value={x.pedido.total} inputMode="decimal" onChange={e => setP("total", e.target.value.replace(/[^\d.,]/g, "").slice(0, 8))} placeholder="0,00" style={{ ...R.input, fontWeight: 740, fontSize: 20 }} /></Field>}
         <div style={{ borderTop: "1px solid var(--line)", marginTop: 10, paddingTop: 10, display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
           <b>Total reserva</b><b style={{ fontSize: 24 }}>{C.total != null ? money(C.total) : "—"}</b>
         </div>
       </div>
 
       <div style={{ background: "var(--surface2)", border: "1px solid var(--line)", borderRadius: 14, padding: "12px 12px 2px", marginBottom: 12 }}>
-        <div style={{ fontWeight: 800, marginBottom: 8 }}>Señal</div>
+        <div style={{ fontWeight: 680, marginBottom: 8 }}>Señal</div>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-          <Field label="Importe (€)" style={{ flex: "1 1 100px" }}><input value={x.senal} inputMode="decimal" onChange={e => set("senal", e.target.value.replace(/[^\d.,]/g, "").slice(0, 8))} placeholder="0,00" style={{ ...R.input, fontWeight: 800 }} /></Field>
+          <Field label="Importe (€)" style={{ flex: "1 1 100px" }}><input value={x.senal} inputMode="decimal" onChange={e => set("senal", e.target.value.replace(/[^\d.,]/g, "").slice(0, 8))} placeholder="0,00" style={{ ...R.input, fontWeight: 680 }} /></Field>
           <Field label="Cómo la pagó" style={{ flex: "1 1 120px" }}><select value={x.senalMetodo || ""} onChange={e => set("senalMetodo", e.target.value)} style={R.input}><option value="">—</option>{Object.entries(METODOS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
           <Field label="Promotor" style={{ flex: "1 1 140px" }}><select value={x.promotorId || ""} onChange={e => set("promotorId", e.target.value)} style={R.input}><option value="">—</option>{cfg.promotores.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}</select></Field>
         </div>
@@ -642,22 +643,22 @@ function FichaReservado({ ev, cfg, r, reservados, conVentas, stats, nueva, puede
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
             <button onClick={() => set("senalSocio", "")} aria-pressed={!x.senalSocio} style={{ ...R.chip, borderColor: !x.senalSocio ? "var(--accent)" : "var(--line)", background: !x.senalSocio ? "rgba(255,90,60,.14)" : "transparent", color: "var(--text)" }}>No</button>
             {[...new Set([...cfg.socios.map(p => String(p.nombre || "").trim()).filter(Boolean), ...(x.senalSocio && !cfg.socios.some(p => p.nombre === x.senalSocio) ? [x.senalSocio] : [])])].map(n => (
-              <button key={n} onClick={() => set("senalSocio", n)} aria-pressed={x.senalSocio === n} style={{ ...R.chip, borderColor: x.senalSocio === n ? "var(--amber)" : "var(--line)", background: x.senalSocio === n ? "rgba(255,180,0,.16)" : "transparent", color: x.senalSocio === n ? "var(--amber)" : "var(--text)", fontWeight: 800 }}>{n}</button>))}
+              <button key={n} onClick={() => set("senalSocio", n)} aria-pressed={x.senalSocio === n} style={{ ...R.chip, borderColor: x.senalSocio === n ? "var(--amber)" : "var(--line)", background: x.senalSocio === n ? "rgba(255,180,0,.16)" : "transparent", color: x.senalSocio === n ? "var(--amber)" : "var(--text)", fontWeight: 680 }}>{n}</button>))}
           </div>
           {!cfg.socios.length && <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 6 }}>Añade los socios en Configuración (6 · Socios) para elegirlos aquí.</div>}
-          {x.senalSocio && senal > 0 && <div style={{ fontSize: 12.5, color: "var(--amber)", fontWeight: 700, marginTop: 6 }}>{x.senalSocio} debe {money(senal)} a la caja hasta que lo reponga. Saldrá en los informes del TPV y en el CRM.</div>}
+          {x.senalSocio && senal > 0 && <div style={{ fontSize: 12.5, color: "var(--amber)", fontWeight: 640, marginTop: 6 }}>{x.senalSocio} debe {money(senal)} a la caja hasta que lo reponga. Saldrá en los informes del TPV y en el CRM.</div>}
         </Field>
-        {C.total != null && senal > 0 && stats?.tarifaCobrada && <div style={{ fontSize: 13, marginBottom: 10, color: "var(--green)", fontWeight: 700 }}><Icono n="ok" s={14} style={IK} />Cobrado en taquilla con la señal ya descontada.</div>}
+        {C.total != null && senal > 0 && stats?.tarifaCobrada && <div style={{ fontSize: 13, marginBottom: 10, color: "var(--green)", fontWeight: 640 }}><Icono n="ok" s={14} style={IK} />Cobrado en taquilla con la señal ya descontada.</div>}
         {C.total != null && !stats?.tarifaCobrada && <div style={{ fontSize: 13, marginBottom: 10 }}>En taquilla pagará <b style={{ color: "var(--accent)" }}>{money(enTaquilla)}</b>{senal > 0 ? ` (${money(C.total)} − ${money(senal)} de señal)` : ""}{promotor?.telefono ? <> · <a href={`tel:${promotor.telefono.replace(/[^\d+]/g, "")}`} style={{ color: "var(--muted)" }}>llamar a {promotor.nombre}</a></> : null}</div>}
       </div>
       <Field label="Nota"><input value={x.nota} maxLength={500} onChange={e => set("nota", e.target.value)} placeholder="Cumpleaños, bengalas a las 2:00…" style={R.input} /></Field>
       {x.telefono && <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
-        {waNumero(x.telefono) && <a href={enlacePedirBebidas({ ...L, nombre: dest.nombre }, ev, C)} target="_blank" rel="noopener noreferrer" style={{ ...R.small, textDecoration: "none", background: "#22d3a6", color: "#04231a", border: "none", padding: "10px 14px", fontWeight: 900 }} title="Abre WhatsApp con un mensaje para que te digan botellas y refrescos"><Icono n="botella" s={15} style={IK} />Pedir bebidas por WhatsApp</a>}
+        {waNumero(x.telefono) && <a href={enlacePedirBebidas({ ...L, nombre: dest.nombre }, ev, C)} target="_blank" rel="noopener noreferrer" style={{ ...R.small, textDecoration: "none", background: "#22d3a6", color: "#04231a", border: "none", padding: "10px 14px", fontWeight: 740 }} title="Abre WhatsApp con un mensaje para que te digan botellas y refrescos"><Icono n="botella" s={15} style={IK} />Pedir bebidas por WhatsApp</a>}
         <a href={`https://wa.me/${x.telefono.replace(/[^\d]/g, "").replace(/^(?=[67]\d{8}$)/, "34")}?text=${encodeURIComponent(`Hola ${x.cliente || ""}, te escribimos de ${ev.name} sobre tu reservado ${dest.nombre}.`)}`} target="_blank" rel="noopener noreferrer" style={{ ...R.small, textDecoration: "none", color: "#22d3a6" }}><Icono n="chat" s={14} style={IK} />WhatsApp a {x.cliente || "el cliente"}</a>
       </div>}
 
       {!nueva && <>
-        <div style={{ fontWeight: 800, margin: "6px 0 4px" }}>Esta noche · {stats?.botellas || 0} botellas · {money(stats?.total || 0)}</div>
+        <div style={{ fontWeight: 680, margin: "6px 0 4px" }}>Esta noche · {stats?.botellas || 0} botellas · {money(stats?.total || 0)}</div>
         {stats?.lineas.length ? stats.lineas.map(v => (
           <div key={v.clientUuid} style={{ ...R.row, fontSize: 13.5 }}>
             <span style={{ color: "var(--muted)", width: 44 }}>{hora(v.ts)}</span>
@@ -702,16 +703,16 @@ function ConfigReservados({ ev, cfg, res, isMobile, flash, onGuardarCfg }) {
         <Field label="Nombre" style={{ gridColumn: isMobile ? "1 / -1" : "auto", marginBottom: 6 }}><input value={t.nombre} maxLength={40} onChange={e => upd(k, t.id, { nombre: e.target.value })} placeholder={k === "tarifas" ? "RESERVADO GRANDE 2 BOT." : "BOTELLA EXTRA"} style={R.input} /></Field>
         {k === "tarifas" && <Field label="Tamaño" style={{ marginBottom: 6 }}><select value={t.tamano || "pequeno"} onChange={e => upd(k, t.id, { tamano: e.target.value })} style={R.input}><option value="pequeno">Pequeño</option><option value="grande">Grande</option></select></Field>}
         <Field label={k === "tarifas" ? "Botellas incluidas" : "Cuenta como botellas"} style={{ marginBottom: 6 }}><input value={t.botellas ?? ""} inputMode="numeric" onChange={e => upd(k, t.id, { botellas: e.target.value.replace(/\D/g, "").slice(0, 2) })} style={R.input} /></Field>
-        <Field label="Precio (€)" style={{ marginBottom: 6 }}><input value={t.precio ?? ""} inputMode="decimal" onChange={e => upd(k, t.id, { precio: e.target.value.replace(/[^\d.,]/g, "").slice(0, 8) })} style={{ ...R.input, fontWeight: 800 }} /></Field>
+        <Field label="Precio (€)" style={{ marginBottom: 6 }}><input value={t.precio ?? ""} inputMode="decimal" onChange={e => upd(k, t.id, { precio: e.target.value.replace(/[^\d.,]/g, "").slice(0, 8) })} style={{ ...R.input, fontWeight: 680 }} /></Field>
       </div>
       {k === "tarifas" && <Field label="Qué incluye" style={{ marginBottom: 6 }}><input value={t.incluye || ""} maxLength={140} onChange={e => upd(k, t.id, { incluye: e.target.value })} placeholder="2 botellas + refrescos + hielo" style={R.input} /></Field>}
       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 4 }}>
         <SelectorIcono value={t.emoji || (k === "tarifas" ? "i:reservado" : "i:botella")} color={t.color} onChange={v => upd(k, t.id, { emoji: v })} size={44} />
         <div style={{ display: "flex", gap: 4 }}>{COLORES.map(c => <button key={c} onClick={() => upd(k, t.id, { color: c })} aria-label={"Color " + c} style={{ width: 24, height: 24, borderRadius: 24, background: c, border: (t.color || "") === c ? "3px solid #fff" : "2px solid transparent", cursor: "pointer" }} />)}</div>
-        <label style={{ display: "inline-flex", alignItems: "center", gap: 8, marginLeft: "auto", fontWeight: 700, fontSize: 13.5, cursor: "pointer" }}>
+        <label style={{ display: "inline-flex", alignItems: "center", gap: 8, marginLeft: "auto", fontWeight: 640, fontSize: 13.5, cursor: "pointer" }}>
           <input type="checkbox" checked={t.mostrar !== false} onChange={e => upd(k, t.id, { mostrar: e.target.checked })} style={{ width: 18, height: 18 }} />Mostrar en el TPV
         </label>
-        {k === "tarifas" && <label style={{ display: "inline-flex", alignItems: "center", gap: 8, fontWeight: 700, fontSize: 13.5, cursor: "pointer" }}>
+        {k === "tarifas" && <label style={{ display: "inline-flex", alignItems: "center", gap: 8, fontWeight: 640, fontSize: 13.5, cursor: "pointer" }}>
           <input type="checkbox" checked={t.online !== false} onChange={e => upd(k, t.id, { online: e.target.checked })} style={{ width: 18, height: 18 }} />Reservable por la web
         </label>}
         <button onClick={() => del(k, t.id)} style={{ ...R.small, color: "var(--red)" }}>Quitar</button>
@@ -730,13 +731,13 @@ function ConfigReservados({ ev, cfg, res, isMobile, flash, onGuardarCfg }) {
         <>
           <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
             <button onClick={quitarUltimo} disabled={!res.reservados.length} style={{ ...R.ghost, width: 48, padding: "10px 0", fontSize: 20 }} aria-label="Quitar el último reservado">−</button>
-            <div style={{ fontSize: 30, fontWeight: 900, minWidth: 44, textAlign: "center" }}>{res.reservados.length}</div>
+            <div style={{ fontSize: 30, fontWeight: 740, minWidth: 44, textAlign: "center" }}>{res.reservados.length}</div>
             <button onClick={nuevoRes} style={{ ...R.primary, width: 48, padding: "10px 0", fontSize: 20 }} aria-label="Añadir un reservado">+</button>
             <span style={{ ...R.sub, marginTop: 0 }}>reservados</span>
           </div>
           {res.reservados.map(r => (
             <div key={r.id} style={{ ...R.row, flexWrap: "wrap" }}>
-              <input defaultValue={r.nombre} maxLength={40} onBlur={e => { const v = e.target.value.trim(); if (v && v !== r.nombre) res.guardar({ ...r, nombre: v }); }} aria-label="Nombre" style={{ ...R.input, width: 120, fontWeight: 800 }} />
+              <input defaultValue={r.nombre} maxLength={40} onBlur={e => { const v = e.target.value.trim(); if (v && v !== r.nombre) res.guardar({ ...r, nombre: v }); }} aria-label="Nombre" style={{ ...R.input, width: 120, fontWeight: 680 }} />
               <select value={r.tamano} onChange={e => res.guardar({ ...r, tamano: e.target.value })} aria-label="Tamaño" style={{ ...R.input, width: 130 }}><option value="pequeno">Pequeño</option><option value="grande">Grande</option></select>
               <input defaultValue={r.personas ?? ""} inputMode="numeric" placeholder="Personas" onBlur={e => { const v = e.target.value.replace(/\D/g, ""); if (String(r.personas ?? "") !== v) res.guardar({ ...r, personas: v === "" ? null : Number(v) }); }} aria-label="Personas" style={{ ...R.input, width: 110 }} />
               <Estado e={r.estado} />
@@ -778,7 +779,7 @@ function ConfigReservados({ ev, cfg, res, isMobile, flash, onGuardarCfg }) {
         </>)}
 
       {bloque("7 · Ticket", null,
-        <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, fontWeight: 700, cursor: "pointer" }}>
+        <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, fontWeight: 640, cursor: "pointer" }}>
           <span>Añadir la línea «RESERVADO R3» al ticket<span style={{ display: "block", ...R.sub }}>El resto del ticket sale igual (misma plantilla y opciones). Si hay señal, se imprime también lo pagado antes y ahora.</span></span>
           <input type="checkbox" checked={d.lineaTicket} onChange={e => set("lineaTicket", e.target.checked)} style={{ width: 22, height: 22, flexShrink: 0 }} />
         </label>)}
@@ -786,7 +787,7 @@ function ConfigReservados({ ev, cfg, res, isMobile, flash, onGuardarCfg }) {
       <Escaparate activo={!puede(acc, "reserva_online", ev, hoyLocal())} funcion="reserva_online"><Suspense fallback={null}><ReservaOnline ev={ev} cfg={d} flash={flash} tieneplano={!!cfg.plano?.elementos?.length} /></Suspense></Escaparate>
 
       <div style={{ position: "sticky", bottom: 0, background: "var(--bg)", padding: "10px 0", display: "flex", alignItems: "center", gap: 10, justifyContent: "flex-end" }}>
-        {cambiado && <span style={{ color: "var(--amber)", fontWeight: 700, fontSize: 13 }}>Cambios sin guardar</span>}
+        {cambiado && <span style={{ color: "var(--amber)", fontWeight: 640, fontSize: 13 }}>Cambios sin guardar</span>}
         <button onClick={guardar} disabled={!cambiado} style={{ ...R.primary, opacity: cambiado ? 1 : .45 }}>Guardar configuración</button>
       </div>
     </div>
@@ -831,12 +832,12 @@ export function VentaSocio({ ev, res, sales, fijo, defCaja, onVender, onClose })
       onVender({ item, reservado: r, precio, cobro, metodo, caja: cajaObj, socio: socio.trim().slice(0, 60) });
     });
   };
-  const paso = (n, t) => <div style={{ fontWeight: 800, fontSize: 14, margin: "14px 0 8px", display: "flex", alignItems: "center", gap: 8 }}><span style={{ width: 22, height: 22, borderRadius: 22, background: "var(--accent)", color: "#fff", display: "inline-grid", placeItems: "center", fontSize: 12 }}>{n}</span>{t}</div>;
+  const paso = (n, t) => <div style={{ fontWeight: 680, fontSize: 14, margin: "14px 0 8px", display: "flex", alignItems: "center", gap: 8 }}><span style={{ width: 22, height: 22, borderRadius: 22, background: "var(--accent)", color: "#fff", display: "inline-grid", placeItems: "center", fontSize: 12 }}>{n}</span>{t}</div>;
   const chip = (on) => ({ ...R.chip, borderColor: on ? "var(--accent)" : "var(--line)", background: on ? "rgba(255,90,60,.14)" : "transparent" });
   return (
     <Hoja title="Vender sin ticket" sub="Venta de un socio desde su móvil. No se imprime nada." onClose={onClose}
       footer={<>
-        {err && <div style={{ color: "var(--red)", fontWeight: 700, fontSize: 13.5, marginBottom: 8 }}>{err}</div>}
+        {err && <div style={{ color: "var(--red)", fontWeight: 640, fontSize: 13.5, marginBottom: 8 }}>{err}</div>}
         <button onClick={vender} style={{ ...R.primary, width: "100%", padding: 15, fontSize: 17, opacity: listo ? 1 : .55 }}>{comprobando ? "Comprobando…" : <>Vender {item ? money(precio) : ""}</>}{cajaObj ? ` · a ${cajaObj.name}` : ""}</button>
       </>}>
       {paso(1, "Reservado")}
@@ -844,8 +845,8 @@ export function VentaSocio({ ev, res, sales, fijo, defCaja, onVender, onClose })
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(84px,1fr))", gap: 8 }}>
           {res.reservados.map(x => { const e = ESTADOS[x.estado] || ESTADOS.libre; const on = sel === x.id; return (
             <button key={x.id} onClick={() => { setSel(x.id); setErr(""); }} style={{ textAlign: "left", background: on ? e.bg : "transparent", border: `2px solid ${on ? e.c : "var(--line)"}`, borderRadius: 12, padding: "8px 10px", color: "var(--text)", cursor: "pointer" }}>
-              <div style={{ fontSize: 18, fontWeight: 900 }}>{x.nombre}</div>
-              <div style={{ fontSize: 11, color: e.c, fontWeight: 800 }}>{e.t}</div>
+              <div style={{ fontSize: 18, fontWeight: 740 }}>{x.nombre}</div>
+              <div style={{ fontSize: 11, color: e.c, fontWeight: 680 }}>{e.t}</div>
               {x.cliente && <div style={{ fontSize: 11.5, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{x.cliente}</div>}
             </button>); })}
         </div>}
@@ -854,8 +855,8 @@ export function VentaSocio({ ev, res, sales, fijo, defCaja, onVender, onClose })
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           {lista.map(it => <button key={it.id} onClick={() => { setItemId(it.id); setErr(""); }} style={chip(itemId === it.id)}><span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><IconoProducto v={it.id === "__reserva" ? "i:estrella" : (it.emoji || (it.tipo === "tarifa" ? "i:reservado" : "i:botella"))} s={16} />{it.id === "__reserva" ? `Su reserva · ${it.nombre}` : it.nombre} · {money(it.precio)}</span></button>)}
         </div>}
-      {cobro && cobro.senal > 0 && <div style={{ fontSize: 13, marginTop: 8, color: "var(--green)", fontWeight: 700 }}>Se descuenta la señal: {money(cobro.total)} − {money(cobro.senal)} = {money(cobro.aCobrar)}</div>}
-      {cobro?.yaCobrada && <div style={{ fontSize: 13, marginTop: 8, color: "var(--amber)", fontWeight: 700 }}><Icono n="aviso" s={14} style={IK} />Este reservado ya tiene una tarifa cobrada.</div>}
+      {cobro && cobro.senal > 0 && <div style={{ fontSize: 13, marginTop: 8, color: "var(--green)", fontWeight: 640 }}>Se descuenta la señal: {money(cobro.total)} − {money(cobro.senal)} = {money(cobro.aCobrar)}</div>}
+      {cobro?.yaCobrada && <div style={{ fontSize: 13, marginTop: 8, color: "var(--amber)", fontWeight: 640 }}><Icono n="aviso" s={14} style={IK} />Este reservado ya tiene una tarifa cobrada.</div>}
       {paso(3, "Cómo ha pagado")}
       <div style={{ display: "flex", gap: 8 }}>
         {[["efectivo", <><Icono n="dinero" s={15} style={IK} />Efectivo</>], ["tarjeta", <><Icono n="tarjeta" s={15} style={IK} />Tarjeta</>]].map(([k, t]) => <button key={k} onClick={() => { setMetodo(k); setErr(""); }} style={{ ...chip(metodo === k), flex: 1, justifyContent: "center", padding: "12px" }}>{t}</button>)}
@@ -868,7 +869,7 @@ export function VentaSocio({ ev, res, sales, fijo, defCaja, onVender, onClose })
         : <input value={socio} maxLength={60} onChange={e => setSocio(e.target.value)} placeholder="Nombre del socio (añade la lista en Configuración)" style={R.input} />}
       {metodo === "efectivo" && socio && <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 6 }}>El cierre Z de {cajaObj?.name || "la caja"} indicará que {socio} tiene {item ? money(precio) : "este dinero"} y debe entregarlo.</div>}
       {paso(6, esClave ? "Contraseña de administrador" : "PIN de administrador")}
-      <input value={pin} onChange={e => { setPin(esClave ? e.target.value.slice(0, 64) : e.target.value.replace(/\D/g, "").slice(0, 12)); setErr(""); }} type="password" inputMode={esClave ? "text" : "numeric"} autoComplete="off" autoCapitalize="off" aria-label={esClave ? "Contraseña de administrador" : "PIN de administrador"} placeholder={esClave ? "Contraseña" : "••••"} style={{ ...R.input, fontSize: esClave ? 18 : 22, letterSpacing: esClave ? 0 : 6, textAlign: "center", fontWeight: 900 }} />
+      <input value={pin} onChange={e => { setPin(esClave ? e.target.value.slice(0, 64) : e.target.value.replace(/\D/g, "").slice(0, 12)); setErr(""); }} type="password" inputMode={esClave ? "text" : "numeric"} autoComplete="off" autoCapitalize="off" aria-label={esClave ? "Contraseña de administrador" : "PIN de administrador"} placeholder={esClave ? "Contraseña" : "••••"} style={{ ...R.input, fontSize: esClave ? 18 : 22, letterSpacing: esClave ? 0 : 6, textAlign: "center", fontWeight: 740 }} />
     </Hoja>
   );
 }
@@ -893,7 +894,7 @@ export function InformeReservados({ ev, res, sales, isMobile }) {
   return (
     <div style={{ ...R.panel, marginBottom: 16 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 4 }}>
-        <div style={{ fontWeight: 800 }}><Icono n="estrella" s={15} style={IK} />Reservados VIP</div>
+        <div style={{ fontWeight: 680 }}><Icono n="estrella" s={15} style={IK} />Reservados VIP</div>
         <button onClick={csv} style={R.small}><Icono n="descargar" s={14} style={IK} />CSV de reservados</button>
       </div>
       <div style={{ ...R.sub, marginBottom: 12 }}>Lo cobrado en el TPV ya está dentro de la facturación. Las señales no entran en las cajas de las barras: las tiene quien las cobró (si es un socio, sale abajo en «Dinero que tienen los socios»).</div>
@@ -911,12 +912,12 @@ export function InformeReservados({ ev, res, sales, isMobile }) {
           </tr></thead>
           <tbody>{filas.map(({ r, s }) => (
             <tr key={r.id} style={{ borderTop: "1px solid var(--line)", textAlign: "right" }}>
-              <td style={{ textAlign: "left", padding: "8px 4px", fontWeight: 800, whiteSpace: "nowrap" }}>{r.nombre} <Estado e={r.estado} /></td>
+              <td style={{ textAlign: "left", padding: "8px 4px", fontWeight: 680, whiteSpace: "nowrap" }}>{r.nombre} <Estado e={r.estado} /></td>
               <td style={{ textAlign: "left", padding: "8px 4px", maxWidth: 160, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.cliente || "—"}</td>
               <td style={{ padding: "8px 4px" }}>{s.botellas}</td>
               <td style={{ padding: "8px 4px", color: r.senal > 0 ? "var(--amber)" : "var(--muted)" }}>{money(r.estado !== "libre" ? r.senal : 0)}</td>
               <td style={{ padding: "8px 4px" }}>{money(s.cobrado)}</td>
-              <td style={{ padding: "8px 4px", fontWeight: 800 }}>{money(s.total)}</td>
+              <td style={{ padding: "8px 4px", fontWeight: 680 }}>{money(s.total)}</td>
             </tr>))}</tbody>
         </table>
       </div>

@@ -10,10 +10,10 @@ import { Icono as IcoUI, enTexto as ikUI } from "./iconos";
 const ESTADO_PEDIDO = { pendiente: ["Pagando", "#c084fc"], pagado: ["Pagada", "var(--green)"], caducado: ["No pagó", "var(--muted)"], cancelado: ["Cancelada", "var(--muted)"], conflicto: ["Revisar: pagó tarde", "var(--red)"] };
 const K = {
   panel: { background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 16, padding: 16, marginBottom: 14 },
-  lbl: { display: "block", fontSize: 12, fontWeight: 800, color: "var(--muted)", textTransform: "uppercase", letterSpacing: .7, margin: "14px 0 6px" },
+  lbl: { display: "block", fontSize: 12, fontWeight: 680, color: "var(--muted)", margin: "14px 0 6px" },
   input: { width: "100%", boxSizing: "border-box", minHeight: 44, padding: "10px 12px", borderRadius: 12, border: "1px solid var(--line)", background: "var(--surface2)", color: "var(--text)", fontSize: 16, font: "inherit" },
-  btn: { minHeight: 44, padding: "0 14px", borderRadius: 12, border: "1px solid var(--line)", background: "var(--surface2)", color: "var(--text)", fontWeight: 800, fontSize: 14, cursor: "pointer" },
-  chip: (on) => ({ minHeight: 40, padding: "0 13px", borderRadius: 999, border: `1px solid ${on ? "var(--accent)" : "var(--line)"}`, background: on ? "rgba(255,90,60,.12)" : "var(--surface2)", color: on ? "var(--accent)" : "var(--text)", fontWeight: 800, cursor: "pointer" }),
+  btn: { minHeight: 44, padding: "0 14px", borderRadius: 12, border: "1px solid var(--line)", background: "var(--surface2)", color: "var(--text)", fontWeight: 680, fontSize: 14, cursor: "pointer" },
+  chip: (on) => ({ minHeight: 40, padding: "0 13px", borderRadius: 999, border: `1px solid ${on ? "var(--accent)" : "var(--line)"}`, background: on ? "rgba(255,90,60,.12)" : "var(--surface2)", color: on ? "var(--accent)" : "var(--text)", fontWeight: 680, cursor: "pointer" }),
 };
 const money = (n) => (Number(n) || 0).toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
 const lista = (t) => [...new Set(String(t || "").split(/[,\n]/).map(x => x.trim()).filter(Boolean))].slice(0, 80);
@@ -67,7 +67,7 @@ export function ReservaOnlineConfig({ ev, cfg, flash, tieneplano }) {
   if (w === undefined) return <div style={K.panel}>Cargando la reserva online…</div>;
   if (w === false) return <div style={{ ...K.panel, color: "var(--muted)" }}>La reserva online aún no está disponible en la base de datos.</div>;
   return (<div style={K.panel}>
-    <div style={{ fontSize: 15.5, fontWeight: 800 }}>8 · Reserva online </div>
+    <div style={{ fontSize: 15.5, fontWeight: 680 }}>8 · Reserva online </div>
     <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 2 }}>Un enlace para tus clientes: ven el plano en directo, eligen mesa, pack, botellas y mezclas, y pagan el adelanto. La mesa se bloquea mientras pagan y, si no terminan, se libera sola.</div>
     {!w ? <button type="button" disabled={busy} onClick={crear} style={{ ...K.btn, marginTop: 12, background: "var(--accent)", border: "none", color: "#fff" }}>Crear el enlace de reservas</button> : <>
       <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginTop: 14, padding: 12, borderRadius: 14, border: `1px solid ${d.activo ? "var(--green)" : "var(--line)"}`, cursor: "pointer" }}>
@@ -81,7 +81,7 @@ export function ReservaOnlineConfig({ ev, cfg, flash, tieneplano }) {
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{[0, 25, 30, 50, 100].map(v => <button key={v} type="button" onClick={() => setD(x => ({ ...x, adelanto_pct: v }))} style={K.chip(Number(d.adelanto_pct) === v)}>{v === 0 ? "Sin pago" : `${v} %`}</button>)}</div>
       <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 6 }}>{Number(d.adelanto_pct) === 0 ? "La reserva se confirma sin pagar nada (más riesgo de que no vengan)." : `El cliente paga el ${d.adelanto_pct} % al reservar y el resto en el local. Los gastos de gestión se suman aparte.`}</div>
       {Number(d.adelanto_pct) > 0 && (cuenta?.estado === "activa" && cuenta?.recibe
-        ? <div style={{ fontSize: 13, color: "var(--green)", fontWeight: 700, marginTop: 8 }}>✓ Monedero de cobros activo: los adelantos llegan a tu cuenta.</div>
+        ? <div style={{ fontSize: 13, color: "var(--green)", fontWeight: 640, marginTop: 8 }}>✓ Monedero de cobros activo: los adelantos llegan a tu cuenta.</div>
         : <div style={{ marginTop: 10, padding: 12, borderRadius: 12, border: "1px solid var(--amber)", fontSize: 13.5 }}>
             <b>Para cobrar por la web necesitas tu monedero de cobros.</b> Es una cuenta segura de Stripe a tu nombre donde llega el dinero{cuenta ? " (tienes el alta a medias)" : ""}.
             <button type="button" disabled={busy} onClick={monedero} style={{ ...K.btn, width: "100%", marginTop: 8, borderColor: "var(--amber)" }}>{cuenta ? "Terminar el alta del monedero" : "Activar mi monedero de cobros"}</button>
@@ -101,7 +101,7 @@ export function ReservaOnlineConfig({ ev, cfg, flash, tieneplano }) {
       <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
         <div style={{ background: "#fff", padding: 8, borderRadius: 12, lineHeight: 0 }}><QrCodigo texto={enlace} modulo={3} /></div>
         <div style={{ flex: "1 1 200px", minWidth: 0 }}>
-          <div style={{ fontSize: 13, fontWeight: 700, overflowWrap: "anywhere", color: "var(--accent)" }}>{enlace}</div>
+          <div style={{ fontSize: 13, fontWeight: 640, overflowWrap: "anywhere", color: "var(--accent)" }}>{enlace}</div>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>
             <button type="button" onClick={copiar} style={K.btn}><IcoUI n="enlace" s={16} style={ikUI} />Copiar</button>
             <a href={`https://wa.me/?text=${encodeURIComponent(`Reserva tu mesa VIP para ${ev.name}: ${enlace}`)}`} target="_blank" rel="noopener noreferrer" style={{ ...K.btn, display: "inline-flex", alignItems: "center", textDecoration: "none" }}>WhatsApp</a>
@@ -115,7 +115,7 @@ export function ReservaOnlineConfig({ ev, cfg, flash, tieneplano }) {
         {pedidos.map(p => { const [t, c] = ESTADO_PEDIDO[p.estado] || [p.estado, "var(--muted)"]; return (
           <div key={p.codigo} style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 0", borderBottom: "1px solid var(--line)", fontSize: 14 }}>
             <div style={{ flex: 1, minWidth: 0 }}><b>{p.mesa}</b> · {p.nombre}<div style={{ fontSize: 12.5, color: "var(--muted)" }}>{p.codigo} · {p.telefono} · adelanto {money(p.adelanto)} de {money(p.total)}</div></div>
-            <span style={{ fontSize: 11.5, fontWeight: 900, color: c, border: `1px solid ${c}`, borderRadius: 999, padding: "2px 8px", whiteSpace: "nowrap" }}>{t}</span>
+            <span style={{ fontSize: 11.5, fontWeight: 740, color: c, border: `1px solid ${c}`, borderRadius: 999, padding: "2px 8px", whiteSpace: "nowrap" }}>{t}</span>
           </div>); })}
         {pedidos.some(p => p.estado === "conflicto") && <div style={{ fontSize: 12.5, color: "var(--red)", marginTop: 6 }}>«Pagó tarde»: pagó después de que su mesa se liberara y otra persona la reservó. Devuélvele el adelanto o búscale otra mesa.</div>}
       </>}

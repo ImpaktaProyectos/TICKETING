@@ -9,6 +9,12 @@ Todo en español de España, para usuarios no técnicos: textos claros, sin jerg
   Las webs públicas de cada evento (`src/web/`) tienen su propio diseño elegido por el organizador.
 - **Colores**: los de la app, por variables: `--bg`, `--surface`, `--surface2`, `--line`, `--text`, `--muted`, `--accent` (naranja de marca #ff5a3c),
   `--green`, `--amber`, `--red`. No inventar tonos nuevos; si hace falta otro, reutilizar uno que ya use el TPV o el CRM.
+- **Acabado de vidrio** (estilo Apple): todos los valores están en `src/vidrio.js`; para retocar el aspecto se cambia ahí, no pantalla a pantalla.
+  Tarjetas `--surface` + `--sombra`; controles `--surface2`; ventanas `--hoja` + `--sombra-alta`; cabeceras, menú lateral y barra de abajo `--barra` + `...vidrio`;
+  lo que tiene que tapar lo que pasa por debajo (columnas y pies fijos, desplegables) `--solido`. `--surface` es translúcido: nunca usarlo para tapar.
+  El desenfoque (`backdrop-filter`) solo en barras y ventanas fijas: en tarjetas con scroll el iPhone las deja sin pintar.
+  La barra de abajo flota: el scroll de esa pantalla deja libre `HUECO_NAV`. Etiquetas en minúscula normal, sin mayúsculas espaciadas.
+- **Animaciones**: cortas (menos de 300 ms), solo `transform` y `opacity`, y nunca en algo que frene la venta. Respetar «menos movimiento» y «menos transparencia».
 - **Ventanas** (hojas, avisos, confirmaciones, vistas previas, pantallas sobre la app): SIEMPRE dentro de `<Capa>` (`src/Capa.jsx`)
   o del `Sheet` del CRM (que ya la usa). La capa les da la tipografía y los colores de la app y evita que en el iPhone las tape
   la barra de abajo o se quede enganchado el scroll. Nunca un `position: fixed` suelto dentro de una zona con scroll.

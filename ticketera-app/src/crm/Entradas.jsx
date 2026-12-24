@@ -88,7 +88,7 @@ export function FechaHora({ valor, onChange, titulo = "Elige día y hora", place
   const elegido = dia ? deLocal(`${dia}T${p2(h)}:${p2(m)}`) : null;
   return (<>
     <div style={{ display: "flex", gap: 6 }}>
-      <button type="button" onClick={abrir} style={{ ...C.input, display: "flex", alignItems: "center", gap: 10, cursor: "pointer", textAlign: "left", fontWeight: valor ? 800 : 600, color: valor ? "var(--text)" : "var(--muted)", minHeight: 46 }}>
+      <button type="button" onClick={abrir} style={{ ...C.input, display: "flex", alignItems: "center", gap: 10, cursor: "pointer", textAlign: "left", fontWeight: valor ? 680 : 600, color: valor ? "var(--text)" : "var(--muted)", minHeight: 46 }}>
         <Icon n="calendar" s={18} c={valor ? "var(--accent)" : "var(--muted)"} />
         <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", }}>{valor ? fechaTxt(valor, true) : placeholder}</span>
       </button>
@@ -187,7 +187,7 @@ function EntradasEventos({ ev, events, onSelectEvent, flash, ingresos, barras, o
         <button onClick={() => setElegir(true)} aria-label={`Cambiar de evento (ahora: ${ev.name})`} style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 12, background: "transparent", border: "none", color: "var(--text)", cursor: "pointer", textAlign: "left", padding: 2 }}>
           <Miniatura url={d?.ficha?.flyer_url || w?.flyer_url} s={48} />
           <span style={{ flex: 1, minWidth: 0 }}>
-            <span style={{ display: "block", fontSize: 11.5, fontWeight: 600, color: "var(--muted)", textTransform: "uppercase", letterSpacing: 1 }}>Evento</span>
+            <span style={{ display: "block", fontSize: 11.5, fontWeight: 600, color: "var(--muted)" }}>Evento</span>
             <b style={{ display: "block", fontSize: 16, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{ev.name}</b>
             <span style={{ fontSize: 12.5, color: "var(--muted)" }}>{fechaTxt(ev.startsAt || ev.date)}</span>
           </span>
@@ -198,11 +198,11 @@ function EntradasEventos({ ev, events, onSelectEvent, flash, ingresos, barras, o
 
 
       {cargando ? <div style={{ ...C.panel, color: "var(--muted)", textAlign: "center" }}>Cargando…</div>
-        : d?.error ? <div style={{ ...C.panel, color: "var(--amber)", fontWeight: 700 }}>No se ha podido cargar la venta online. Revisa la conexión.</div>
+        : d?.error ? <div style={{ ...C.panel, color: "var(--amber)", fontWeight: 640 }}>No se ha podido cargar la venta online. Revisa la conexión.</div>
         : !d?.ficha ? (
           <section style={{ ...C.hero, padding: isMobile ? 18 : 28, textAlign: "center" }}>
             <div style={{ display: "flex", justifyContent: "center", marginBottom: 10 }}><Tile n="ticket" s={56} /></div>
-            <div style={{ fontSize: isMobile ? 22 : 28, fontWeight: 700 }}>Vende entradas de «{ev.name}» online</div>
+            <div style={{ fontSize: isMobile ? 22 : 28, fontWeight: 640 }}>Vende entradas de «{ev.name}» online</div>
             <div style={{ color: "var(--muted)", fontSize: 14, maxWidth: 520, margin: "8px auto 16px" }}>Tendrá su propia página de venta con el flyer, los tramos, cuenta atrás y entradas nominativas con QR de un solo uso. Empieza en borrador: nadie la ve hasta que la publiques.</div>
             <div style={{ display: "flex", justifyContent: "center", gap: 8, flexWrap: "wrap", marginBottom: 18 }}>
               {PASOS.map((p, i) => <span key={p.k} style={{ ...C.tag }}><b style={{ color: "var(--accent)" }}>{i + 1}</b>{p.t}</span>)}
@@ -275,7 +275,7 @@ export function EnlaceResumen({ ev, f, flash }) {
   const copiar = async () => { try { await navigator.clipboard.writeText(url); flash("Enlace copiado"); } catch { flash(url); } };
   return (
     <section style={{ ...C.panel, padding: 12 }}>
-      <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 1.2, textTransform: "uppercase", color: "var(--muted)", marginBottom: 6 }}>Enlace de venta{f.estado === "borrador" ? " · en borrador" : ""}</div>
+      <div style={{ fontSize: 12, fontWeight: 640, color: "var(--muted)", marginBottom: 6 }}>Enlace de venta{f.estado === "borrador" ? " · en borrador" : ""}</div>
       <div style={{ fontSize: 14, wordBreak: "break-all", marginBottom: 10 }}>{url}</div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
         <button onClick={copiar} style={{ ...C.btnGhost, minHeight: 44, padding: "0 8px" }}><Icon n="copy" s={16} />Copiar</button>
@@ -325,8 +325,8 @@ export function AforoSala({ ev, ficha, setFicha, sumaTramos, isMobile }) {
           <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 2, lineHeight: 1.45 }}>Las personas que caben de verdad. Cuenta todo: online, invitaciones, puntos de venta, taquilla y otras ticketeras. Al llenarse, la web deja de vender.</div>
         </div>
         <div style={{ position: "relative", width: isMobile ? "100%" : 160 }}>
-          <input inputMode="numeric" aria-label="Aforo de la sala" value={txt} placeholder="Sin límite" onChange={(e) => cambiar(e.target.value)} style={{ ...C.input, paddingRight: 70, fontWeight: 800, fontSize: 18 }} />
-          <span style={{ position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)", color: "var(--muted)", fontWeight: 700, fontSize: 13 }}>personas</span>
+          <input inputMode="numeric" aria-label="Aforo de la sala" value={txt} placeholder="Sin límite" onChange={(e) => cambiar(e.target.value)} style={{ ...C.input, paddingRight: 70, fontWeight: 680, fontSize: 18 }} />
+          <span style={{ position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)", color: "var(--muted)", fontWeight: 640, fontSize: 13 }}>personas</span>
         </div>
       </div>
       {a && oc != null && (
@@ -335,7 +335,7 @@ export function AforoSala({ ev, ficha, setFicha, sumaTramos, isMobile }) {
           <span style={{ display: "block" }}>Online {est.online} · Puntos de venta {est.puntos} · Otras ventas {est.otras}</span>
         </div>
       )}
-      {a && sumaTramos != null && sumaTramos > a && <div style={{ marginTop: 8, fontSize: 12.5, color: "var(--amber)", fontWeight: 700 }}>Los tramos suman {sumaTramos} entradas y la sala {a}: la web dejará de vender al llegar a {a}, aunque queden entradas en los tramos.</div>}
+      {a && sumaTramos != null && sumaTramos > a && <div style={{ marginTop: 8, fontSize: 12.5, color: "var(--amber)", fontWeight: 640 }}>Los tramos suman {sumaTramos} entradas y la sala {a}: la web dejará de vender al llegar a {a}, aunque queden entradas en los tramos.</div>}
       {a && sumaTramos != null && sumaTramos < a && <div style={{ marginTop: 8, fontSize: 12.5, color: "var(--muted)" }}>Los tramos suman {sumaTramos}: las otras {a - sumaTramos} plazas quedan para puntos de venta, taquilla u otras ticketeras.</div>}
     </section>
   );
@@ -450,7 +450,7 @@ function Editor({ ev, d, setD, flash, isMobile, onDuplicar, onCambio }) {
     <section style={{ ...C.panel, padding: isMobile ? 14 : 18 }}>
       <div style={{ display: "flex", alignItems: "flex-start", gap: 12, marginBottom: 14 }}>
         <Tile n={i} s={36} />
-        <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 700, fontSize: 16 }}>{t}</div>{sub && <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 2 }}>{sub}</div>}</div>
+        <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 640, fontSize: 16 }}>{t}</div>{sub && <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 2 }}>{sub}</div>}</div>
         {extra}
       </div>
       {children}
@@ -468,8 +468,8 @@ function Editor({ ev, d, setD, flash, isMobile, onDuplicar, onCambio }) {
             aviso="Si acaba de madrugada, elige el día siguiente (o usa un atajo)."
             sugerencias={evLocal.inicio && evLocal.inicio.length > 10 ? [{ t: "4 h después", v: sumarHoras(evLocal.inicio, 4) }, { t: "6 h después", v: sumarHoras(evLocal.inicio, 6) }, { t: "8 h después", v: sumarHoras(evLocal.inicio, 8) }] : []} /></Field>
         </div>
-        {finMal && <div style={{ fontSize: 13, color: "var(--red)", fontWeight: 700, marginTop: -6, marginBottom: 6 }}>La hora de fin es anterior al inicio. Si acaba de madrugada, elige el día siguiente.</div>}
-        {evLocal.inicio && evLocal.inicio.length <= 10 && <div style={{ fontSize: 13, color: "var(--amber)", fontWeight: 700, marginTop: -6 }}>Falta la hora de inicio: toca la fecha y elige la hora.</div>}
+        {finMal && <div style={{ fontSize: 13, color: "var(--red)", fontWeight: 640, marginTop: -6, marginBottom: 6 }}>La hora de fin es anterior al inicio. Si acaba de madrugada, elige el día siguiente.</div>}
+        {evLocal.inicio && evLocal.inicio.length <= 10 && <div style={{ fontSize: 13, color: "var(--amber)", fontWeight: 640, marginTop: -6 }}>Falta la hora de inicio: toca la fecha y elige la hora.</div>}
       </>)}
       {tarjeta("globe", "Organización", "La marca o la sala que organiza. El evento sale en su microsite y se puede comprar junto a sus otras fiestas.", (
         <SelectorOrg valor={f.organizacion_id || ""} onChange={(v) => setFicha({ organizacion_id: v || null })} />
@@ -618,7 +618,7 @@ function Editor({ ev, d, setD, flash, isMobile, onDuplicar, onCambio }) {
         </div>
         {CAMPOS.map(c => (
           <div key={c.k} style={{ ...C.row, flexWrap: "wrap" }}>
-            <span style={{ fontWeight: 700 }}>{c.t}</span>
+            <span style={{ fontWeight: 640 }}>{c.t}</span>
             <Seg size="sm" valor={form[c.k]} onChange={(v) => setFicha({ formulario: { ...form, [c.k]: v } })} opciones={[{ k: "no", t: "No pedir" }, { k: "opcional", t: "Opcional" }, { k: "obligatorio", t: "Obligatorio" }]} />
           </div>))}
         <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 8 }}>Pide solo lo que necesites: cuantos menos datos, más gente termina la compra (y menos datos personales que custodiar).</div>
@@ -649,7 +649,7 @@ function Editor({ ev, d, setD, flash, isMobile, onDuplicar, onCambio }) {
           {[["pruebas", "Pruebas", "Se puede «comprar» cualquier tramo sin pagar. Las entradas salen marcadas como PRUEBA y no valen en la puerta."], ["real", "Real", "Entradas válidas para entrar. Por ahora solo se emiten los tramos gratuitos (0 €); los de pago llegarán con la pasarela de cobro."]].map(([k, t, s]) => {
             const on = (f.modo || "pruebas") === k; return (
               <button key={k} onClick={() => setFicha({ modo: k })} aria-pressed={on} style={{ textAlign: "left", padding: 14, borderRadius: 14, cursor: "pointer", color: "var(--text)", border: `2px solid ${on ? (k === "real" ? "var(--green)" : "var(--amber)") : "var(--line)"}`, background: on ? `color-mix(in srgb, ${k === "real" ? "var(--green)" : "var(--amber)"} 9%, var(--surface))` : "var(--surface)" }}>
-                <span style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 700, fontSize: 15.5 }}><span style={{ width: 20, height: 20, borderRadius: 20, border: `2px solid ${on ? "var(--text)" : "var(--line)"}`, display: "grid", placeItems: "center" }}>{on && <span style={{ width: 10, height: 10, borderRadius: 10, background: "var(--text)" }} />}</span>{t}</span>
+                <span style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 640, fontSize: 15.5 }}><span style={{ width: 20, height: 20, borderRadius: 20, border: `2px solid ${on ? "var(--text)" : "var(--line)"}`, display: "grid", placeItems: "center" }}>{on && <span style={{ width: 10, height: 10, borderRadius: 10, background: "var(--text)" }} />}</span>{t}</span>
                 <span style={{ display: "block", fontSize: 12.5, color: "var(--muted)", marginTop: 6, lineHeight: 1.4 }}>{s}</span>
               </button>); })}
           {(f.modo || "pruebas") === "pruebas" && <label style={{ gridColumn: "1 / -1", display: "flex", gap: 10, alignItems: "flex-start", padding: "10px 4px 0", cursor: "pointer", fontSize: 13.5 }}>
@@ -662,17 +662,17 @@ function Editor({ ev, d, setD, flash, isMobile, onDuplicar, onCambio }) {
       {tarjeta("users", "Cambios de nombre", "Las entradas no se devuelven: quien no pueda ir se la pasa a otra persona.", <CambiosNombre ev={ev} f={f} setFicha={setFicha} flash={flash} isMobile={isMobile} />)}
       <section style={{ ...C.hero, padding: isMobile ? 16 : 20 }}>
         {f.estado === "borrador" && <>
-          <div style={{ fontWeight: 700, fontSize: 18 }}>Poner a la venta</div>
+          <div style={{ fontWeight: 640, fontSize: 18 }}>Poner a la venta</div>
           <div style={{ fontSize: 13, color: "var(--muted)", margin: "4px 0 14px" }}>{f.venta_inicio && new Date(f.venta_inicio) > new Date() ? `Se publica ya con cuenta atrás: la venta se abre el ${fechaTxt(aLocal(f.venta_inicio), true)}.` : "La página será pública y se podrá comprar en el enlace."}</div>
           <button onClick={() => cambiarEstado("publicado")} disabled={!listo} style={{ ...C.btnPrimary, width: "100%", minHeight: 56, fontSize: 17, opacity: listo ? 1 : .45, background: f.modo === "real" ? "var(--green)" : "var(--accent)", color: f.modo === "real" ? "#04231a" : "#fff" }}><Icon n="sparkle" s={19} />{f.modo === "real" ? "Publicar ahora" : "Publicar en modo pruebas"}</button>
-          {!listo && <div style={{ fontSize: 12.5, color: "var(--amber)", fontWeight: 700, marginTop: 8, textAlign: "center" }}>Completa la lista de arriba para poder publicar.</div>}
+          {!listo && <div style={{ fontSize: 12.5, color: "var(--amber)", fontWeight: 640, marginTop: 8, textAlign: "center" }}>Completa la lista de arriba para poder publicar.</div>}
         </>}
         {f.estado !== "borrador" && <>
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
             <Badge c={est.c} solid>{est.t}</Badge>
             {f.modo === "pruebas" && <Badge c="var(--amber)">Modo pruebas</Badge>}
           </div>
-          <div style={{ fontWeight: 700, fontSize: 18, marginTop: 8 }}>{f.estado === "publicado" ? "Tu evento está a la venta" : "La venta está cerrada"}</div>
+          <div style={{ fontWeight: 640, fontSize: 18, marginTop: 8 }}>{f.estado === "publicado" ? "Tu evento está a la venta" : "La venta está cerrada"}</div>
           <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 4 }}>{f.estado === "publicado" ? "Comparte el enlace. Puedes seguir cambiando cosas: se actualiza al momento." : "La página se ve, pero ya no se puede comprar."}</div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 14 }}>
             {f.estado === "cerrado" && <button onClick={() => cambiarEstado("publicado")} style={{ ...C.btnPrimary, flex: "1 1 180px", minHeight: 46 }}>Volver a abrir la venta</button>}
@@ -694,7 +694,7 @@ function Editor({ ev, d, setD, flash, isMobile, onDuplicar, onCambio }) {
       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
         <Badge c={est.c} solid={f.estado === "publicado"}>{est.t}</Badge>
         {f.modo === "pruebas" && <Badge c="var(--amber)">Modo pruebas</Badge>}
-        <span style={{ fontSize: 12, fontWeight: 700, color: estado === "error" ? "var(--red)" : "var(--muted)", display: "inline-flex", alignItems: "center", gap: 4, marginLeft: "auto" }}>
+        <span style={{ fontSize: 12, fontWeight: 640, color: estado === "error" ? "var(--red)" : "var(--muted)", display: "inline-flex", alignItems: "center", gap: 4, marginLeft: "auto" }}>
           {estado === "guardando" ? "Guardando…" : estado === "guardado" ? <><Icon n="check" s={13} w={2.6} />Guardado</> : estado === "error" ? "No se ha guardado" : "Se guarda solo"}
         </span>
       </div>
@@ -712,11 +712,11 @@ function Editor({ ev, d, setD, flash, isMobile, onDuplicar, onCambio }) {
           <button key={p.k} onClick={() => setPaso(i)} aria-current={on ? "step" : undefined}
             style={{ display: "flex", flexDirection: isMobile ? "column" : "row", alignItems: "center", gap: isMobile ? 4 : 10, padding: isMobile ? "9px 2px" : "11px 12px", borderRadius: 14, cursor: "pointer", minWidth: 0, textAlign: "left",
               border: `2px solid ${on ? "var(--accent)" : "var(--line)"}`, background: on ? "color-mix(in srgb, var(--accent) 9%, var(--surface))" : "var(--surface)", color: "var(--text)" }}>
-            <span style={{ width: isMobile ? 26 : 30, height: isMobile ? 26 : 30, borderRadius: 30, display: "grid", placeItems: "center", flexShrink: 0, fontWeight: 700, fontSize: 13,
+            <span style={{ width: isMobile ? 26 : 30, height: isMobile ? 26 : 30, borderRadius: 30, display: "grid", placeItems: "center", flexShrink: 0, fontWeight: 640, fontSize: 13,
               background: ok ? "var(--green)" : on ? "var(--accent)" : "var(--surface2)", color: ok ? "#04231a" : on ? "#fff" : "var(--muted)" }}>{ok ? <Icon n="check" s={14} w={3} /> : i + 1}</span>
             <span style={{ minWidth: 0 }}>
               <b style={{ display: "block", fontSize: isMobile ? 10.5 : 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.t}</b>
-              {!isMobile && <span style={{ display: "block", fontSize: 11.5, color: ok ? "var(--green)" : "var(--muted)", fontWeight: 700 }}>{i === 3 ? (PLANTILLAS_WEB.find(x => x.k === diseno.plantilla) || PLANTILLAS_WEB[0]).t : i === 4 ? "Opcional" : ok ? "Hecho" : i === 5 ? (listo ? "Listo" : "Pendiente") : "Pendiente"}</span>}
+              {!isMobile && <span style={{ display: "block", fontSize: 11.5, color: ok ? "var(--green)" : "var(--muted)", fontWeight: 640 }}>{i === 3 ? (PLANTILLAS_WEB.find(x => x.k === diseno.plantilla) || PLANTILLAS_WEB[0]).t : i === 4 ? "Opcional" : ok ? "Hecho" : i === 5 ? (listo ? "Listo" : "Pendiente") : "Pendiente"}</span>}
             </span>
           </button>); })}
       </nav>
@@ -724,8 +724,8 @@ function Editor({ ev, d, setD, flash, isMobile, onDuplicar, onCambio }) {
       <div style={{ display: "grid", gridTemplateColumns: lateral ? "minmax(0,1fr) 330px" : "1fr", gap: 18, alignItems: "start" }}>
         <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 14 }}>
           <div>
-            <div style={{ fontSize: 12, fontWeight: 700, color: "var(--accent)", textTransform: "uppercase", letterSpacing: 1.4 }}>Paso {paso + 1} de 6</div>
-            <div style={{ fontSize: isMobile ? 22 : 26, fontWeight: 700, letterSpacing: "-.01em" }}>{PASOS[paso].t}</div>
+            <div style={{ fontSize: 12, fontWeight: 640, color: "var(--accent)" }}>Paso {paso + 1} de 6</div>
+            <div style={{ fontSize: isMobile ? 22 : 26, fontWeight: 640, letterSpacing: "-.01em" }}>{PASOS[paso].t}</div>
             <div style={{ fontSize: 13.5, color: "var(--muted)", marginTop: 2 }}>{PASOS[paso].sub}</div>
           </div>
           {contenido[paso]}
@@ -875,7 +875,7 @@ function Subida({ t, url, img, grande, accept, onFile, onQuitar, alto }) {
               <span style={{ color: "var(--text)" }}>{grande ? "Toca para subir el flyer" : "Subir"}</span>
               {grande && <span style={{ fontWeight: 600, fontSize: 12.5 }}>o arrástralo aquí desde el ordenador</span>}
             </span>}
-        {busy && <span style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,.55)", color: "#fff", display: "grid", placeItems: "center", fontWeight: 700 }}>Subiendo…</span>}
+        {busy && <span style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,.55)", color: "#fff", display: "grid", placeItems: "center", fontWeight: 640 }}>Subiendo…</span>}
       </button>
       <input ref={ref} type="file" accept={accept} style={{ display: "none" }} onChange={e => { const fl = e.target.files?.[0]; e.target.value = ""; tomar(fl); }} />
       {url && <div style={{ display: "flex", gap: 6, marginTop: 8, flexWrap: "wrap" }}>
@@ -960,7 +960,7 @@ function Tramos({ ev, d, setD, ficha, setFicha, flash, isMobile, inicio, fin }) 
       <AforoSala ev={ev} ficha={ficha} setFicha={setFicha} sumaTramos={aforo} isMobile={isMobile} />
       {tramos.length === 0 ? (
         <section style={{ ...C.panel, padding: isMobile ? 14 : 18 }}>
-          <div style={{ fontWeight: 700, fontSize: 16 }}>Empieza con una plantilla</div>
+          <div style={{ fontWeight: 640, fontSize: 16 }}>Empieza con una plantilla</div>
           <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 2, marginBottom: 12 }}>Un toque y luego cambias nombres, precios y cantidades.</div>
           <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(3,minmax(0,1fr))", gap: 10 }}>
             {PLANTILLAS.map(p => (
@@ -988,8 +988,8 @@ function Tramos({ ev, d, setD, ficha, setFicha, flash, isMobile, inicio, fin }) 
         return (
           <section id={"tramo-" + t.id} key={t.id} style={{ ...C.panel, padding: isMobile ? 12 : 16, opacity: t.visible ? 1 : .65, borderLeft: `4px solid ${t.visible ? "var(--accent)" : "var(--line)"}` }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
-              <span style={{ width: 30, height: 30, borderRadius: 9, display: "grid", placeItems: "center", fontWeight: 700, background: "color-mix(in srgb, var(--accent) 14%, var(--surface2))", color: "var(--accent)", flexShrink: 0 }}>{i + 1}</span>
-              <input value={t.nombre} maxLength={60} onChange={e => set(t.id, { nombre: e.target.value })} aria-label="Nombre del tramo" style={{ ...C.input, flex: 1, minWidth: 0, fontWeight: 700, fontSize: 16 }} />
+              <span style={{ width: 30, height: 30, borderRadius: 9, display: "grid", placeItems: "center", fontWeight: 640, background: "color-mix(in srgb, var(--accent) 14%, var(--surface2))", color: "var(--accent)", flexShrink: 0 }}>{i + 1}</span>
+              <input value={t.nombre} maxLength={60} onChange={e => set(t.id, { nombre: e.target.value })} aria-label="Nombre del tramo" style={{ ...C.input, flex: 1, minWidth: 0, fontWeight: 640, fontSize: 16 }} />
               {!t.visible && <Badge>Oculto</Badge>}
             </div>
             <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "repeat(3,minmax(0,1fr))", gap: 10 }}>
@@ -1106,7 +1106,7 @@ function Ventas({ ev, flash, isMobile }) {
           </div>); })}
         {(v.rechazos || []).length > 0 && (
           <div style={{ marginTop: 14 }}>
-            <div style={{ fontWeight: 700, marginBottom: 6 }}>Intentos rechazados en la puerta</div>
+            <div style={{ fontWeight: 640, marginBottom: 6 }}>Intentos rechazados en la puerta</div>
             {v.rechazos.slice(0, 30).map((x, i) => (
               <div key={i} style={{ ...C.row, fontSize: 13 }}>
                 <span style={{ minWidth: 0 }}><b style={{ color: "var(--red)" }}>{MOTIVO[x.motivo] || x.motivo}</b>{x.detalle?.asistente ? ` · ${x.detalle.asistente}` : ""}{x.detalle?.numero ? ` · nº ${x.detalle.numero}` : ""}</span>
@@ -1179,7 +1179,7 @@ function NuevoEvento({ titulo = "Nuevo evento", nota, inicial = "", sinFecha, bu
         <Field l="Empieza"><FechaHora valor={inicio} onChange={setInicio} titulo="¿Cuándo empieza?" placeholder="Elegir día y hora de inicio" /></Field>
         <Field l="Termina"><FechaHora valor={fin} onChange={setFin} titulo="¿Cuándo termina?" placeholder="Elegir día y hora de fin" base={inicio} aviso="Si acaba de madrugada, elige el día siguiente (o usa un atajo)."
           sugerencias={inicio ? [{ t: "4 h después", v: sumarHoras(inicio, 4) }, { t: "6 h después", v: sumarHoras(inicio, 6) }, { t: "8 h después", v: sumarHoras(inicio, 8) }] : []} /></Field>
-        {finMal && <div style={{ fontSize: 13, color: "var(--red)", fontWeight: 700, marginTop: -8, marginBottom: 10 }}>La hora de fin es anterior al inicio.</div>}
+        {finMal && <div style={{ fontSize: 13, color: "var(--red)", fontWeight: 640, marginTop: -8, marginBottom: 10 }}>La hora de fin es anterior al inicio.</div>}
       </>}
       <div style={{ fontSize: 12.5, color: "var(--muted)" }}>Se crea también en el TPV con una barra, para que puedas vender en él. Lo demás (flyer, entradas…) lo pones en el siguiente paso.</div>
     </Sheet>

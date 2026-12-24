@@ -28,12 +28,12 @@ function Pregunta({ titulo, texto, si, peligro, onFin }) {
     document.addEventListener("keydown", tecla, true);
     return () => { document.removeEventListener("keydown", tecla, true); antes?.focus?.({ preventScroll: true }); };
   }, []);
-  const btn = { width: "100%", minHeight: 52, borderRadius: 14, fontFamily: "inherit", fontWeight: 800, fontSize: 16, cursor: "pointer" };
+  const btn = { width: "100%", minHeight: 52, borderRadius: 14, fontFamily: "inherit", fontWeight: 680, fontSize: 16, cursor: "pointer" };
   return (<Capa>
     <div onClick={() => onFin(false)} style={{ position: "fixed", inset: 0, zIndex: 10000, background: "rgba(0,0,0,.6)", display: "grid", placeItems: "center", padding: 16 }}>
       <div role="alertdialog" aria-modal="true" aria-label={titulo} onClick={e => e.stopPropagation()}
-        style={{ width: "100%", maxWidth: 420, maxHeight: "85dvh", overflowY: "auto", boxSizing: "border-box", background: "var(--surface, #14161d)", color: "var(--text, #eceef5)", border: "1px solid var(--line, #2a2e3a)", borderRadius: 20, padding: 18 }}>
-        <div style={{ fontWeight: 800, fontSize: 19, lineHeight: 1.3, overflowWrap: "anywhere" }}>{titulo}</div>
+        style={{ width: "100%", maxWidth: 420, maxHeight: "85dvh", overflowY: "auto", boxSizing: "border-box", background: "var(--surface, #14161d)", color: "var(--text, #eceef5)", border: "1px solid var(--line, #2a2e3a)", borderRadius: 28, padding: 20, boxShadow: "var(--sombra-alta)" }}>
+        <div style={{ fontWeight: 680, fontSize: 19, lineHeight: 1.3, overflowWrap: "anywhere" }}>{titulo}</div>
         {texto && <div style={{ fontSize: 14.5, lineHeight: 1.5, color: "var(--muted, #838aa0)", marginTop: 8, whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{texto}</div>}
         <button onClick={() => onFin(true)} style={{ ...btn, marginTop: 18, border: "none", background: peligro ? "var(--red, #ff4d4d)" : "var(--accent, #ff5a3c)", color: "#fff" }}>{si}</button>
         <button ref={no} onClick={() => onFin(false)} style={{ ...btn, marginTop: 8, border: "1px solid var(--line, #2a2e3a)", background: "var(--surface2, #1c1f29)", color: "var(--text, #eceef5)" }}>No, volver</button>

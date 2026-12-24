@@ -32,7 +32,7 @@ export function Ingresos({ ev, T, F, barras, ingresos: todos, socios, socioById,
       {/* ===== Resumen ===== */}
       <section style={{ ...C.hero, padding: isMobile ? 16 : 22 }}>
         <div style={C.label}>Ingresos de {ev.name}</div>
-        <div style={{ fontSize: isMobile ? 38 : 50, fontWeight: 900, letterSpacing: "-.02em", lineHeight: 1.05, margin: "4px 0 14px" }}>{money(T.total)}</div>
+        <div style={{ fontSize: isMobile ? 38 : 50, fontWeight: 740, letterSpacing: "-.02em", lineHeight: 1.05, margin: "4px 0 14px" }}>{money(T.total)}</div>
         <div style={{ display: "flex", height: 12, borderRadius: 8, overflow: "hidden", background: "var(--surface2)", marginBottom: 14 }}>
           {conValor.map(g => <div key={g.k} title={`${g.t}: ${money(g.v)}`} style={{ width: `${g.v / Math.max(T.total, 0.01) * 100}%`, background: g.c }} />)}
         </div>
@@ -41,8 +41,8 @@ export function Ingresos({ ev, T, F, barras, ingresos: todos, socios, socioById,
             <div key={g.k} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 10px", borderRadius: 12, background: "var(--surface2)", border: "1px solid var(--line)", opacity: g.v > 0 ? 1 : .5, minWidth: 0 }}>
               <Tile n={g.i} c={g.c} s={32} />
               <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: 12, color: "var(--muted)", fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{g.t}</div>
-                <div style={{ fontWeight: 900, fontSize: 15, whiteSpace: "nowrap" }}>{money(g.v)}</div>
+                <div style={{ fontSize: 12, color: "var(--muted)", fontWeight: 640, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{g.t}</div>
+                <div style={{ fontWeight: 740, fontSize: 15, whiteSpace: "nowrap" }}>{money(g.v)}</div>
               </div>
             </div>
           ))}
@@ -66,7 +66,7 @@ export function Ingresos({ ev, T, F, barras, ingresos: todos, socios, socioById,
               : <button onClick={onAjustes} style={C.btnGhost}><Icon n="link" s={16} w={2.2} />Conectar ticketera externa</button>}
             <button onClick={onImportar} style={C.btnGhost}><Icon n="upload" s={16} />CSV</button>
           </>} />
-        {vinculo?.error && <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--amber)", fontWeight: 700, fontSize: 13, marginTop: 8 }}><Icon n="alert" s={16} />Fourvenues: {vinculo.error}</div>}
+        {vinculo?.error && <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--amber)", fontWeight: 640, fontSize: 13, marginTop: 8 }}><Icon n="alert" s={16} />Fourvenues: {vinculo.error}</div>}
       </div>
 
       {/* ===== Dinero en manos de socios ===== */}
@@ -91,7 +91,7 @@ export function Ingresos({ ev, T, F, barras, ingresos: todos, socios, socioById,
           <div key={b.punto.id} style={{ ...C.row, alignItems: "flex-start" }}>
             <Tile n="sparkle" c={g.c} />
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontWeight: 800 }}>{b.punto.name}</div>
+              <div style={{ fontWeight: 680 }}>{b.punto.name}</div>
               <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 2, lineHeight: 1.45 }}>
                 {b.tickets} {b.tickets === 1 ? "reservado" : "reservados"} · cobradas antes de la fiesta; en taquilla ya se descontaron
               </div>
@@ -99,7 +99,7 @@ export function Ingresos({ ev, T, F, barras, ingresos: todos, socios, socioById,
                 {[["efectivo", "Efectivo"], ["bizum", "Bizum"], ["transferencia", "Transferencia"], ["tarjeta", "Tarjeta"]].filter(([k]) => b[k] > 0).map(([k, t]) => <span key={k}>{t} {money(b[k])}</span>)}
               </div>
               <div style={{ fontSize: 12.5, marginTop: 6, display: "flex", gap: 6, flexWrap: "wrap" }}>
-                {b.quien.map(q => <span key={q.nombre} style={{ padding: "3px 9px", borderRadius: 999, background: "color-mix(in srgb, var(--amber) 14%, transparent)", color: "var(--amber)", fontWeight: 700 }}>{q.nombre ? `Las tiene ${q.nombre}` : "Sin apuntar quién las tiene"}: {money(q.v)}</span>)}
+                {b.quien.map(q => <span key={q.nombre} style={{ padding: "3px 9px", borderRadius: 999, background: "color-mix(in srgb, var(--amber) 14%, transparent)", color: "var(--amber)", fontWeight: 640 }}>{q.nombre ? `Las tiene ${q.nombre}` : "Sin apuntar quién las tiene"}: {money(q.v)}</span>)}
               </div>
             </div>
             <b style={{ minWidth: 96, textAlign: "right", fontSize: 16, flexShrink: 0 }}>{money(b.total)}</b>
@@ -107,7 +107,7 @@ export function Ingresos({ ev, T, F, barras, ingresos: todos, socios, socioById,
           <div key={b.punto.id} style={{ ...C.row, alignItems: isMobile ? "flex-start" : "center" }}>
             <Tile n={g.i} c={g.c} />
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontWeight: 800, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{b.punto.name}</div>
+              <div style={{ fontWeight: 680, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{b.punto.name}</div>
               <div style={{ fontSize: 12, color: "var(--muted)", display: "flex", gap: 10, flexWrap: "wrap", marginTop: 2 }}>
                 <span>{b.tickets} tickets</span>
                 {(b.efectivo > 0 || b.tarjeta > 0) && <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><Icon n="cash" s={13} />{money(b.efectivo)}</span>}
@@ -154,7 +154,7 @@ export function Ingresos({ ev, T, F, barras, ingresos: todos, socios, socioById,
           <button key={i.id} onClick={() => onEditar(i)} style={C.listBtn}>
             <Tile n={ci.i} c={ci.c} />
             <span style={{ flex: 1, minWidth: 0, textAlign: "left" }}>
-              <span style={{ display: "block", fontWeight: 800, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{i.concepto || i.categoria}</span>
+              <span style={{ display: "block", fontWeight: 680, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{i.concepto || i.categoria}</span>
               <span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, color: "var(--muted)", marginTop: 2, flexWrap: "wrap" }}>
                 <span>{fechaCorta(i.fecha)}</span>{i.concepto && <span>{i.categoria}</span>}<span style={{ display: "inline-flex", alignItems: "center", gap: 3 }}><Icon n={m.i} s={13} />{m.t}</span>
               </span>
@@ -172,16 +172,16 @@ export function Ingresos({ ev, T, F, barras, ingresos: todos, socios, socioById,
   );
 }
 
-const Stat = ({ i, t, v, c }) => <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12.5, fontWeight: 700, color: c || "var(--muted)", padding: "5px 10px", borderRadius: 20, border: "1px solid var(--line)", background: "var(--surface2)" }}><Icon n={i} s={14} />{t} <b style={{ color: c || "var(--text)" }}>{v}</b></span>;
+const Stat = ({ i, t, v, c }) => <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12.5, fontWeight: 640, color: c || "var(--muted)", padding: "5px 10px", borderRadius: 20, border: "1px solid var(--line)", background: "var(--surface2)" }}><Icon n={i} s={14} />{t} <b style={{ color: c || "var(--text)" }}>{v}</b></span>;
 const TipoSelect = ({ value, onChange }) => (
-  <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--muted)", fontWeight: 700, flexShrink: 0 }}>IVA como
+  <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--muted)", fontWeight: 640, flexShrink: 0 }}>IVA como
     <select value={value} onChange={e => onChange(e.target.value)} style={C.miniSelect}>{FUENTES_PUNTO.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
   </label>
 );
 export const Vacio = ({ i, t, sub }) => (
   <div style={{ textAlign: "center", padding: "22px 12px", color: "var(--muted)", border: "2px dashed var(--line)", borderRadius: 14 }}>
     <div style={{ display: "flex", justifyContent: "center", marginBottom: 8 }}><Tile n={i} c="var(--muted)" s={40} /></div>
-    <div style={{ fontWeight: 800, color: "var(--text)", fontSize: 14 }}>{t}</div>{sub && <div style={{ fontSize: 12.5, marginTop: 3 }}>{sub}</div>}
+    <div style={{ fontWeight: 680, color: "var(--text)", fontSize: 14 }}>{t}</div>{sub && <div style={{ fontSize: 12.5, marginTop: 3 }}>{sub}</div>}
   </div>
 );
 
@@ -240,7 +240,7 @@ export function IngresoForm({ ingreso, socios, usadas, busy, onClose, onSave, on
   );
 }
 export const Pill = ({ on, onClick, children, c = "var(--accent)" }) => (
-  <button type="button" onClick={onClick} style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "7px 12px 7px 9px", borderRadius: 22, cursor: "pointer", fontWeight: 800, fontSize: 13.5,
+  <button type="button" onClick={onClick} style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "7px 12px 7px 9px", borderRadius: 22, cursor: "pointer", fontWeight: 680, fontSize: 13.5,
     border: `2px solid ${on ? c : "var(--line)"}`, background: on ? `color-mix(in srgb, ${c} 14%, var(--surface2))` : "var(--surface2)", color: "var(--text)" }}>{children}{on && <Icon n="check" s={14} w={2.6} c={c} />}</button>
 );
 export const Switch = ({ on, onClick }) => <button type="button" onClick={onClick} style={{ ...C.switch, background: on ? "var(--green)" : "var(--line)" }}><span style={{ ...C.knob, transform: on ? "translateX(22px)" : "translateX(2px)" }} /></button>;

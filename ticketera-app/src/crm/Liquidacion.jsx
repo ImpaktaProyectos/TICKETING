@@ -91,12 +91,12 @@ export function Liquidacion({ L, guardada, busy, onCerrar, onReabrir, onMarcarPa
             : <button onClick={() => setConfirmReabrir(true)} style={C.small}>↺ Reabrir</button>}
         </div>
       )}
-      {cambios && <div style={{ ...C.panel, borderColor: "var(--amber)", color: "var(--amber)", fontWeight: 700, marginBottom: 14 }}><Icon n="alert" s={16} c="currentColor" style={{ verticalAlign: "-3px", marginRight: 6 }} />Desde el cierre han cambiado ingresos, gastos o socios: ahora el beneficio sería {money(L.beneficio)}. Reabre la liquidación si quieres recalcularla.</div>}
+      {cambios && <div style={{ ...C.panel, borderColor: "var(--amber)", color: "var(--amber)", fontWeight: 640, marginBottom: 14 }}><Icon n="alert" s={16} c="currentColor" style={{ verticalAlign: "-3px", marginRight: 6 }} />Desde el cierre han cambiado ingresos, gastos o socios: ahora el beneficio sería {money(L.beneficio)}. Reabre la liquidación si quieres recalcularla.</div>}
 
       {/* Beneficio a repartir */}
       <div style={{ ...C.hero, padding: isMobile ? 16 : 22, marginBottom: 14 }}>
         <div style={C.label}>Resultado cobrado · a repartir · {V.evento}</div>
-        <div style={{ fontSize: isMobile ? 38 : 46, fontWeight: 900, letterSpacing: "-.02em", lineHeight: 1.05, margin: "4px 0 8px", color: V.beneficio >= 0 ? "var(--green)" : "var(--red)" }}>{money(V.beneficio)}</div>
+        <div style={{ fontSize: isMobile ? 38 : 46, fontWeight: 740, letterSpacing: "-.02em", lineHeight: 1.05, margin: "4px 0 8px", color: V.beneficio >= 0 ? "var(--green)" : "var(--red)" }}>{money(V.beneficio)}</div>
         <div style={{ fontSize: 12.5, color: "var(--muted)", margin: "-2px 0 10px" }}>Solo cuenta lo que ya está cobrado. El «Resultado previsto» del Panel y de Gastos suma también lo pendiente de cobrar.</div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <span style={C.tag}><Icon n="wallet" s={14} c="currentColor" style={{ verticalAlign: "-3px", marginRight: 6 }} />Ingresos cobrados {money(V.ingresosCobrados)}</span>
@@ -124,20 +124,20 @@ export function Liquidacion({ L, guardada, busy, onCerrar, onReabrir, onMarcarPa
         {(V.filas || []).map(f => { const recibe = f.resultado >= 0; return (
           <div key={f.socioId} style={{ ...C.card, padding: 16, borderTop: `3px solid ${f.color || "var(--accent)"}` }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 10 }}>
-              <span style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 900, fontSize: 17, minWidth: 0 }}><Dot c={f.color} />{f.nombre}</span>
+              <span style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 740, fontSize: 17, minWidth: 0 }}><Dot c={f.color} />{f.nombre}</span>
               <span style={{ ...C.tag, flexShrink: 0 }}>{pctTxt(f.pct)}</span>
             </div>
             <Linea l={V.beneficio < 0 ? "Su parte de la pérdida" : "Su parte del resultado"} v={money(f.parte)} />
             {f.tiene > 0 && <Linea l="− Dinero del evento que tiene" v={"−" + money(f.tiene)} c="var(--amber)" />}
             {f.adelanto > 0 && <Linea l="+ Pagó de su bolsillo" v={"+" + money(f.adelanto)} c="var(--blue)" />}
             <div style={{ marginTop: 10, padding: "12px 14px", borderRadius: 12, background: recibe ? "rgba(34,211,166,.12)" : "rgba(255,180,0,.12)", border: `2px solid ${recibe ? "var(--green)" : "var(--amber)"}`, textAlign: "center" }}>
-              <div style={{ fontSize: 12, fontWeight: 900, letterSpacing: 1, textTransform: "uppercase", color: recibe ? "var(--green)" : "var(--amber)" }}>{recibe ? "Le toca recibir" : "Tiene que entregar"}</div>
-              <div style={{ fontSize: 30, fontWeight: 900, color: recibe ? "var(--green)" : "var(--amber)" }}>{money(Math.abs(f.resultado))}</div>
+              <div style={{ fontSize: 12, fontWeight: 740, color: recibe ? "var(--green)" : "var(--amber)" }}>{recibe ? "Le toca recibir" : "Tiene que entregar"}</div>
+              <div style={{ fontSize: 30, fontWeight: 740, color: recibe ? "var(--green)" : "var(--amber)" }}>{money(Math.abs(f.resultado))}</div>
               {recibe && V.beneficio < 0 && <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 2 }}>de lo que adelantó, menos su parte de la pérdida</div>}
             </div>
             <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
-              <a href={waLink(V, f)} target="_blank" rel="noopener noreferrer" style={{ ...C.ghost, flex: 1, textAlign: "center", textDecoration: "none", background: "rgba(37,211,102,.14)", borderColor: "rgba(37,211,102,.55)", color: "var(--wa)", fontWeight: 900 }}><Icon n="whatsapp" s={16} c="currentColor" style={{ verticalAlign: "-3px", marginRight: 6 }} />WhatsApp</a>
-              {cerrada && <button disabled={busy} onClick={() => onMarcarPagado(f.socioId, !f.pagado)} style={{ ...C.ghost, flex: 1, fontWeight: 900, ...(f.pagado ? { background: "var(--green)", color: "#04241b", borderColor: "var(--green)" } : {}) }}>{f.pagado ? <><Icon n="check" s={15} w={2.6} style={{ verticalAlign: "-3px", marginRight: 6 }} />Hecho</> : recibe ? "Marcar pagado" : "Marcar recibido"}</button>}
+              <a href={waLink(V, f)} target="_blank" rel="noopener noreferrer" style={{ ...C.ghost, flex: 1, textAlign: "center", textDecoration: "none", background: "rgba(37,211,102,.14)", borderColor: "rgba(37,211,102,.55)", color: "var(--wa)", fontWeight: 740 }}><Icon n="whatsapp" s={16} c="currentColor" style={{ verticalAlign: "-3px", marginRight: 6 }} />WhatsApp</a>
+              {cerrada && <button disabled={busy} onClick={() => onMarcarPagado(f.socioId, !f.pagado)} style={{ ...C.ghost, flex: 1, fontWeight: 740, ...(f.pagado ? { background: "var(--green)", color: "#04241b", borderColor: "var(--green)" } : {}) }}>{f.pagado ? <><Icon n="check" s={15} w={2.6} style={{ verticalAlign: "-3px", marginRight: 6 }} />Hecho</> : recibe ? "Marcar pagado" : "Marcar recibido"}</button>}
             </div>
             {!f.telefono && <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 6, textAlign: "center" }}>Sin teléfono: WhatsApp te dejará elegir el contacto.</div>}
           </div>); })}
@@ -161,4 +161,4 @@ export function Liquidacion({ L, guardada, busy, onCerrar, onReabrir, onMarcarPa
 }
 
 const Linea = ({ l, v, c }) => <div style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "5px 0", fontSize: 14 }}><span style={{ color: "var(--muted)" }}>{l}</span><b style={{ color: c || "var(--text)" }}>{v}</b></div>;
-const Aviso = ({ children, tipo }) => <div style={{ ...C.panel, padding: "10px 14px", borderColor: tipo === "info" ? "var(--line)" : "rgba(255,180,0,.55)", color: tipo === "info" ? "var(--muted)" : "var(--amber)", fontWeight: 700, fontSize: 13.5, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}><Icon n={tipo === "info" ? "file" : "alert"} s={17} />{children}</div>;
+const Aviso = ({ children, tipo }) => <div style={{ ...C.panel, padding: "10px 14px", borderColor: tipo === "info" ? "var(--line)" : "rgba(255,180,0,.55)", color: tipo === "info" ? "var(--muted)" : "var(--amber)", fontWeight: 640, fontSize: 13.5, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}><Icon n={tipo === "info" ? "file" : "alert"} s={17} />{children}</div>;

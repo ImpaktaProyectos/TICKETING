@@ -58,7 +58,7 @@ export function Stock({ ev, events = [], sales, ajustes, onGuardarAjustes, onRec
     return consumoPorArticulo({ articulos: d.articulos, movimientos: d.movimientos, lineas: d.lineas, ivaDe, precioFijo: precioFijo || {} });
   }, [d, sala, precioFijo]);
 
-  if (error) return <div style={{ ...C.panel, borderColor: "var(--amber)", color: "var(--amber)", fontWeight: 700, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}><span style={{ display: "flex", alignItems: "center", gap: 8 }}><Icon n="alert" s={18} />{error}</span><button onClick={cargar} style={C.ghost}>Reintentar</button></div>;
+  if (error) return <div style={{ ...C.panel, borderColor: "var(--amber)", color: "var(--amber)", fontWeight: 640, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}><span style={{ display: "flex", alignItems: "center", gap: 8 }}><Icon n="alert" s={18} />{error}</span><button onClick={cargar} style={C.ghost}>Reintentar</button></div>;
   if (!d || !S) return <div style={{ color: "var(--muted)", padding: 30, textAlign: "center" }}>Cargando stock…</div>;
 
   const props = { ev, events, d, S, cfg, busy, run, isMobile, ir: setVista, ajustes, onGuardarAjustes, alm, recargarAlm, onRecargarCRM, sala, guardarSala, Cn, cajas };
@@ -126,25 +126,25 @@ function Resumen({ ev, d, S, cfg, isMobile, ir, alm, sala, guardarSala, Cn, busy
     <section style={{ ...C.hero, padding: isMobile ? 16 : 22 }}>
       {sala && d.conteo && Cn ? (<>
         <div style={C.label}>Bebida a pagar a la sala · {ev.name}</div>
-        <div style={{ fontSize: isMobile ? 38 : 50, fontWeight: 900, letterSpacing: "-.02em", lineHeight: 1.05, marginTop: 4 }}>{money(aPagar)}</div>
+        <div style={{ fontSize: isMobile ? 38 : 50, fontWeight: 740, letterSpacing: "-.02em", lineHeight: 1.05, marginTop: 4 }}>{money(aPagar)}</div>
         <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 6 }}>{sala.conIva === false ? "Sin IVA" : "IVA incluido"} · stock inicial y reposiciones − lo que queda, producto a producto.</div>
-        {!Cn.completo && <div style={{ fontSize: 13, color: "var(--amber)", fontWeight: 700, marginTop: 6 }}>{[Cn.sinContar.length && `${Cn.sinContar.length} sin contar`, Cn.sinPrecio.length && `${Cn.sinPrecio.length} sin precio`, Cn.negativos.length && `${Cn.negativos.length} contados de más`].filter(Boolean).join(" · ")}: aún no es el total definitivo.</div>}
+        {!Cn.completo && <div style={{ fontSize: 13, color: "var(--amber)", fontWeight: 640, marginTop: 6 }}>{[Cn.sinContar.length && `${Cn.sinContar.length} sin contar`, Cn.sinPrecio.length && `${Cn.sinPrecio.length} sin precio`, Cn.negativos.length && `${Cn.negativos.length} contados de más`].filter(Boolean).join(" · ")}: aún no es el total definitivo.</div>}
         <button onClick={() => ir("consumido")} style={{ ...C.btnPrimary, marginTop: 12, minHeight: 48 }}><Icon n="receipt" s={16} />Ver lo consumido</button>
       </>) : sellado ? (<>
         <div style={C.label}>Resultado del stock · {ev.name}</div>
         {S.incompletas.length > 0 && S.faltaCoste <= 0.5
-          ? <><div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: isMobile ? 30 : 40, fontWeight: 900, lineHeight: 1.1, marginTop: 4, color: "var(--amber)" }}><Icon n="clipboard" s={isMobile ? 28 : 36} w={2.4} />Falta terminar el recuento</div><div style={{ fontSize: 13, color: "var(--muted)", marginTop: 6 }}>Hay artículos sin contar en {S.incompletas.map(f => f.corto.toLowerCase()).join(", ")}. Sin ellos no se puede saber si cuadra.</div></>
+          ? <><div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: isMobile ? 30 : 40, fontWeight: 740, lineHeight: 1.1, marginTop: 4, color: "var(--amber)" }}><Icon n="clipboard" s={isMobile ? 28 : 36} w={2.4} />Falta terminar el recuento</div><div style={{ fontSize: 13, color: "var(--muted)", marginTop: 6 }}>Hay artículos sin contar en {S.incompletas.map(f => f.corto.toLowerCase()).join(", ")}. Sin ellos no se puede saber si cuadra.</div></>
           : S.faltaCoste > 0.5
-          ? <><div style={{ fontSize: isMobile ? 38 : 50, fontWeight: 900, letterSpacing: "-.02em", lineHeight: 1.05, marginTop: 4, color: "var(--amber)" }}>{money(S.faltaCoste)}</div><div style={{ fontSize: 13, color: "var(--muted)", marginTop: 6 }}>de producto que falta y el TPV no explica, a precio de coste.{S.incompletas.length ? ` No incluye ${S.incompletas.map(f => f.corto.toLowerCase()).join(", ")}: faltan artículos por contar.` : ""}</div></>
-          : <><div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: isMobile ? 34 : 44, fontWeight: 900, lineHeight: 1.05, marginTop: 4, color: "var(--green)" }}><Icon n="check" s={isMobile ? 32 : 40} w={2.6} />Todo cuadra</div><div style={{ fontSize: 13, color: "var(--muted)", marginTop: 6 }}>Lo que falta en la barra coincide con lo vendido en el TPV.</div></>}
+          ? <><div style={{ fontSize: isMobile ? 38 : 50, fontWeight: 740, letterSpacing: "-.02em", lineHeight: 1.05, marginTop: 4, color: "var(--amber)" }}>{money(S.faltaCoste)}</div><div style={{ fontSize: 13, color: "var(--muted)", marginTop: 6 }}>de producto que falta y el TPV no explica, a precio de coste.{S.incompletas.length ? ` No incluye ${S.incompletas.map(f => f.corto.toLowerCase()).join(", ")}: faltan artículos por contar.` : ""}</div></>
+          : <><div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: isMobile ? 34 : 44, fontWeight: 740, lineHeight: 1.05, marginTop: 4, color: "var(--green)" }}><Icon n="check" s={isMobile ? 32 : 40} w={2.6} />Todo cuadra</div><div style={{ fontSize: 13, color: "var(--muted)", marginTop: 6 }}>Lo que falta en la barra coincide con lo vendido en el TPV.</div></>}
       </>) : (<>
         <div style={C.label}>Stock de {ev.name}</div>
         {S.nMovs > 0 || S.valorEntrada > 0 ? (<>
-          <div style={{ fontSize: isMobile ? 38 : 50, fontWeight: 900, letterSpacing: "-.02em", lineHeight: 1.05, marginTop: 4 }}>{money(S.valorEntrada)}</div>
+          <div style={{ fontSize: isMobile ? 38 : 50, fontWeight: 740, letterSpacing: "-.02em", lineHeight: 1.05, marginTop: 4 }}>{money(S.valorEntrada)}</div>
           <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 6 }}>en mercancía a precio de coste, sin IVA. {sala ? "Al cerrar, cuenta lo que queda y verás lo consumido de cada producto." : "Al cerrar, haz el recuento final para ver si cuadra con lo vendido."}</div>
         </>) : (<>
           {/* Sin nada apuntado: en vez de un «0,00 €» enorme, el primer paso */}
-          <div style={{ fontSize: isMobile ? 26 : 32, fontWeight: 900, letterSpacing: "-.01em", lineHeight: 1.15, marginTop: 4 }}>{sala ? "Pega el stock inicial" : activos.length ? "Apunta la primera entrada de mercancía" : "Empieza por el catálogo"}</div>
+          <div style={{ fontSize: isMobile ? 26 : 32, fontWeight: 740, letterSpacing: "-.01em", lineHeight: 1.15, marginTop: 4 }}>{sala ? "Pega el stock inicial" : activos.length ? "Apunta la primera entrada de mercancía" : "Empieza por el catálogo"}</div>
           <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 6 }}>{sala ? "El mensaje con lo que hay al empezar («9 eristoff, 15 jagger…»). Los precios de esta fiesta, a mano o desde la tarifa." : activos.length ? "Lo que pone la factura o el albarán. Aquí verás el valor del stock a precio de coste." : "Son los artículos que compras (botellas, latas, hielo…). El paso 1 está marcado abajo."}</div>
           {sala && <button onClick={() => ir("noche")} style={{ ...C.btnPrimary, marginTop: 12, minHeight: 48 }}><Icon n="clipboard" s={16} />Catálogo de la noche</button>}
         </>)}
@@ -162,7 +162,7 @@ function Resumen({ ev, d, S, cfg, isMobile, ir, alm, sala, guardarSala, Cn, busy
           border: `2px solid ${sig ? "var(--accent)" : "var(--line)"}`, background: sig ? "color-mix(in srgb, var(--accent) 10%, var(--surface))" : "var(--surface)" }}>
           <span style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
             <Tile n={p.i} s={36} c={p.hecho ? "var(--green)" : sig ? "var(--accent)" : "var(--muted)"} />
-            {p.hecho ? <Badge c="var(--green)"><Icon n="check" s={11} w={2.6} />Hecho</Badge> : sig ? <Badge c="var(--accent)" solid>Siguiente</Badge> : <span style={{ fontSize: 12, fontWeight: 900, color: "var(--muted)" }}>{i + 1}</span>}
+            {p.hecho ? <Badge c="var(--green)"><Icon n="check" s={11} w={2.6} />Hecho</Badge> : sig ? <Badge c="var(--accent)" solid>Siguiente</Badge> : <span style={{ fontSize: 12, fontWeight: 740, color: "var(--muted)" }}>{i + 1}</span>}
           </span>
           <b style={{ display: "block", fontSize: 15, marginTop: 10 }}>{p.t}</b>
           <span style={{ display: "block", fontSize: 12, color: "var(--muted)", marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.sub}</span>
@@ -186,7 +186,7 @@ function Resumen({ ev, d, S, cfg, isMobile, ir, alm, sala, guardarSala, Cn, busy
         <Check ok={F.sellado} t={F.sellado ? "Recuento final sellado" : "Recuento final sin sellar"} accion={!F.sellado ? ["Ir al recuento", () => ir("recuento")] : null} />
         <Check ok={F.contadosPct === 100} t={`${F.contadosPct} % de los artículos contados`} />
         <Check ok={F.recetaPct >= 90} t={`${F.recetaPct} % de lo vendido con receta confirmada`} accion={F.recetaPct < 90 ? ["Revisar recetas", () => ir("recetas")] : null} />
-        {F.sinReceta.length > 0 && <div style={{ fontSize: 12.5, color: "var(--amber)", fontWeight: 700, marginTop: 8 }}>Sin receta: {F.sinReceta.map(p => p.nombre).join(", ")}. Lo que se venda de ellos no se descuenta del stock.</div>}
+        {F.sinReceta.length > 0 && <div style={{ fontSize: 12.5, color: "var(--amber)", fontWeight: 640, marginTop: 8 }}>Sin receta: {F.sinReceta.map(p => p.nombre).join(", ")}. Lo que se venda de ellos no se descuenta del stock.</div>}
       </section>
     )}
 
@@ -221,7 +221,7 @@ function Resumen({ ev, d, S, cfg, isMobile, ir, alm, sala, guardarSala, Cn, busy
 }
 const Check = ({ ok, t, accion }) => (
   <div style={{ ...C.row }}>
-    <span style={{ display: "flex", alignItems: "center", gap: 10, fontWeight: 700, fontSize: 14 }}><span style={{ width: 26, height: 26, borderRadius: 8, display: "grid", placeItems: "center", background: ok ? "color-mix(in srgb, var(--green) 18%, transparent)" : "color-mix(in srgb, var(--amber) 18%, transparent)", color: ok ? "var(--green)" : "var(--amber)" }}><Icon n={ok ? "check" : "alert"} s={15} w={2.4} /></span>{t}</span>
+    <span style={{ display: "flex", alignItems: "center", gap: 10, fontWeight: 640, fontSize: 14 }}><span style={{ width: 26, height: 26, borderRadius: 8, display: "grid", placeItems: "center", background: ok ? "color-mix(in srgb, var(--green) 18%, transparent)" : "color-mix(in srgb, var(--amber) 18%, transparent)", color: ok ? "var(--green)" : "var(--amber)" }}><Icon n={ok ? "check" : "alert"} s={15} w={2.4} /></span>{t}</span>
     {accion && <button onClick={accion[1]} style={C.btnSm}>{accion[0]}<Icon n="right" s={14} /></button>}
   </div>
 );
@@ -230,7 +230,7 @@ function FamiliaCard({ f, conRecuento }) {
   const neto = r2(f.entra - f.devuelto);
   const botellas = (v) => f.medida === "ml" && f.medidaMedia > 0 ? ` ≈ ${num(v / f.medidaMedia, 1)} botellas` : "";
   const max = Math.max(1, neto, f.real || 0, f.justificado);
-  const barra = (v, c, t) => <div style={{ marginTop: 8 }}><div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "var(--muted)", fontWeight: 700, marginBottom: 4 }}><span>{t}</span><span style={{ color: "var(--text)" }}>{medidaTxt(f.k, v)}</span></div><div style={{ height: 9, borderRadius: 5, background: "var(--surface2)", overflow: "hidden" }}><div style={{ width: `${Math.max(0, v) / max * 100}%`, height: "100%", background: c, borderRadius: 5 }} /></div></div>;
+  const barra = (v, c, t) => <div style={{ marginTop: 8 }}><div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "var(--muted)", fontWeight: 640, marginBottom: 4 }}><span>{t}</span><span style={{ color: "var(--text)" }}>{medidaTxt(f.k, v)}</span></div><div style={{ height: 9, borderRadius: 5, background: "var(--surface2)", overflow: "hidden" }}><div style={{ width: `${Math.max(0, v) / max * 100}%`, height: "100%", background: c, borderRadius: 5 }} /></div></div>;
   return (
     <div style={{ border: `1px solid ${f.estado === "falta" ? "color-mix(in srgb, var(--amber) 55%, transparent)" : "var(--line)"}`, borderRadius: 14, padding: 14, background: "var(--surface)" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
@@ -240,12 +240,12 @@ function FamiliaCard({ f, conRecuento }) {
       {barra(neto, "var(--muted)", "Entró (menos devuelto)")}
       {conRecuento && f.real != null && f.estado !== "incompleto" ? barra(f.real, f.c, "Consumido de verdad") : null}
       {barra(f.justificado, "var(--green)", "Explicado por el TPV y mermas")}
-      {!conRecuento && <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, marginTop: 10, paddingTop: 8, borderTop: "1px solid var(--line)" }}><span style={{ color: "var(--muted)", fontWeight: 700 }}>Debería quedar</span><b>{medidaTxt(f.k, f.deberia)}{botellas(f.deberia)}</b></div>}
-      {f.estado === "incompleto" && <div style={{ marginTop: 10, paddingTop: 8, borderTop: "1px solid var(--line)", fontSize: 13, color: "var(--amber)", fontWeight: 700 }}>Cuenta lo que falta para ver si cuadra. Mientras tanto no se calcula la diferencia.</div>}
+      {!conRecuento && <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, marginTop: 10, paddingTop: 8, borderTop: "1px solid var(--line)" }}><span style={{ color: "var(--muted)", fontWeight: 640 }}>Debería quedar</span><b>{medidaTxt(f.k, f.deberia)}{botellas(f.deberia)}</b></div>}
+      {f.estado === "incompleto" && <div style={{ marginTop: 10, paddingTop: 8, borderTop: "1px solid var(--line)", fontSize: 13, color: "var(--amber)", fontWeight: 640 }}>Cuenta lo que falta para ver si cuadra. Mientras tanto no se calcula la diferencia.</div>}
       {f.dif != null && f.estado !== "sinreceta" && f.estado !== "incompleto" && (
         <div style={{ marginTop: 10, paddingTop: 8, borderTop: "1px solid var(--line)" }}>
           <div style={{ display: "flex", justifyContent: "space-between", gap: "2px 8px", fontSize: 13.5, flexWrap: "wrap" }}>
-            <span style={{ fontWeight: 800, color: f.estado === "cuadra" ? "var(--green)" : f.estado === "falta" ? "var(--amber)" : "var(--blue)" }}>{f.estado === "cuadra" ? (Math.abs(f.dif) < 0.005 ? "Sin diferencia" : "Diferencia pequeña") : f.dif > 0 ? "Falta sin justificar" : "Se vendió más de lo que salió"}</span>
+            <span style={{ fontWeight: 680, color: f.estado === "cuadra" ? "var(--green)" : f.estado === "falta" ? "var(--amber)" : "var(--blue)" }}>{f.estado === "cuadra" ? (Math.abs(f.dif) < 0.005 ? "Sin diferencia" : "Diferencia pequeña") : f.dif > 0 ? "Falta sin justificar" : "Se vendió más de lo que salió"}</span>
             <b style={{ whiteSpace: "nowrap" }}>{f.dif > 0 ? "−" : f.dif < 0 ? "+" : ""}{medidaTxt(f.k, Math.abs(f.dif))}{botellas(Math.abs(f.dif))}</b>
           </div>
           {Math.abs(f.difCoste) >= 0.01 && <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 2 }}>{money(Math.abs(f.difCoste))} a precio de coste{f.estado === "cuadra" ? " · dentro de lo normal" : ""}</div>}
@@ -254,7 +254,7 @@ function FamiliaCard({ f, conRecuento }) {
         </div>
       )}
       {f.estado === "sinreceta" && f.real != null && <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 8 }}>Consumido {medidaTxt(f.k, f.real)}; ningún producto del TPV lo descuenta en su receta.</div>}
-      {f.sinContar.length > 0 && conRecuento && <div style={{ fontSize: 12, color: "var(--amber)", fontWeight: 700, marginTop: 8 }}>Sin contar: {f.sinContar.map(x => x.a.nombre).join(", ")}</div>}
+      {f.sinContar.length > 0 && conRecuento && <div style={{ fontSize: 12, color: "var(--amber)", fontWeight: 640, marginTop: 8 }}>Sin contar: {f.sinContar.map(x => x.a.nombre).join(", ")}</div>}
     </div>
   );
 }
@@ -292,11 +292,11 @@ function Entradas({ ev, d, S, busy, run, isMobile, ir, alm, recargarAlm, onRecar
     <div style={{ display: "grid", gridTemplateColumns: isMobile || !enAlmacen ? "1fr" : "2fr 1fr", gap: 8 }}>
       <button onClick={() => setSubir(true)} style={{ display: "flex", alignItems: "center", gap: 14, padding: "16px 18px", borderRadius: 16, cursor: "pointer", textAlign: "left", border: "none", background: "var(--accent)", color: "#fff" }}>
         <span style={{ width: 44, height: 44, borderRadius: 12, display: "grid", placeItems: "center", flexShrink: 0, background: "rgba(255,255,255,.2)" }}><Icon n="file" s={22} w={2.2} /></span>
-        <span><span style={{ display: "block", fontWeight: 900, fontSize: 16.5 }}>Subir factura del proveedor (PDF)</span><span style={{ display: "block", fontSize: 12.5, opacity: .85 }}>Facturas, devoluciones y abonos: se leen solos y los revisas antes de aplicar</span></span>
+        <span><span style={{ display: "block", fontWeight: 740, fontSize: 16.5 }}>Subir factura del proveedor (PDF)</span><span style={{ display: "block", fontSize: 12.5, opacity: .85 }}>Facturas, devoluciones y abonos: se leen solos y los revisas antes de aplicar</span></span>
       </button>
       {enAlmacen > 0 && <button onClick={() => setTraer(true)} style={{ display: "flex", alignItems: "center", gap: 12, padding: "14px 16px", borderRadius: 16, cursor: "pointer", textAlign: "left", border: "1px solid color-mix(in srgb, #14b8a6 55%, transparent)", background: "var(--surface)", color: "var(--text)" }}>
         <Tile n="box" c="#14b8a6" s={40} />
-        <span><span style={{ display: "block", fontWeight: 900, fontSize: 15 }}>Traer del almacén</span><span style={{ display: "block", fontSize: 12, color: "var(--muted)" }}>{enAlmacen} {enAlmacen === 1 ? "artículo guardado" : "artículos guardados"}</span></span>
+        <span><span style={{ display: "block", fontWeight: 740, fontSize: 15 }}>Traer del almacén</span><span style={{ display: "block", fontSize: 12, color: "var(--muted)" }}>{enAlmacen} {enAlmacen === 1 ? "artículo guardado" : "artículos guardados"}</span></span>
       </button>}
     </div>
     <button onClick={() => setPegarRepo(true)} style={{ ...C.btnGhost, width: "100%", minHeight: 50, borderColor: "color-mix(in srgb, #14b8a6 55%, var(--line))" }}><Icon n="clipboard" s={17} />Pegar reposición (mensaje de WhatsApp)</button>
@@ -331,8 +331,8 @@ function Entradas({ ev, d, S, busy, run, isMobile, ir, alm, recargarAlm, onRecar
             <b style={{ display: "block", textDecoration: anul ? "line-through" : "none" }}>{a?.nombre || "Artículo"}</b>
             <span style={{ display: "block", fontSize: 12, color: "var(--muted)" }}><b style={{ color: anul ? "var(--muted)" : t.c }}>{anul ? (sus ? "Cambiado" : "Anulado") : t.t}</b> · {cantTxt(a, m.cantidad)}{m.documento ? ` · ${m.documento}` : ""} · {fechaCorta(m.creadoEn.slice(0, 10))} {horaMov(m.creadoEn)}</span>
             {m.nota && <span style={{ display: "block", fontSize: 12, color: "var(--muted)" }}>{m.nota}</span>}
-            {sus && <span style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#3b82f6" }}>Cambiado a {cantTxt(a, sus.cantidad)}</span>}
-            {orig && <span style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#3b82f6" }}>Corregido: antes {cantTxt(a, orig.cantidad)}</span>}
+            {sus && <span style={{ display: "block", fontSize: 12, fontWeight: 640, color: "#3b82f6" }}>Cambiado a {cantTxt(a, sus.cantidad)}</span>}
+            {orig && <span style={{ display: "block", fontSize: 12, fontWeight: 640, color: "#3b82f6" }}>Corregido: antes {cantTxt(a, orig.cantidad)}</span>}
           </span>
           {!anul && <button disabled={busy || !a} onClick={() => setForm({ tipo: claseMov(m), editar: m })} aria-label={`Editar o anular ${a?.nombre || "apunte"}`} style={{ ...C.btnSm, width: 44, minHeight: 44, padding: 0, justifyContent: "center", flexShrink: 0 }}><Icon n="edit" s={16} /></button>}
         </div>); }; const vis = lista.filter(m => buscaArticulo(artById[m.articuloId], q));
@@ -345,7 +345,7 @@ function Entradas({ ev, d, S, busy, run, isMobile, ir, alm, recargarAlm, onRecar
         <button key={t.k} onClick={() => setForm({ tipo: t.k })} style={{ display: "flex", alignItems: "center", gap: 10, padding: repo ? "14px 14px" : "12px 12px", borderRadius: 14, cursor: "pointer", textAlign: "left", minWidth: 0, gridColumn: repo ? "1 / -1" : "auto",
           border: repo ? `1px solid color-mix(in srgb, ${t.c} 55%, var(--line))` : "1px solid var(--line)", background: repo ? `color-mix(in srgb, ${t.c} 10%, var(--surface))` : "var(--surface)", color: "var(--text)" }}>
           <span style={{ width: 34, height: 34, borderRadius: 10, display: "grid", placeItems: "center", flexShrink: 0, background: `color-mix(in srgb, ${t.c} 18%, transparent)`, color: t.c }}><Icon n={t.i} s={17} w={2.2} /></span>
-          <span style={{ minWidth: 0 }}><span style={{ display: "block", fontWeight: 900, fontSize: 14 }}>{t.t}</span><span style={{ display: "block", fontSize: 12, opacity: .8, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: repo ? "normal" : "nowrap" }}>{SUB_TIPO[t.k]}</span></span>
+          <span style={{ minWidth: 0 }}><span style={{ display: "block", fontWeight: 740, fontSize: 14 }}>{t.t}</span><span style={{ display: "block", fontSize: 12, opacity: .8, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: repo ? "normal" : "nowrap" }}>{SUB_TIPO[t.k]}</span></span>
         </button>); })}
     </div>
     <Documentos ev={ev} d={d} busy={busy} run={run} onRecargarCRM={onRecargarCRM} />
@@ -382,11 +382,11 @@ function PorBebida({ items, art = (x) => x, render, compacto }) {
       <div style={{ display: "flex", alignItems: "center", gap: 8, padding: compacto ? "8px 0 4px" : "10px 0 6px", borderBottom: `2px solid ${g.fam.c}` }}>
         <span style={{ width: compacto ? 24 : 28, height: compacto ? 24 : 28, borderRadius: 8, display: "grid", placeItems: "center", background: `color-mix(in srgb, ${g.fam.c} 20%, transparent)`, color: g.fam.c, flexShrink: 0 }}><Icon n={g.fam.i} s={compacto ? 13 : 15} w={2.2} /></span>
         <b style={{ flex: 1, fontSize: compacto ? 13.5 : 15, color: g.fam.c }}>{g.fam.t}</b>
-        <span style={{ fontSize: 12, fontWeight: 800, color: "var(--muted)" }}>{g.n}</span>
+        <span style={{ fontSize: 12, fontWeight: 680, color: "var(--muted)" }}>{g.n}</span>
       </div>
       {g.subs.map(sg => (
         <div key={sg.sub.k}>
-          {sg.sub.t && <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11.5, fontWeight: 900, letterSpacing: ".06em", textTransform: "uppercase", color: "var(--muted)", padding: "10px 0 2px" }}><span>{sg.sub.t}</span><span>{sg.items.length}</span></div>}
+          {sg.sub.t && <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11.5, fontWeight: 740, letterSpacing: ".06em", color: "var(--muted)", padding: "10px 0 2px" }}><span>{sg.sub.t}</span><span>{sg.items.length}</span></div>}
           {sg.items.map((it, i) => render(it, i))}
         </div>))}
     </div>));
@@ -398,7 +398,7 @@ const Stepper = ({ l, v, onChange, step = 1, big, sub }) => (
     <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
       <button type="button" onClick={() => onChange(Math.max(0, r2((Number(v) || 0) - step)))} aria-label={`Quitar ${l}`} style={{ width: big ? 56 : 46, height: big ? 56 : 46, borderRadius: 14, border: "1px solid var(--line)", background: "var(--surface2)", color: "var(--text)", cursor: "pointer", display: "grid", placeItems: "center", flexShrink: 0 }}><Icon n="minus" s={20} w={2.6} /></button>
       <input inputMode="decimal" value={v === 0 ? "0" : String(v ?? "").replace(".", ",")} onChange={e => { const t = e.target.value.replace(/[^\d.,]/g, "").slice(0, 8); onChange(t === "" ? 0 : parseImporte(t)); }} onFocus={e => e.target.select()}
-        style={{ ...C.input, textAlign: "center", fontWeight: 900, fontSize: big ? 28 : 22, padding: big ? "10px 4px" : "8px 4px", minWidth: 0 }} aria-label={l} />
+        style={{ ...C.input, textAlign: "center", fontWeight: 740, fontSize: big ? 28 : 22, padding: big ? "10px 4px" : "8px 4px", minWidth: 0 }} aria-label={l} />
       <button type="button" onClick={() => onChange(r2((Number(v) || 0) + step))} aria-label={`Añadir ${l}`} style={{ width: big ? 56 : 46, height: big ? 56 : 46, borderRadius: 14, border: "none", background: "var(--accent)", color: "#fff", cursor: "pointer", display: "grid", placeItems: "center", flexShrink: 0 }}><Icon n="plus" s={20} w={2.6} /></button>
     </div>
     {sub && <div style={{ fontSize: 12, color: "var(--muted)", textAlign: "center", marginTop: 4 }}>{sub}</div>}
@@ -487,7 +487,7 @@ function BebidaSheet({ a, ev, e, movs, sellado, busy, run, onClose, onMov }) {
       </> : iniciales.length > 1
         ? <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 14 }}>El stock inicial de esta bebida son {iniciales.length} apuntes. Toca abajo el lápiz del que esté mal.</div>
         : <><div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 12 }}>Solo si te equivocaste al apuntar lo que había al empezar. Si habéis metido más durante la noche, usa «Reponer».</div>{steppers(ic, setIc, is, setIs)}<div style={{ height: 14 }} /></>}
-      {sellado && <div style={{ fontSize: 13, fontWeight: 700, color: "var(--amber)", marginBottom: 14 }}>El recuento ya está sellado: este cambio modifica lo consumido y lo que se paga.</div>}
+      {sellado && <div style={{ fontSize: 13, fontWeight: 640, color: "var(--amber)", marginBottom: 14 }}>El recuento ya está sellado: este cambio modifica lo consumido y lo que se paga.</div>}
       {vivos.length > 0 && <Field l="Sus apuntes">
         {[...vivos].reverse().map(m => { const t = tipoInfo(claseMov(m)); return (
           <div key={m.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 0", borderTop: "1px solid var(--line)" }}>
@@ -554,7 +554,7 @@ function MovForm({ tipo0, art0, editar, articulos, busy, onClose, onSave, onAnul
           <Stepper l={porCaja > 1 ? `${uniTxt(a.unidad, 2)} sueltas` : uniTxt(a.unidad, 2)} v={sueltas} onChange={setSueltas} big step={1} />
         </div>
         <div style={{ textAlign: "center", padding: "10px 12px", borderRadius: 12, background: `color-mix(in srgb, ${t.c} 12%, var(--surface2))`, marginBottom: 16 }}>
-          <span style={{ fontSize: 13, color: "var(--muted)", fontWeight: 700 }}>Total </span><b style={{ fontSize: 22 }}>{num(total)} {uniTxt(a.unidad, total)}</b>
+          <span style={{ fontSize: 13, color: "var(--muted)", fontWeight: 640 }}>Total </span><b style={{ fontSize: 22 }}>{num(total)} {uniTxt(a.unidad, total)}</b>
           {famInfo(a.familia).medida === "ml" && a.ml && total > 0 && <span style={{ fontSize: 13, color: "var(--muted)" }}> · {num(total * a.ml / 1000, 1)} L</span>}
         </div>
         {tipo === "entrada" && <Field l={porCaja > 1 ? "Precio de la caja, sin IVA" : `Precio por ${uniTxt(a.unidad, 1)}, sin IVA`}>
@@ -615,7 +615,7 @@ function Recetas({ ev, events, d, S, cfg, busy, run, isMobile, ajustes, onGuarda
       {S.productos.length === 0 && <Vacio i="pos" t="Este evento aún no tiene productos en el TPV." />}
       {S.productos.map(p => { const e = ESTADO_REC[p.estado]; return (
         <button key={p.nombre} onClick={() => setEdit(p)} style={C.listBtn}>
-          <span style={{ width: 36, height: 36, borderRadius: 10, background: p.color || "var(--surface2)", flexShrink: 0, display: "grid", placeItems: "center", color: "#fff", fontWeight: 900, fontSize: 14 }}>{p.nombre.charAt(0)}</span>
+          <span style={{ width: 36, height: 36, borderRadius: 10, background: p.color || "var(--surface2)", flexShrink: 0, display: "grid", placeItems: "center", color: "#fff", fontWeight: 740, fontSize: 14 }}>{p.nombre.charAt(0)}</span>
           <span style={{ flex: 1, minWidth: 0 }}>
             <b style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.nombre}</b>
             <span style={{ display: "block", fontSize: 12, color: "var(--muted)" }}>{recetaTxt(p.items, d.articulos)}</span>
@@ -673,7 +673,7 @@ function MezclaCopa({ ev, events, d, S, cfg, busy, run, isMobile, ajustes, onGua
           </div>
         : <div style={{ fontSize: 13.5, color: "var(--muted)", marginBottom: 12 }}>Aún no hay mezcla: se usa el precio medio de todos los destilados. Ponla para afinar el coste de la copa y la previsión de botellas.</div>}
       {rec?.fuente && <div style={{ border: "1px solid color-mix(in srgb, var(--green) 45%, var(--line))", borderRadius: 14, padding: 12, marginBottom: 12 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 900, marginBottom: 4 }}><Icon n="sparkle" s={16} c="var(--green)" />Recomendada</div>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 740, marginBottom: 4 }}><Icon n="sparkle" s={16} c="var(--green)" />Recomendada</div>
         <div style={{ fontSize: 12.5, color: "var(--muted)", marginBottom: 8 }}>Según {fuenteTxt}.</div>
         {chips(rec.pct)}
       </div>}
@@ -689,7 +689,7 @@ function MezclaCopa({ ev, events, d, S, cfg, busy, run, isMobile, ajustes, onGua
         {destilados.map(a => { const v = edit[a.id] ?? ""; const r = rec?.pct?.[a.id]; return (
           <div key={a.id} style={{ ...C.row, gap: 8 }}>
             <span style={{ minWidth: 0, flex: 1 }}><b style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.nombre}</b><span style={{ fontSize: 12, color: "var(--muted)" }}>{formato(a)}{r ? ` · recomendado ${num(r, 1)} %` : ""}</span></span>
-            <span style={{ display: "flex", alignItems: "center", gap: 4, flexShrink: 0 }}><input inputMode="decimal" value={v} placeholder="0" onChange={e => setEdit(x => ({ ...x, [a.id]: e.target.value.replace(/[^\d.,]/g, "").slice(0, 5) }))} aria-label={`Porcentaje de ${a.nombre}`} style={{ ...C.input, width: 74, textAlign: "right", fontWeight: 900, padding: "8px 10px" }} /><b style={{ color: "var(--muted)" }}>%</b></span>
+            <span style={{ display: "flex", alignItems: "center", gap: 4, flexShrink: 0 }}><input inputMode="decimal" value={v} placeholder="0" onChange={e => setEdit(x => ({ ...x, [a.id]: e.target.value.replace(/[^\d.,]/g, "").slice(0, 5) }))} aria-label={`Porcentaje de ${a.nombre}`} style={{ ...C.input, width: 74, textAlign: "right", fontWeight: 740, padding: "8px 10px" }} /><b style={{ color: "var(--muted)" }}>%</b></span>
           </div>); })}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
           <b style={{ color: Math.abs(total - 100) < 0.6 ? "var(--green)" : "var(--amber)" }}>Suma {num(total, 1)} %{Math.abs(total - 100) >= 0.6 && total > 0 ? " · al guardar se ajusta a 100 %" : ""}</b>
@@ -703,7 +703,7 @@ function MezclaCopa({ ev, events, d, S, cfg, busy, run, isMobile, ajustes, onGua
       {Object.keys(actual.pct).length > 0 && <div style={{ marginTop: 14, paddingTop: 12, borderTop: "1px solid var(--line)" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap", marginBottom: 6 }}>
           <b>Botellas que se gastan</b>
-          <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13 }}>para <input inputMode="numeric" value={copas} placeholder={String(copasN)} onChange={e => setCopas(e.target.value.replace(/\D/g, "").slice(0, 6))} aria-label="Copas" style={{ ...C.input, width: 84, textAlign: "right", fontWeight: 900, padding: "6px 8px" }} /> copas de {cfg.copaMl} ml</span>
+          <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13 }}>para <input inputMode="numeric" value={copas} placeholder={String(copasN)} onChange={e => setCopas(e.target.value.replace(/\D/g, "").slice(0, 6))} aria-label="Copas" style={{ ...C.input, width: 84, textAlign: "right", fontWeight: 740, padding: "6px 8px" }} /> copas de {cfg.copaMl} ml</span>
         </div>
         <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 6 }}>{copas === "" ? "Con las copas vendidas en este evento. Escribe otra cifra para preparar un pedido." : "Previsión para preparar el pedido (añade un margen por si acaso)."}</div>
         {prevision.map(x => <div key={x.a.id} style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 14, padding: "4px 0", fontVariantNumeric: "tabular-nums" }}><span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{x.a.nombre}</span><b style={{ flexShrink: 0 }}>≈ {num(x.botellas, 1)} {x.botellas === 1 ? "botella" : "botellas"}</b></div>)}
@@ -736,7 +736,7 @@ function RecetaSheet({ p, cfg, articulos, busy, onClose, onSave, onQuitar }) {
             {fams.map(x => <button key={x.k} type="button" onClick={() => setIt(i, { familia: x.k, articuloId: undefined, cantidad: x.medida === "ml" ? (x.k === "destilado" ? cfg.copaMl : cfg.refrescoMl) : 1 })} style={{ ...C.seg, ...(it.familia === x.k ? { background: x.c, borderColor: x.c, color: "#fff" } : {}) }}><Icon n={x.i} s={14} />{x.corto}</button>)}
           </div>
           <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-            <span style={{ display: "flex", alignItems: "center", gap: 6 }}><input inputMode="decimal" value={String(it.cantidad ?? "").replace(".", ",")} onChange={e => setIt(i, { cantidad: parseImporte(e.target.value.replace(/[^\d.,]/g, "").slice(0, 7)) })} style={{ ...C.input, width: 90, textAlign: "right", fontWeight: 900, fontSize: 17, padding: "8px 10px" }} aria-label="Cantidad" /><b style={{ color: "var(--muted)" }}>{f.medida === "ml" ? "ml" : "ud"}</b></span>
+            <span style={{ display: "flex", alignItems: "center", gap: 6 }}><input inputMode="decimal" value={String(it.cantidad ?? "").replace(".", ",")} onChange={e => setIt(i, { cantidad: parseImporte(e.target.value.replace(/[^\d.,]/g, "").slice(0, 7)) })} style={{ ...C.input, width: 90, textAlign: "right", fontWeight: 740, fontSize: 17, padding: "8px 10px" }} aria-label="Cantidad" /><b style={{ color: "var(--muted)" }}>{f.medida === "ml" ? "ml" : "ud"}</b></span>
             <select value={it.articuloId || ""} onChange={e => setIt(i, { articuloId: e.target.value || undefined })} style={{ ...C.miniSelect, flex: "1 1 160px", padding: "9px 10px" }} aria-label="Artículo concreto">
               <option value="">Cualquiera de {f.corto.toLowerCase()}</option>
               {artsFam.map(a => <option key={a.id} value={a.id}>{a.nombre}</option>)}
@@ -786,12 +786,12 @@ function Recuento({ ev, d, S, busy, run, isMobile, ir, sala, guardarSala, Cn }) 
   if (!c) return (
     <section style={{ ...C.hero, padding: isMobile ? 18 : 26 }}>
       <Tile n="clipboard" s={52} />
-      <div style={{ fontWeight: 900, fontSize: 22, marginTop: 12 }}>Recuento final</div>
+      <div style={{ fontWeight: 740, fontSize: 22, marginTop: 12 }}>Recuento final</div>
       <div style={{ fontSize: 14, color: "var(--muted)", marginTop: 6, lineHeight: 1.5, maxWidth: 560 }}>Al cerrar el evento, cuenta lo que queda de cada artículo: cajas cerradas, botellas sueltas y la abierta (¼, ½ o ¾). En refrescos, cervezas y aguas puedes contar las cajas vacías si te es más fácil. No se enseña lo que debería haber, para que el recuento sea limpio.</div>
       <div style={{ fontSize: 13.5, marginTop: 12 }}><b>{lista.length}</b> {lista.length === 1 ? "artículo entró" : "artículos entraron"} en este evento.</div>
       <button disabled={busy || lista.length === 0} onClick={() => run(() => crm.empezarConteo(ev.id), "Recuento empezado")} style={{ ...C.btnPrimary, marginTop: 16, minHeight: 52, fontSize: 16, padding: "0 22px", opacity: lista.length ? 1 : .45 }}><Icon n="clipboard" s={18} />Empezar recuento</button>
       {lista.length > 0 && <button disabled={busy} onClick={() => setPegarFin(true)} style={{ ...C.btnGhost, marginTop: 10, minHeight: 50, padding: "0 18px" }}><Icon n="clipboard" s={17} />O pega el mensaje con lo que queda</button>}
-      {lista.length === 0 && <div style={{ fontSize: 12.5, color: "var(--amber)", marginTop: 10, fontWeight: 700 }}>Primero apunta las entradas de mercancía.</div>}
+      {lista.length === 0 && <div style={{ fontSize: 12.5, color: "var(--amber)", marginTop: 10, fontWeight: 640 }}>Primero apunta las entradas de mercancía.</div>}
       {pegarFinSheet}
     </section>
   );
@@ -882,9 +882,9 @@ function ContarSheet({ a, linea, hay, porVacios, setPorVacios, busy, onClose, on
         {conAbierta && <Field l="Botella abierta" mb={0}><Seg full valor={String(abierta)} onChange={(k) => setAbierta(Number(k))} opciones={[{ k: "0", t: "Ninguna" }, { k: "0.25", t: "¼" }, { k: "0.5", t: "½" }, { k: "0.75", t: "¾" }]} /></Field>}
       </div>
       <div style={{ textAlign: "center", padding: "12px", borderRadius: 14, background: `color-mix(in srgb, ${f.c} 12%, var(--surface2))` }}>
-        {deMas ? <span style={{ fontSize: 14, fontWeight: 800, color: "var(--red)" }}>Hay {num(contado)} vacías y solo entraron {num(hay)}. Repasa la cuenta o apunta antes la reposición que falta.</span> : <>
+        {deMas ? <span style={{ fontSize: 14, fontWeight: 680, color: "var(--red)" }}>Hay {num(contado)} vacías y solo entraron {num(hay)}. Repasa la cuenta o apunta antes la reposición que falta.</span> : <>
           {vacios && <div style={{ fontSize: 13.5, marginBottom: 4 }}>Entraron {num(hay)} − gastado <b>{num(contado)}</b></div>}
-          <span style={{ fontSize: 13, color: "var(--muted)", fontWeight: 700 }}>Queda </span><b style={{ fontSize: 26 }}>{num(total)} {uniTxt(a.unidad, total)}</b></>}
+          <span style={{ fontSize: 13, color: "var(--muted)", fontWeight: 640 }}>Queda </span><b style={{ fontSize: 26 }}>{num(total)} {uniTxt(a.unidad, total)}</b></>}
       </div>
       {onQuitar && <button disabled={busy} onClick={onQuitar} style={{ ...C.btnSm, marginTop: 12, color: "var(--muted)" }}>Dejar como sin contar</button>}
     </Sheet>
@@ -944,7 +944,7 @@ function Consumido({ ev, d, cfg, busy, run, isMobile, ir, sala, guardarSala, Cn,
   return (<>
     <section style={{ ...C.hero, padding: isMobile ? 16 : 22 }}>
       <div style={C.label}>A pagar a la sala por la bebida</div>
-      <div style={{ fontSize: isMobile ? 40 : 52, fontWeight: 900, letterSpacing: "-.02em", lineHeight: 1.05, marginTop: 4 }}>{money(aPagar)}</div>
+      <div style={{ fontSize: isMobile ? 40 : 52, fontWeight: 740, letterSpacing: "-.02em", lineHeight: 1.05, marginTop: 4 }}>{money(aPagar)}</div>
       <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "repeat(3,minmax(0,1fr))", gap: 8, marginTop: 12 }}>
         <Dato l="Sin IVA" v={money(Cn.base)} />
         {conIva && <Dato l={Cn.ivas.length > 1 ? `IVA (${Cn.ivas.map(v => `${v.pct} %`).join(" + ")})` : `IVA ${Cn.ivas[0]?.pct ?? ""} %`} v={money(Cn.cuota)} />}
@@ -989,7 +989,7 @@ function Consumido({ ev, d, cfg, busy, run, isMobile, ir, sala, guardarSala, Cn,
                 : <span style={{ display: "block", fontSize: 12.5, color: "var(--muted)", marginTop: 2 }}>× {pTxt(f.precio)}{f.total != null ? <> = <b style={{ color: "var(--text)", fontSize: 14 }}>{money(f.total)}</b></> : ""}</span>}
           </span>
         </div>); }} />
-      {Cn.filas.length > 0 && <div style={{ display: "flex", justifyContent: "space-between", padding: "12px 0 0", borderTop: "2px solid var(--text)", marginTop: 4, fontWeight: 900, fontSize: 16 }}><span>Total sin IVA</span><span>{money(Cn.base)}</span></div>}
+      {Cn.filas.length > 0 && <div style={{ display: "flex", justifyContent: "space-between", padding: "12px 0 0", borderTop: "2px solid var(--text)", marginTop: 4, fontWeight: 740, fontSize: 16 }}><span>Total sin IVA</span><span>{money(Cn.base)}</span></div>}
     </section>
 
     <section style={C.panel}>
@@ -998,7 +998,7 @@ function Consumido({ ev, d, cfg, busy, run, isMobile, ir, sala, guardarSala, Cn,
         <label style={{ ...C.toggleRow, marginBottom: 10 }}><span><b style={{ display: "block", color: "var(--amber)" }}>Quitar el gasto del pedido entero</b><span style={{ fontSize: 12, color: "var(--muted)", fontWeight: 600 }}>Al subir {conGasto.map(x => x.numero || "el albarán").join(", ")} se creó un gasto por todo lo que entró. Si no se quita, la bebida contaría dos veces.</span></span><Switch on={quitarAlbaran} onClick={() => setQuitarAlbaran(v => !v)} /></label>
       )}
       {enGastos
-        ? <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--green)", fontWeight: 800 }}><Icon n="check" s={18} w={2.6} />Ya está en Gastos: {money(sala.pasado)}</div>
+        ? <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--green)", fontWeight: 680 }}><Icon n="check" s={18} w={2.6} />Ya está en Gastos: {money(sala.pasado)}</div>
         : <button disabled={!listo || busy || !(aPagar > 0)} onClick={pasar} style={{ ...C.btnPrimary, width: "100%", minHeight: 54, fontSize: 16, opacity: listo && !busy && aPagar > 0 ? 1 : .45 }}>
             <Icon n="wallet" s={18} />{busy ? "Guardando…" : sala.pasado != null ? `Actualizar en Gastos: ${money(aPagar)}` : `Pasar ${money(aPagar)} a Gastos`}</button>}
       {!listo && !enGastos && <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 8, textAlign: "center" }}>Se activa con el recuento sellado y todo contado y con precio.</div>}
@@ -1022,7 +1022,7 @@ function Catalogo({ d, busy, run, isMobile, ajustes, onGuardarAjustes }) {
   if (!d.articulos.length) return (
     <section style={{ ...C.hero, padding: isMobile ? 18 : 26 }}>
       <Tile n="box" s={52} />
-      <div style={{ fontWeight: 900, fontSize: 22, marginTop: 12 }}>Empieza con tu catálogo</div>
+      <div style={{ fontWeight: 740, fontSize: 22, marginTop: 12 }}>Empieza con tu catálogo</div>
       <div style={{ fontSize: 14, color: "var(--muted)", marginTop: 6, lineHeight: 1.5, maxWidth: 580 }}>He preparado los <b style={{ color: "var(--text)" }}>32 artículos de Distribuciones Monteagudo</b> que salen en tus facturas, con su código, formato (70 cl, 1 L, caja de 24…) y el coste por botella sin IVA. Después puedes cambiar lo que quieras.</div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 16 }}>
         <button disabled={busy} onClick={sembrar} style={{ ...C.btnPrimary, minHeight: 50, padding: "0 20px" }}><Icon n="box" s={18} />Cargar catálogo de Monteagudo</button>

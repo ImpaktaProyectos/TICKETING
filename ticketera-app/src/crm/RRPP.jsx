@@ -60,7 +60,7 @@ export default function RRPP({ ev, isMobile, flash, onDatos }) {
   useEffect(() => { setD(null); setCfg(null); cargar(); const t = setInterval(() => document.visibilityState !== "hidden" && cargar(), 30000); return () => clearInterval(t); }, [ev.id]);
   const run = async (fn, msg) => { setBusy(true); try { const r = await fn(); if (msg) flash(msg); await cargar(); return r ?? true; } catch (e) { flash(e.message || "Algo ha fallado", "warn"); return null; } finally { setBusy(false); } };
 
-  if (error && !d) return <div style={{ ...C.panel, color: "var(--amber)", fontWeight: 700 }}>{error} <button onClick={cargar} style={{ ...C.btnSm, marginLeft: 8 }}>Reintentar</button></div>;
+  if (error && !d) return <div style={{ ...C.panel, color: "var(--amber)", fontWeight: 640 }}>{error} <button onClick={cargar} style={{ ...C.btnSm, marginLeft: 8 }}>Reintentar</button></div>;
   if (!d || !cfg) return <div style={{ color: "var(--muted)", padding: 30, textAlign: "center" }}>Cargando RRPP…</div>;
 
   const porId = Object.fromEntries(d.rrpp.map(x => [x.id, x]));
@@ -95,7 +95,7 @@ export default function RRPP({ ev, isMobile, flash, onDatos }) {
 
       <div style={{ display: "grid", gridTemplateColumns: isMobile ? "repeat(2,minmax(0,1fr))" : "repeat(4,minmax(0,1fr))", gap: 12 }}>
         {[["Entradas de RRPP", String(tot.n), "por enlace y en efectivo"], ["Comisiones", money(tot.com), `${enEvento.length} RRPP en este evento`], ["Por liquidar", money(tot.pend), "comisión aún no pagada"], ["Efectivo en sus manos", money(tot.ef), "lo entregan al liquidar"]].map(([l, v, s]) => (
-          <div key={l} style={C.card}><div style={{ fontSize: 12.5, color: "var(--muted)", fontWeight: 700 }}>{l}</div><div style={{ fontSize: isMobile ? 20 : 24, fontWeight: 900, letterSpacing: -.4, marginTop: 4 }}>{v}</div><div style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 3 }}>{s}</div></div>))}
+          <div key={l} style={C.card}><div style={{ fontSize: 12.5, color: "var(--muted)", fontWeight: 640 }}>{l}</div><div style={{ fontSize: isMobile ? 20 : 24, fontWeight: 740, letterSpacing: -.4, marginTop: 4 }}>{v}</div><div style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 3 }}>{s}</div></div>))}
       </div>
 
       <MonederoOrganizador flash={flash} />
@@ -103,7 +103,7 @@ export default function RRPP({ ev, isMobile, flash, onDatos }) {
       <section style={C.panel}>
         <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 10 }}>
           <Tile n="link" s={38} />
-          <div style={{ flex: 1 }}><div style={{ fontWeight: 900, fontSize: 16 }}>Tu enlace para RRPP</div><div style={{ color: "var(--muted)", fontSize: 13 }}>Mándalo a quien quiera ser tu RRPP: crea su cuenta, pone sus datos y dónde cobra, y te llega su solicitud aquí. Sirve para todos tus eventos.</div></div>
+          <div style={{ flex: 1 }}><div style={{ fontWeight: 740, fontSize: 16 }}>Tu enlace para RRPP</div><div style={{ color: "var(--muted)", fontSize: 13 }}>Mándalo a quien quiera ser tu RRPP: crea su cuenta, pone sus datos y dónde cobra, y te llega su solicitud aquí. Sirve para todos tus eventos.</div></div>
         </div>
         {capt ? <>
           <div style={{ ...C.tag, display: "block", wordBreak: "break-all", padding: "8px 10px", borderRadius: 10 }}>{enlaceCapt}</div>
@@ -116,7 +116,7 @@ export default function RRPP({ ev, isMobile, flash, onDatos }) {
       </section>
 
       {solicitudes.length > 0 && <section style={{ ...C.panel, borderColor: "color-mix(in srgb, var(--accent) 55%, var(--line))" }}>
-        <div style={{ fontWeight: 900, fontSize: 16, marginBottom: 4 }}>Solicitudes para ser tu RRPP <span style={{ color: "var(--muted)", fontWeight: 700 }}>· {solicitudes.length}</span></div>
+        <div style={{ fontWeight: 740, fontSize: 16, marginBottom: 4 }}>Solicitudes para ser tu RRPP <span style={{ color: "var(--muted)", fontWeight: 640 }}>· {solicitudes.length}</span></div>
         {solicitudes.map(f => (
           <div key={f.rrpp_id} style={{ borderTop: "1px solid var(--line)", padding: "12px 2px" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
@@ -136,19 +136,19 @@ export default function RRPP({ ev, isMobile, flash, onDatos }) {
       <section style={C.panel}>
         <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 12 }}>
           <Tile n="percent" s={38} />
-          <div style={{ flex: 1 }}><div style={{ fontWeight: 900, fontSize: 16 }}>Comisión en este evento</div><div style={{ color: "var(--muted)", fontSize: 13 }}>La misma para todos los RRPP. Se puede cambiar para uno en su ficha.</div></div>
+          <div style={{ flex: 1 }}><div style={{ fontWeight: 740, fontSize: 16 }}>Comisión en este evento</div><div style={{ color: "var(--muted)", fontSize: 13 }}>La misma para todos los RRPP. Se puede cambiar para uno en su ficha.</div></div>
         </div>
         <div style={{ overflowX: "auto" }}><Seg size="sm" valor={cfg.tipo} onChange={(v) => setCfg(x => ({ ...x, tipo: v, cambiado: true }))} opciones={TIPOS} /></div>
         <div style={{ marginTop: 12 }}>
           {cfg.tipo !== "tramos"
             ? <div style={{ display: "flex", alignItems: "center", gap: 8, maxWidth: 260 }}>
-                <input value={cfg.valor} inputMode="decimal" aria-label={cfg.tipo === "fija" ? "Euros por entrada" : "Porcentaje"} onChange={e => setCfg(x => ({ ...x, valor: e.target.value, cambiado: true }))} style={{ ...C.input, fontWeight: 900, fontSize: 18 }} />
+                <input value={cfg.valor} inputMode="decimal" aria-label={cfg.tipo === "fija" ? "Euros por entrada" : "Porcentaje"} onChange={e => setCfg(x => ({ ...x, valor: e.target.value, cambiado: true }))} style={{ ...C.input, fontWeight: 740, fontSize: 18 }} />
                 <b style={{ fontSize: 16, whiteSpace: "nowrap" }}>{cfg.tipo === "fija" ? "€ por entrada" : "% del precio"}</b>
               </div>
             : d.tramos.length ? d.tramos.map(t => (
                 <div key={t.id} style={{ ...C.row, borderTop: "1px solid var(--line)" }}>
-                  <span style={{ fontWeight: 800 }}>{t.nombre} <span style={{ color: "var(--muted)", fontWeight: 600 }}>· {money(t.precio)}</span></span>
-                  <span style={{ display: "flex", alignItems: "center", gap: 6 }}><input value={cfg.tramos?.[t.id] ?? ""} inputMode="decimal" placeholder="0" aria-label={`Comisión ${t.nombre}`} onChange={e => setCfg(x => ({ ...x, tramos: { ...x.tramos, [t.id]: e.target.value }, cambiado: true }))} style={{ ...C.input, width: 90, textAlign: "right", fontWeight: 800 }} /> €</span>
+                  <span style={{ fontWeight: 680 }}>{t.nombre} <span style={{ color: "var(--muted)", fontWeight: 600 }}>· {money(t.precio)}</span></span>
+                  <span style={{ display: "flex", alignItems: "center", gap: 6 }}><input value={cfg.tramos?.[t.id] ?? ""} inputMode="decimal" placeholder="0" aria-label={`Comisión ${t.nombre}`} onChange={e => setCfg(x => ({ ...x, tramos: { ...x.tramos, [t.id]: e.target.value }, cambiado: true }))} style={{ ...C.input, width: 90, textAlign: "right", fontWeight: 680 }} /> €</span>
                 </div>))
               : <div style={C.empty}>Este evento aún no tiene tipos de entrada en la venta online.</div>}
         </div>
@@ -163,7 +163,7 @@ export default function RRPP({ ev, isMobile, flash, onDatos }) {
 
       <section style={C.panel}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 6, flexWrap: "wrap" }}>
-          <div style={{ fontWeight: 900, fontSize: 16 }}>RRPP en este evento <span style={{ color: "var(--muted)", fontWeight: 700 }}>· {enEvento.length}</span></div>
+          <div style={{ fontWeight: 740, fontSize: 16 }}>RRPP en este evento <span style={{ color: "var(--muted)", fontWeight: 640 }}>· {enEvento.length}</span></div>
           <button onClick={() => setFicha({})} style={C.btnSm}><Icon n="plus" s={15} w={2.4} />Añadir a mano</button>
         </div>
         {enEvento.length ? enEvento.map(f => (
@@ -171,12 +171,12 @@ export default function RRPP({ ev, isMobile, flash, onDatos }) {
             onWhatsApp={() => window.open(f.cuenta ? wa("", f.telefono) : wa(mensajePanel(f), f.telefono), "_blank", "noopener")}
             onDeshacer={async () => await confirmar(`¿Deshacer la liquidación de ${f.nombre}? Se borra también su gasto del CRM.`) && run(async () => { const r = ok(await supabase.rpc("rrpp_deshacer_liquidacion", { p_id: f.liquidacion.id })); if (!r?.ok) throw new Error("No se ha podido deshacer"); onDatos?.(); }, "Liquidación deshecha")} />
         )) : <div style={{ ...C.empty, marginTop: 8 }}>
-          <div style={{ fontWeight: 800, color: "var(--text)", marginBottom: 6 }}>Aún no hay RRPP</div>
+          <div style={{ fontWeight: 680, color: "var(--text)", marginBottom: 6 }}>Aún no hay RRPP</div>
           Manda tu enlace para RRPP: cada uno crea su cuenta y te pide colaborar. Cuando le aceptes, verá tus eventos con su enlace de venta y su QR, y sus ventas en directo. También puedes añadir uno a mano.
         </div>}
         {fuera.length > 0 && <details style={{ marginTop: 10 }}>
-          <summary style={{ cursor: "pointer", fontWeight: 800, color: "var(--muted)", fontSize: 13.5 }}>No venden en este evento · {fuera.length}</summary>
-          {fuera.map(f => <div key={f.rrpp_id} style={{ ...C.row }}><span style={{ fontWeight: 800 }}>{f.nombre} {!f.activo && <Badge>En pausa</Badge>}</span><button onClick={() => setFicha(f)} style={C.btnSm}><Icon n="edit" s={14} />Ficha</button></div>)}
+          <summary style={{ cursor: "pointer", fontWeight: 680, color: "var(--muted)", fontSize: 13.5 }}>No venden en este evento · {fuera.length}</summary>
+          {fuera.map(f => <div key={f.rrpp_id} style={{ ...C.row }}><span style={{ fontWeight: 680 }}>{f.nombre} {!f.activo && <Badge>En pausa</Badge>}</span><button onClick={() => setFicha(f)} style={C.btnSm}><Icon n="edit" s={14} />Ficha</button></div>)}
         </details>}
       </section>
 
@@ -220,7 +220,7 @@ function FilaRRPP({ f, tramos, cfg, isMobile, onFicha, onLiquidar, onWhatsApp, o
       <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
         <Tile n="megaphone" s={38} c={f.en_evento && f.activo ? "var(--accent)" : "var(--muted)"} />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontWeight: 900, fontSize: 15.5, display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>{f.nombre}<span style={{ ...C.tag, padding: "2px 8px", fontSize: 11.5, letterSpacing: 1 }}>{f.codigo}</span>{f.cuenta && <Badge c="var(--accent)">Cuenta</Badge>}{!f.activo && <Badge>En pausa</Badge>}{f.activo && !f.en_evento && <Badge>Ya no vende aquí</Badge>}</div>
+          <div style={{ fontWeight: 740, fontSize: 15.5, display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>{f.nombre}<span style={{ ...C.tag, padding: "2px 8px", fontSize: 11.5, letterSpacing: 1 }}>{f.codigo}</span>{f.cuenta && <Badge c="var(--accent)">Cuenta</Badge>}{!f.activo && <Badge>En pausa</Badge>}{f.activo && !f.en_evento && <Badge>Ya no vende aquí</Badge>}</div>
           <div style={{ color: "var(--muted)", fontSize: 12.5 }}>{f.propia ? `Comisión propia: ${describirComision(f, tramos)}` : `Comisión: ${describirComision(cfg, tramos)}`}{Number(f.pruebas) ? ` · ${f.pruebas} de prueba` : ""}</div>
         </div>
         <button onClick={onFicha} aria-label={`Ficha de ${f.nombre}`} style={{ ...C.btnSm, padding: "8px 10px" }}><Icon n="edit" s={15} /></button>
@@ -241,7 +241,7 @@ function FilaRRPP({ f, tramos, cfg, isMobile, onFicha, onLiquidar, onWhatsApp, o
     </div>
   );
 }
-const Mini = ({ t, v, c }) => <div style={{ background: "var(--surface2)", border: "1px solid var(--line)", borderRadius: 10, padding: "8px 10px" }}><div style={{ fontSize: 11.5, color: "var(--muted)", fontWeight: 700 }}>{t}</div><div style={{ fontWeight: 900, fontSize: 15.5, color: c || "var(--text)" }}>{v}</div></div>;
+const Mini = ({ t, v, c }) => <div style={{ background: "var(--surface2)", border: "1px solid var(--line)", borderRadius: 10, padding: "8px 10px" }}><div style={{ fontSize: 11.5, color: "var(--muted)", fontWeight: 640 }}>{t}</div><div style={{ fontWeight: 740, fontSize: 15.5, color: c || "var(--text)" }}>{v}</div></div>;
 
 function FichaRRPP({ f, tramos, busy, onClose, onGuardar, onNuevoEnlace, mensaje }) {
   const nuevo = !f.rrpp_id;
@@ -274,8 +274,8 @@ function FichaRRPP({ f, tramos, busy, onClose, onGuardar, onNuevoEnlace, mensaje
         <div style={{ overflowX: "auto" }}><Seg size="sm" valor={x.tipo} onChange={v => set("tipo", v)} opciones={TIPOS} /></div>
         <div style={{ marginTop: 10 }}>
           {x.tipo !== "tramos"
-            ? <div style={{ display: "flex", alignItems: "center", gap: 8 }}><input value={x.valor} inputMode="decimal" aria-label="Valor" onChange={e => set("valor", e.target.value)} style={{ ...C.input, maxWidth: 140, fontWeight: 900 }} /><b style={{ whiteSpace: "nowrap" }}>{x.tipo === "fija" ? "€ por entrada" : "% del precio"}</b></div>
-            : tramos.map(t => <div key={t.id} style={C.row}><span style={{ fontWeight: 800 }}>{t.nombre}</span><span style={{ display: "flex", alignItems: "center", gap: 6 }}><input value={x.tramosC?.[t.id] ?? ""} inputMode="decimal" placeholder="0" aria-label={`Comisión ${t.nombre}`} onChange={e => set("tramosC", { ...x.tramosC, [t.id]: e.target.value })} style={{ ...C.input, width: 90, textAlign: "right" }} /> €</span></div>)}
+            ? <div style={{ display: "flex", alignItems: "center", gap: 8 }}><input value={x.valor} inputMode="decimal" aria-label="Valor" onChange={e => set("valor", e.target.value)} style={{ ...C.input, maxWidth: 140, fontWeight: 740 }} /><b style={{ whiteSpace: "nowrap" }}>{x.tipo === "fija" ? "€ por entrada" : "% del precio"}</b></div>
+            : tramos.map(t => <div key={t.id} style={C.row}><span style={{ fontWeight: 680 }}>{t.nombre}</span><span style={{ display: "flex", alignItems: "center", gap: 6 }}><input value={x.tramosC?.[t.id] ?? ""} inputMode="decimal" placeholder="0" aria-label={`Comisión ${t.nombre}`} onChange={e => set("tramosC", { ...x.tramosC, [t.id]: e.target.value })} style={{ ...C.input, width: 90, textAlign: "right" }} /> €</span></div>)}
         </div>
       </div>}
       {!nuevo && <div style={{ ...C.toggleRow, marginBottom: 6 }}><span>Activo <span style={{ color: "var(--muted)", fontWeight: 600 }}>(en pausa: no puede vender ni su código cuenta; sigue viendo lo que ya vendió)</span></span>{sw(x.activo, v => set("activo", v))}</div>}
@@ -313,7 +313,7 @@ function DatosCuenta({ p, soloCobro, copiar }) {
     <div style={{ fontSize: 13.5, color: "var(--muted)", marginTop: 4, lineHeight: 1.55 }}>
       {!soloCobro && <div>{[p.nombre_completo, p.telefono, p.email].filter(Boolean).join(" · ")}</div>}
       {!soloCobro && (p.ciudad || p.instagram) && <div>{[p.ciudad, p.instagram].filter(Boolean).join(" · ")}</div>}
-      <div style={{ color: "var(--text)", fontWeight: 700 }}>
+      <div style={{ color: "var(--text)", fontWeight: 640 }}>
         <span style={{ display: "inline-flex", verticalAlign: "-2px", marginRight: 6 }}><Icon n={p.cobro === "transferencia" ? "bank" : "phone"} s={14} /></span>Cobra por {cobro}{p.cobro === "transferencia" && p.cobro_titular ? ` · ${p.cobro_titular}` : ""}
         {copiar && dato && <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(String(dato).replace(/\s/g, "")); } catch {} }} aria-label="Copiar dato de cobro" style={{ ...C.btnSm, padding: "3px 8px", fontSize: 12, marginLeft: 8, verticalAlign: "middle" }}><Icon n="copy" s={12} />Copiar</button>}
       </div>

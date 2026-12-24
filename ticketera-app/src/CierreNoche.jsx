@@ -15,8 +15,8 @@ const ICO = { pdf: "M12 4v12M7 11l5 5 5-5M5 20h14", ok: "M5 12l4 4 10-10", chev:
 const K = {
   panel: { background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 16, padding: 16, marginBottom: 16 },
   tile: { background: "var(--surface2)", border: "1px solid var(--line)", borderRadius: 14, padding: "12px 14px", minWidth: 0 },
-  label: { fontSize: 12, color: "var(--muted)", fontWeight: 800, textTransform: "uppercase", letterSpacing: .8 },
-  btn: { display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 7, minHeight: 44, padding: "0 16px", borderRadius: 12, fontWeight: 800, fontSize: 14, cursor: "pointer", border: "1px solid var(--line)", background: "var(--surface2)", color: "var(--text)" },
+  label: { fontSize: 12, color: "var(--muted)", fontWeight: 680 },
+  btn: { display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 7, minHeight: 44, padding: "0 16px", borderRadius: 12, fontWeight: 680, fontSize: 14, cursor: "pointer", border: "1px solid var(--line)", background: "var(--surface2)", color: "var(--text)" },
   bar: { height: 10, borderRadius: 6, background: "var(--line)", overflow: "hidden" },
 };
 
@@ -77,14 +77,14 @@ export function CierreNoche({ ev, evSales, evGastos, res, role, flash }) {
     <section aria-labelledby="cierre-noche-t" style={{ ...K.panel, borderColor: "color-mix(in srgb, var(--accent) 35%, var(--line))" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", marginBottom: 14 }}>
         <div style={{ minWidth: 0 }}>
-          <h3 id="cierre-noche-t" style={{ margin: 0, fontSize: 19, fontWeight: 900 }}>Cierre de la noche</h3>
+          <h3 id="cierre-noche-t" style={{ margin: 0, fontSize: 19, fontWeight: 740 }}>Cierre de la noche</h3>
           <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 2 }}>Todo lo que ha entrado y salido en el TPV, clasificado</div>
         </div>
         <button onClick={descargar} disabled={pdf} style={{ ...K.btn, background: "var(--accent)", borderColor: "var(--accent)", color: "#fff", opacity: pdf ? .6 : 1 }}>{P(ICO.pdf)}{pdf ? "Preparando…" : "Descargar PDF"}</button>
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 10, marginBottom: 16 }}>
-        {kpis.map(([l, v, sub, c]) => <div key={l} style={K.tile}><div style={K.label}>{l}</div><div style={{ fontSize: 23, fontWeight: 900, color: c, marginTop: 4, letterSpacing: -.3 }}>{v}</div><div style={{ fontSize: 12, color: "var(--muted)", marginTop: 2 }}>{sub}</div></div>)}
+        {kpis.map(([l, v, sub, c]) => <div key={l} style={K.tile}><div style={K.label}>{l}</div><div style={{ fontSize: 23, fontWeight: 740, color: c, marginTop: 4, letterSpacing: -.3 }}>{v}</div><div style={{ fontSize: 12, color: "var(--muted)", marginTop: 2 }}>{sub}</div></div>)}
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: 14 }}>
@@ -118,7 +118,7 @@ export function CierreNoche({ ev, evSales, evGastos, res, role, flash }) {
               <button onClick={() => setAbierta(on ? null : c.k)} aria-expanded={on} style={{ width: "100%", background: "transparent", border: "none", color: "var(--text)", cursor: "pointer", padding: "10px 0", textAlign: "left", font: "inherit" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13.5 }}>
                   <span style={{ width: 10, height: 10, borderRadius: 3, background: c.c, flexShrink: 0 }} />
-                  <span style={{ flex: 1, minWidth: 0, fontWeight: 800 }}>{c.t}{c.noGasto && <span style={{ fontWeight: 600, color: "var(--muted)" }}> · no es gasto</span>} <span style={{ fontWeight: 600, color: "var(--muted)" }}>· {c.n}</span></span>
+                  <span style={{ flex: 1, minWidth: 0, fontWeight: 680 }}>{c.t}{c.noGasto && <span style={{ fontWeight: 600, color: "var(--muted)" }}> · no es gasto</span>} <span style={{ fontWeight: 600, color: "var(--muted)" }}>· {c.n}</span></span>
                   <b>{money(c.total)}</b>
                   <span style={{ color: "var(--muted)", transform: on ? "rotate(180deg)" : "none", transition: "transform .15s", display: "flex" }}>{P(ICO.chev)}</span>
                 </div>
@@ -142,7 +142,7 @@ export function CierreNoche({ ev, evSales, evGastos, res, role, flash }) {
           <b style={{ color: R.sociosPendiente > 0 ? "var(--amber)" : "var(--green)", fontSize: 16 }}>{R.sociosPendiente > 0 ? `Deben ${money(R.sociosPendiente)}` : "Nada pendiente"}</b>
         </div>
         <div style={{ fontSize: 12.5, color: "var(--muted)", marginBottom: 10 }}>Señales de reservados que ha cobrado un socio y ventas sin ticket en efectivo. Cuando lo reponga en la caja, confírmalo y su deuda desaparece (también en el CRM).</div>
-        {devError && <div style={{ fontSize: 12.5, color: "var(--amber)", fontWeight: 700, marginBottom: 8 }}>Sin conexión: no se ven las devoluciones ya confirmadas.</div>}
+        {devError && <div style={{ fontSize: 12.5, color: "var(--amber)", fontWeight: 640, marginBottom: 8 }}>Sin conexión: no se ven las devoluciones ya confirmadas.</div>}
         {R.socios.length === 0 ? <div style={{ color: "var(--muted)", fontSize: 13.5, padding: "6px 0" }}>Ningún socio tiene dinero de esta noche. Para apuntarlo, en la ficha del reservado elige qué socio tiene la señal.</div>
           : <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))", gap: 10 }}>{R.socios.map(s => { const pend = s.items.filter(it => it.pendiente > 0); return (
             <div key={s.socio} style={{ background: "var(--surface)", border: `1px solid ${s.pendiente > 0 ? "color-mix(in srgb, var(--amber) 50%, var(--line))" : "var(--line)"}`, borderRadius: 12, padding: 12 }}>
@@ -153,7 +153,7 @@ export function CierreNoche({ ev, evSales, evGastos, res, role, flash }) {
               </div>
               <div style={{ marginTop: 8 }}>{s.items.map(it => (
                 <div key={it.clave} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, padding: "7px 0", borderTop: "1px solid var(--line)" }}>
-                  <span style={{ flex: 1, minWidth: 0 }}>{it.concepto}{it.pendiente <= 0 && <span style={{ display: "block", fontSize: 11.5, color: "var(--green)", fontWeight: 700 }}>Devuelto {fechaHora(it.devueltoEn)}{it.devueltoPor ? ` · ${it.devueltoPor}` : ""}</span>}{it.pendiente > 0 && it.devuelto > 0 && <span style={{ display: "block", fontSize: 11.5, color: "var(--amber)" }}>Devolvió {money(it.devuelto)}: falta {money(it.pendiente)}</span>}</span>
+                  <span style={{ flex: 1, minWidth: 0 }}>{it.concepto}{it.pendiente <= 0 && <span style={{ display: "block", fontSize: 11.5, color: "var(--green)", fontWeight: 640 }}>Devuelto {fechaHora(it.devueltoEn)}{it.devueltoPor ? ` · ${it.devueltoPor}` : ""}</span>}{it.pendiente > 0 && it.devuelto > 0 && <span style={{ display: "block", fontSize: 11.5, color: "var(--amber)" }}>Devolvió {money(it.devuelto)}: falta {money(it.pendiente)}</span>}</span>
                   <b style={{ flexShrink: 0, color: it.pendiente > 0 ? "var(--text)" : "var(--muted)", textDecoration: it.pendiente > 0 ? "none" : "line-through" }}>{money(it.importe)}</b>
                   {puedeConfirmar && (it.pendiente > 0
                     ? <button onClick={() => setConfirmar({ socio: s.socio, items: [it] })} disabled={busy} aria-label={`Confirmar que ${s.socio} ha devuelto ${money(it.pendiente)}`} style={{ ...K.btn, minHeight: 44, padding: "0 10px", fontSize: 12.5, color: "var(--green)", borderColor: "var(--green)" }}>{P(ICO.ok)}Devuelto</button>
@@ -185,10 +185,10 @@ export function CierreNoche({ ev, evSales, evGastos, res, role, flash }) {
       {confirmar && (<Capa>
         <div role="dialog" aria-modal="true" aria-label="Confirmar devolución" onClick={() => !busy && setConfirmar(null)} style={{ position: "fixed", inset: 0, zIndex: 200, background: "rgba(0,0,0,.6)", display: "grid", placeItems: "center", padding: 16 }}>
           <div onClick={e => e.stopPropagation()} style={{ background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 18, padding: 20, width: "100%", maxWidth: 420 }}>
-            <div style={{ fontWeight: 900, fontSize: 18, marginBottom: 6 }}>¿{confirmar.socio} ha devuelto el dinero?</div>
+            <div style={{ fontWeight: 740, fontSize: 18, marginBottom: 6 }}>¿{confirmar.socio} ha devuelto el dinero?</div>
             <div style={{ fontSize: 14, color: "var(--muted)", marginBottom: 12 }}>Confírmalo cuando lo haya repuesto en la caja. Su deuda desaparece aquí y en el CRM.</div>
             {confirmar.items.map(it => <div key={it.clave} style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 13.5, padding: "5px 0", borderTop: "1px solid var(--line)" }}><span style={{ minWidth: 0 }}>{it.concepto}</span><b>{money(it.pendiente)}</b></div>)}
-            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 17, fontWeight: 900, padding: "10px 0 14px", borderTop: "2px solid var(--line)" }}><span>Total</span><span style={{ color: "var(--green)" }}>{money(confirmar.items.reduce((t, x) => t + x.pendiente, 0))}</span></div>
+            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 17, fontWeight: 740, padding: "10px 0 14px", borderTop: "2px solid var(--line)" }}><span>Total</span><span style={{ color: "var(--green)" }}>{money(confirmar.items.reduce((t, x) => t + x.pendiente, 0))}</span></div>
             <div style={{ display: "flex", gap: 8 }}>
               <button onClick={() => setConfirmar(null)} disabled={busy} style={{ ...K.btn, flex: 1 }}>Cancelar</button>
               <button onClick={() => devolver(confirmar)} disabled={busy} style={{ ...K.btn, flex: 1.5, background: "var(--green)", borderColor: "var(--green)", color: "#04231a" }}>{P(ICO.ok)}{busy ? "Guardando…" : "Sí, lo ha devuelto"}</button>

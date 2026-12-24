@@ -26,10 +26,10 @@ const K = {
   inner: { maxWidth: 620, margin: "0 auto" },
   icoBtn: { width: 44, height: 44, borderRadius: 12, border: "1px solid var(--line)", background: "var(--surface2)", color: "var(--text)", display: "grid", placeItems: "center", cursor: "pointer", flexShrink: 0 },
   tile: { display: "flex", alignItems: "center", gap: 14, width: "100%", textAlign: "left", padding: 16, borderRadius: 16, border: "1px solid var(--line)", background: "var(--surface)", color: "var(--text)", cursor: "pointer", font: "inherit" },
-  label: { fontSize: 12, color: "var(--muted)", fontWeight: 800, textTransform: "uppercase", letterSpacing: .8, margin: "14px 0 6px" },
+  label: { fontSize: 12, color: "var(--muted)", fontWeight: 680, margin: "14px 0 6px" },
   input: { width: "100%", boxSizing: "border-box", padding: "13px 14px", borderRadius: 12, border: "1px solid var(--line)", background: "var(--surface2)", color: "var(--text)", fontSize: 16, font: "inherit" },
-  chip: (on, c = "var(--accent)") => ({ padding: "10px 13px", borderRadius: 12, border: `1px solid ${on ? c : "var(--line)"}`, background: on ? c : "var(--surface2)", color: on ? "#0b0c10" : "var(--text)", fontWeight: 800, fontSize: 14, cursor: "pointer" }),
-  primary: { width: "100%", minHeight: 54, borderRadius: 14, border: "none", background: "var(--accent)", color: "#fff", fontWeight: 900, fontSize: 16.5, cursor: "pointer", marginTop: 18 },
+  chip: (on, c = "var(--accent)") => ({ padding: "10px 13px", borderRadius: 12, border: `1px solid ${on ? c : "var(--line)"}`, background: on ? c : "var(--surface2)", color: on ? "#0b0c10" : "var(--text)", fontWeight: 680, fontSize: 14, cursor: "pointer" }),
+  primary: { width: "100%", minHeight: 54, borderRadius: 14, border: "none", background: "var(--accent)", color: "#fff", fontWeight: 740, fontSize: 16.5, cursor: "pointer", marginTop: 18 },
   nota: { fontSize: 13, color: "var(--muted)", lineHeight: 1.45, marginTop: 8 },
 };
 
@@ -47,7 +47,7 @@ export function Atajos({ ev, gastosCaja = [], flash, onMovimiento, onCerrar }) {
       <header style={K.head}>
         <button onClick={() => vista ? setVista(null) : onCerrar()} aria-label={vista ? "Volver a los atajos" : "Cerrar"} style={K.icoBtn}>{P(vista ? ICO.atras : ICO.x, 20)}</button>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontWeight: 900, fontSize: 18 }}>{vista ? titulos[vista] : "Atajos rápidos"}</div>
+          <div style={{ fontWeight: 740, fontSize: 18 }}>{vista ? titulos[vista] : "Atajos rápidos"}</div>
           <div style={{ fontSize: 13, color: "var(--muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{ev.name}</div>
         </div>
       </header>
@@ -77,14 +77,14 @@ function ElegirBarra({ ev, valor, onChange, opcional, txtNo = "Ninguna" }) {
       {ev.puntos.map(p => { const [t, c] = estadoBarra(p); const on = valor === p.id; return (
         <button key={p.id} role="radio" aria-checked={on} onClick={() => onChange(p.id)} style={{ ...K.chip(on), display: "flex", alignItems: "center", gap: 10, textAlign: "left" }}>
           <span style={{ flex: 1 }}>{p.name}</span>
-          <span style={{ fontSize: 12.5, fontWeight: 700, color: on ? "#0b0c10" : c }}>● {t}{p.fondo != null && p.estado === "abierta" ? ` · fondo ${money(p.fondo)}` : ""}</span>
+          <span style={{ fontSize: 12.5, fontWeight: 640, color: on ? "#0b0c10" : c }}>● {t}{p.fondo != null && p.estado === "abierta" ? ` · fondo ${money(p.fondo)}` : ""}</span>
         </button>); })}
       {!ev.puntos.length && <div style={K.nota}>Este evento no tiene barras.</div>}
     </div>);
 }
-const avisoBarra = (ev, id) => { const p = ev.puntos.find(x => x.id === id); return p && p.estado !== "abierta" ? <div style={{ ...K.nota, color: "var(--amber)", fontWeight: 700 }}>{p.name} no está abierta: el movimiento contará en su próximo cierre Z.</div> : null; };
+const avisoBarra = (ev, id) => { const p = ev.puntos.find(x => x.id === id); return p && p.estado !== "abierta" ? <div style={{ ...K.nota, color: "var(--amber)", fontWeight: 640 }}>{p.name} no está abierta: el movimiento contará en su próximo cierre Z.</div> : null; };
 function Importe({ valor, onChange, auto }) {
-  return <input value={valor} inputMode="decimal" autoFocus={auto} onChange={e => onChange(e.target.value.replace(/[^\d.,]/g, "").slice(0, 10))} placeholder="0,00 €" aria-label="Importe" style={{ ...K.input, fontSize: 28, fontWeight: 900, textAlign: "center" }} />;
+  return <input value={valor} inputMode="decimal" autoFocus={auto} onChange={e => onChange(e.target.value.replace(/[^\d.,]/g, "").slice(0, 10))} placeholder="0,00 €" aria-label="Importe" style={{ ...K.input, fontSize: 28, fontWeight: 740, textAlign: "center" }} />;
 }
 function SociosChips({ ev, valor, onChange, conNo }) {
   const nombres = resCfg(ev).socios.map(x => String(x.nombre || "").trim()).filter(Boolean);
@@ -227,7 +227,7 @@ function Pagos({ ev, gastosCaja, flash }) {
           <b style={{ display: "block", fontSize: 15, textDecoration: pag ? "line-through" : "none", color: pag ? "var(--muted)" : "var(--text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{nombre(g)}</b>
           <span style={{ display: "block", fontSize: 12.5, color: caja ? "var(--green)" : "var(--muted)" }}>{caja ? "Pagado desde la caja del TPV" : g.categoria}{g.archivoPath ? " · " : ""}</span>
         </span>
-        <span style={{ textAlign: "right", flexShrink: 0 }}><b style={{ display: "block", color: pag ? "var(--green)" : "var(--text)" }}>{money(imp(g))}</b>{g.real != null && g.previsto != null && Math.abs(g.real - g.previsto) >= 0.01 && <span style={{ fontSize: 11.5, color: g.real > g.previsto ? "var(--red)" : "var(--green)", fontWeight: 700 }}>{g.real > g.previsto ? "+" : "−"}{money(Math.abs(g.real - g.previsto))} vs previsto</span>}</span>
+        <span style={{ textAlign: "right", flexShrink: 0 }}><b style={{ display: "block", color: pag ? "var(--green)" : "var(--text)" }}>{money(imp(g))}</b>{g.real != null && g.previsto != null && Math.abs(g.real - g.previsto) >= 0.01 && <span style={{ fontSize: 11.5, color: g.real > g.previsto ? "var(--red)" : "var(--green)", fontWeight: 640 }}>{g.real > g.previsto ? "+" : "−"}{money(Math.abs(g.real - g.previsto))} vs previsto</span>}</span>
       </div>); })}
     {pagar && <ConfirmarPago g={pagar} nombre={nombre(pagar)} onCerrar={() => setPagar(null)} onConfirmar={async (importe) => { await marcar(pagar, true, importe); setPagar(null); }} />}
   </>);

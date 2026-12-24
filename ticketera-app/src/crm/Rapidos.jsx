@@ -12,7 +12,7 @@ import { estadoFecha, ordenarEventos } from "../eventos";
 
 const fechaLarga = (ev) => { try { const d = new Date(ev.startsAt || ev.date + "T12:00:00"); return isNaN(d) ? "Sin fecha" : d.toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short", year: "numeric" }); } catch { return "Sin fecha"; } };
 const sinTildes = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-const Estado = ({ ev }) => { const x = estadoFecha(ev); return <span style={{ display: "inline-block", fontSize: 11.5, fontWeight: 900, letterSpacing: .3, color: x.c, border: `1px solid ${x.c}`, borderRadius: 999, padding: "1px 8px", whiteSpace: "nowrap" }}>{x.t}</span>; };
+const Estado = ({ ev }) => { const x = estadoFecha(ev); return <span style={{ display: "inline-block", fontSize: 11.5, fontWeight: 740, letterSpacing: .3, color: x.c, border: `1px solid ${x.c}`, borderRadius: 999, padding: "1px 8px", whiteSpace: "nowrap" }}>{x.t}</span>; };
 
 /* ---------- Elegir evento ---------- */
 export function SelectorEvento({ ev, events, onElegir, lateral }) {
@@ -20,8 +20,8 @@ export function SelectorEvento({ ev, events, onElegir, lateral }) {
   return (<>
     <button type="button" onClick={() => setAbierto(true)} aria-haspopup="dialog" aria-label={`Evento: ${ev.name}. Cambiar`} style={{ ...C.headSelect, display: "flex", alignItems: "center", gap: 8, padding: "6px 10px", textAlign: "left", cursor: "pointer", fontFamily: "inherit", ...(lateral ? { width: "100%", minHeight: 52 } : {}) }}>
       <span style={{ flex: 1, minWidth: 0, lineHeight: 1.2 }}>
-        <span style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: 800, fontSize: 15 }}>{ev.name}</span>
-        {!lateral && <span style={{ display: "block", fontSize: 11.5, fontWeight: 800, color: estadoFecha(ev).c }}>{estadoFecha(ev).t}</span>}
+        <span style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: 680, fontSize: 15 }}>{ev.name}</span>
+        {!lateral && <span style={{ display: "block", fontSize: 11.5, fontWeight: 680, color: estadoFecha(ev).c }}>{estadoFecha(ev).t}</span>}
       </span>
       <Icon n="chev" s={16} c="var(--muted)" w={2.2} />
     </button>
@@ -44,7 +44,7 @@ export function ListaEventos({ titulo = "¿En qué evento estás?", vacio = "Nin
       {!grupos.length && <div style={C.empty}>{q ? "Ningún evento con ese nombre." : vacio}</div>}
       {grupos.map(([t, l]) => (
         <div key={t} style={{ marginBottom: 16 }}>
-          <div style={{ fontSize: 14, fontWeight: 800, color: "var(--muted)", margin: "0 2px 8px" }}>{t}</div>
+          <div style={{ fontSize: 14, fontWeight: 680, color: "var(--muted)", margin: "0 2px 8px" }}>{t}</div>
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             {l.map(e => { const on = e.id === actual, url = flyers[e.id]; return (
               <button key={e.id} type="button" onClick={() => onElegir(e.id)} aria-current={on ? "true" : undefined} style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", minHeight: 76, padding: 8, borderRadius: 14, border: `2px solid ${on ? "var(--accent)" : "var(--line)"}`, background: "var(--surface2)", color: "var(--text)", font: "inherit", textAlign: "left", cursor: "pointer" }}>
@@ -68,7 +68,7 @@ export function ListaEventos({ titulo = "¿En qué evento estás?", vacio = "Nin
 export function BotonApuntar({ onClick, lateral }) {
   return lateral
     ? <button type="button" onClick={onClick} style={{ ...C.btnPrimary, width: "100%", minHeight: 46 }}><Icon n="plus" s={18} c="currentColor" w={2.6} />Apuntar</button>
-    : <button type="button" onClick={onClick} aria-label="Apuntar un gasto, un ingreso o un pago" style={{ position: "absolute", right: 14, bottom: 14, zIndex: 20, width: 58, height: 58, borderRadius: 29, border: "none", background: "var(--accent)", color: "#fff", display: "grid", placeItems: "center", cursor: "pointer", boxShadow: "0 8px 22px -6px rgba(0,0,0,.55)" }}><Icon n="plus" s={28} c="currentColor" w={2.6} /></button>;
+    : <button type="button" onClick={onClick} aria-label="Apuntar un gasto, un ingreso o un pago" style={{ position: "absolute", right: 14, bottom: "calc(84px + env(safe-area-inset-bottom))", zIndex: 17, width: 58, height: 58, borderRadius: 29, border: "none", background: "var(--accent)", color: "#fff", display: "grid", placeItems: "center", cursor: "pointer", boxShadow: "inset 0 1px 0 rgba(255,255,255,.35), 0 14px 30px -8px rgba(255,90,60,.7)" }}><Icon n="plus" s={28} c="currentColor" w={2.6} /></button>;
 }
 // gastos: los del evento, con lo pagado desde la caja ya aplicado
 export function Apuntar({ ev, gastos, socios, ivaOn, busy, onGasto, onIngreso, onPagado, onVerFoto, onCerrar }) {
@@ -105,7 +105,7 @@ export function Apuntar({ ev, gastos, socios, ivaOn, busy, onGasto, onIngreso, o
     <Sheet title="¿Qué quieres apuntar?" onClose={onCerrar}>
       <div style={{ fontSize: 13.5, color: "var(--muted)", marginBottom: 12 }}>Se guarda en <b style={{ color: "var(--text)" }}>{ev.name}</b></div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 10 }}>
-        {ops.map(([k, i, t, c]) => <button key={k} type="button" onClick={() => (k === "ingreso" ? onIngreso() : setPaso(k))} style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 12, minHeight: 104, padding: 14, borderRadius: 16, border: "1px solid var(--line)", background: "var(--surface2)", color: "var(--text)", font: "inherit", fontWeight: 800, fontSize: 16.5, cursor: "pointer" }}><Tile n={i} c={c} s={42} />{t}</button>)}
+        {ops.map(([k, i, t, c]) => <button key={k} type="button" onClick={() => (k === "ingreso" ? onIngreso() : setPaso(k))} style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 12, minHeight: 104, padding: 14, borderRadius: 16, border: "1px solid var(--line)", background: "var(--surface2)", color: "var(--text)", font: "inherit", fontWeight: 680, fontSize: 16.5, cursor: "pointer" }}><Tile n={i} c={c} s={42} />{t}</button>)}
       </div>
       <button type="button" onClick={() => setPaso("pagos")} style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", minHeight: 66, marginTop: 10, padding: 12, borderRadius: 16, border: "1px solid var(--line)", background: "var(--surface2)", color: "var(--text)", font: "inherit", textAlign: "left", cursor: "pointer" }}>
         <Tile n="check" c="var(--green)" s={42} /><span style={{ flex: 1, minWidth: 0 }}><b style={{ display: "block", fontSize: 16.5 }}>Marcar un pago</b><span style={{ fontSize: 13, color: "var(--muted)" }}>{pendientes.length ? `${pendientes.length === 1 ? "Queda 1" : `Quedan ${pendientes.length}`} por ${money(total)}` : "No queda nada por pagar"}</span></span><Icon n="right" s={18} c="var(--muted)" />

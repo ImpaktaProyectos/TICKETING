@@ -12,10 +12,10 @@ import { MisPlanos } from "./MisPlanos";
 import { mesasQueFaltan } from "./biblioteca";
 
 const K = {
-  btn: { minHeight: 44, padding: "0 13px", borderRadius: 12, border: "1px solid var(--line)", background: "var(--surface2)", color: "var(--text)", fontWeight: 800, fontSize: 14, cursor: "pointer", whiteSpace: "nowrap" },
-  lbl: { display: "block", fontSize: 11.5, fontWeight: 800, color: "var(--muted)", textTransform: "uppercase", letterSpacing: .7, margin: "12px 0 6px" },
+  btn: { minHeight: 44, padding: "0 13px", borderRadius: 12, border: "1px solid var(--line)", background: "var(--surface2)", color: "var(--text)", fontWeight: 680, fontSize: 14, cursor: "pointer", whiteSpace: "nowrap" },
+  lbl: { display: "block", fontSize: 11.5, fontWeight: 680, color: "var(--muted)", margin: "12px 0 6px" },
   input: { width: "100%", boxSizing: "border-box", minHeight: 44, padding: "0 12px", borderRadius: 12, border: "1px solid var(--line)", background: "var(--surface2)", color: "var(--text)", fontSize: 16, font: "inherit" },
-  pieza: { display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2, minHeight: 64, borderRadius: 12, border: "1px solid var(--line)", background: "var(--surface2)", color: "var(--text)", fontWeight: 700, fontSize: 11.5, cursor: "pointer", padding: 4, textAlign: "center", lineHeight: 1.15 },
+  pieza: { display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2, minHeight: 64, borderRadius: 12, border: "1px solid var(--line)", background: "var(--surface2)", color: "var(--text)", fontWeight: 640, fontSize: 11.5, cursor: "pointer", padding: 4, textAlign: "center", lineHeight: 1.15 },
 };
 const FORMAS = { redonda: "Redonda", cuadrada: "Cuadrada", sofa: "Sofá", palco: "Palco" };
 const numero = (t) => { const v = parseFloat(String(t).replace(",", ".")); return Number.isFinite(v) ? v : null; };
@@ -170,7 +170,7 @@ export function EditorPlano({ plano: inicial, reservados, isMobile, nombreSugeri
   // ---------- Sin plano todavía: elegir cómo empezar ----------
   if (!p) return (<Capa><div style={{ position: "fixed", inset: 0, zIndex: 150, background: "rgba(0,0,0,.65)", display: "grid", placeItems: "center", padding: 12 }}>
     <div role="dialog" aria-modal="true" aria-label="Diseñar el plano" style={{ width: "100%", maxWidth: 560, background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 20, padding: 18, boxSizing: "border-box" }}>
-      <div style={{ fontWeight: 900, fontSize: 20 }}><Icono n="mapa" s={20} style={{ display: "inline-block", verticalAlign: "-3px", marginRight: 6 }} />Diseña el plano de tu evento</div>
+      <div style={{ fontWeight: 740, fontSize: 20 }}><Icono n="mapa" s={20} style={{ display: "inline-block", verticalAlign: "-3px", marginRight: 6 }} />Diseña el plano de tu evento</div>
       <div style={{ color: "var(--muted)", fontSize: 14, marginTop: 4 }}>Elige cómo empezar. Luego podrás mover, girar y cambiar el tamaño de todo.</div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 10, marginTop: 14 }}>
         {[["sala", "pista", "Sala / discoteca", "Cabina, pista, barra y zona VIP"], ["pueblo", "carpa", "Fiesta de pueblo", "Carpa, escenario y barras"], ["festival", "micro", "Festival", "Escenario, front stage y VIP"], ["vacio", "zona", "En blanco", "Solo las medidas de la sala"]].map(([k, i, t, sub]) =>
@@ -193,7 +193,7 @@ export function EditorPlano({ plano: inicial, reservados, isMobile, nombreSugeri
   return (<Capa>
     <div style={{ position: "fixed", inset: 0, zIndex: 150, background: "var(--bg)", display: "flex", flexDirection: "column" }}>
       <header style={{ display: "flex", alignItems: "center", gap: 8, padding: "calc(8px + env(safe-area-inset-top)) 12px 8px", borderBottom: "1px solid var(--line)", background: "var(--surface)", flexWrap: "wrap" }}>
-        <div style={{ flex: 1, minWidth: 120 }}><div style={{ fontWeight: 900, fontSize: 16 }}><Icono n="mapa" s={16} style={{ display: "inline-block", verticalAlign: "-3px", marginRight: 6 }} />Plano de la sala</div><div style={{ fontSize: 12, color: "var(--muted)" }}>{String(p.ancho).replace(".", ",")} × {String(p.largo).replace(".", ",")} m · {p.elementos.length} elementos</div></div>
+        <div style={{ flex: 1, minWidth: 120 }}><div style={{ fontWeight: 740, fontSize: 16 }}><Icono n="mapa" s={16} style={{ display: "inline-block", verticalAlign: "-3px", marginRight: 6 }} />Plano de la sala</div><div style={{ fontSize: 12, color: "var(--muted)" }}>{String(p.ancho).replace(".", ",")} × {String(p.largo).replace(".", ",")} m · {p.elementos.length} elementos</div></div>
         <button type="button" onClick={deshacer} disabled={!hist.atras.length} aria-label="Deshacer" style={{ ...K.btn, width: 44, padding: 0, opacity: hist.atras.length ? 1 : .4 }}>↶</button>
         <button type="button" onClick={rehacer} disabled={!hist.adelante.length} aria-label="Rehacer" style={{ ...K.btn, width: 44, padding: 0, opacity: hist.adelante.length ? 1 : .4 }}>↷</button>
         <button type="button" onClick={() => setVerPlanos(true)} aria-label="Mis planos" title="Guardar o cargar planos de tu cuenta" style={{ ...K.btn, display: "inline-flex", alignItems: "center", gap: 6 }}><Icono n="tarjetas" s={17} />{isMobile ? "" : "Mis planos"}</button>

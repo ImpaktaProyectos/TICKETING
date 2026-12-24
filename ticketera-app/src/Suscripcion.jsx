@@ -23,15 +23,15 @@ export function TarjetaPlan({ p, elegido, onElegir, conPrueba }) {
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: "2px 8px" }}>
             <b style={{ fontSize: 17 }}>{p.nombre}</b>
-            {p.destacado && <span style={{ fontSize: 11, fontWeight: 900, color: "var(--accent)", border: "1px solid var(--accent)", borderRadius: 999, padding: "1px 8px" }}>Recomendado</span>}
+            {p.destacado && <span style={{ fontSize: 11, fontWeight: 740, color: "var(--accent)", border: "1px solid var(--accent)", borderRadius: 999, padding: "1px 8px" }}>Recomendado</span>}
           </div>
           <div style={{ marginTop: 2 }}><b style={{ fontSize: 20 }}>{euros(p.precio_mes)}</b><span style={{ color: "var(--muted)", fontSize: 13.5 }}> al mes{conPrueba && dias > 0 ? ` · ${dias} días gratis` : ""}</span></div>
           {p.descripcion && <div style={{ fontSize: 13.5, color: "var(--muted)", marginTop: 4, lineHeight: 1.4 }}>{p.descripcion}</div>}
         </div>
       </div>
       <ul style={{ listStyle: "none", padding: 0, margin: "10px 0 0 32px", display: "grid", gap: 5, fontSize: 13.5 }}>
-        {r.incluye.map(t => <li key={t} style={{ display: "flex", gap: 8 }}><span aria-hidden="true" style={{ color: "var(--green)", fontWeight: 900 }}>✓</span><span>{t}</span></li>)}
-        {r.limites.map(t => <li key={t} style={{ display: "flex", gap: 8, color: "var(--muted)" }}><span aria-hidden="true" style={{ fontWeight: 900 }}>·</span><span>Hasta {t}</span></li>)}
+        {r.incluye.map(t => <li key={t} style={{ display: "flex", gap: 8 }}><span aria-hidden="true" style={{ color: "var(--green)", fontWeight: 740 }}>✓</span><span>{t}</span></li>)}
+        {r.limites.map(t => <li key={t} style={{ display: "flex", gap: 8, color: "var(--muted)" }}><span aria-hidden="true" style={{ fontWeight: 740 }}>·</span><span>Hasta {t}</span></li>)}
         {elegido && r.noIncluye.map(t => <li key={t} style={{ display: "flex", gap: 8, color: "var(--muted)", textDecoration: "line-through", opacity: .7 }}><span aria-hidden="true">✕</span><span>{t}</span></li>)}
       </ul>
     </label>
@@ -61,8 +61,8 @@ export function Suscripcion({ flash, onTicketera, compacto = false, oferta = nul
   };
   return (
     <section style={{ background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 20, padding: compacto ? 16 : "22px 18px", boxSizing: "border-box", width: "100%", maxWidth: 560, margin: "0 auto", textAlign: "left" }}>
-      <div style={{ fontSize: 12, fontWeight: 900, letterSpacing: 1, textTransform: "uppercase", color: "var(--accent)" }}>Suscripción TIXFAST</div>
-      <div style={{ fontWeight: 900, fontSize: compacto ? 19 : 22, marginTop: 4, lineHeight: 1.2 }}>{pruebaHoy ? `Empieza con ${dias} días gratis` : dto ? `Vuelve con un ${dto.descuento} % de descuento` : "Elige tu plan"}</div>
+      <div style={{ fontSize: 12, fontWeight: 740, color: "var(--accent)" }}>Suscripción TIXFAST</div>
+      <div style={{ fontWeight: 740, fontSize: compacto ? 19 : 22, marginTop: 4, lineHeight: 1.2 }}>{pruebaHoy ? `Empieza con ${dias} días gratis` : dto ? `Vuelve con un ${dto.descuento} % de descuento` : "Elige tu plan"}</div>
       <div style={{ color: "var(--muted)", fontSize: 14.5, marginTop: 6, lineHeight: 1.45 }}>
         {c === undefined ? "Cargando…" : planes.length ? (planes.length > 1 ? "Elige el plan que mejor te encaje. Puedes cambiar de plan cuando quieras." : "Renovación automática cada mes. Cancela cuando quieras.") : "Las suscripciones abren muy pronto."}
       </div>
@@ -76,13 +76,13 @@ export function Suscripcion({ flash, onTicketera, compacto = false, oferta = nul
           : dto ? <>Acepto la suscripción mensual a <b>{plan.nombre}</b> con <b>renovación automática</b>: {dto.meses} {dto.meses === 1 ? "mes" : "meses"} con un {dto.descuento} % de descuento y después {euros(precio)} cada mes hasta que cancele.</>
           : <>Acepto la suscripción mensual a <b>{plan.nombre}</b> con <b>renovación automática</b>: se cobrarán {euros(precio)} hoy y cada mes hasta que cancele.</>}</span>
       </label>}
-      <button onClick={ir} disabled={!acepto || busy || !plan} style={{ width: "100%", minHeight: 54, marginTop: 12, borderRadius: 16, border: "none", background: "var(--accent)", color: "#fff", fontWeight: 900, fontSize: 16.5, cursor: "pointer", opacity: acepto && plan && !busy ? 1 : .45 }}>
+      <button onClick={ir} disabled={!acepto || busy || !plan} style={{ width: "100%", minHeight: 54, marginTop: 12, borderRadius: 16, border: "none", background: "var(--accent)", color: "#fff", fontWeight: 740, fontSize: 16.5, cursor: "pointer", opacity: acepto && plan && !busy ? 1 : .45 }}>
         {busy ? "Abriendo el pago seguro…" : pruebaHoy ? `Empezar prueba de ${dias} días` : plan ? `Suscribirme a ${plan.nombre}` : "Suscribirme"}
       </button>
       <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 8, textAlign: "center" }}>Pago seguro con Stripe. Puedes cancelar en cualquier momento desde Ajustes › Tu cuenta.</div>
       {onTicketera && <div style={{ borderTop: "1px solid var(--line)", marginTop: 14, paddingTop: 12 }}>
         <div style={{ fontSize: 13.5, color: "var(--muted)", lineHeight: 1.45 }}>La <b style={{ color: "var(--text)" }}>venta de entradas online</b> es siempre gratuita, sin suscripción.</div>
-        <button onClick={onTicketera} style={{ width: "100%", minHeight: 48, marginTop: 8, borderRadius: 14, border: "1px solid var(--line)", background: "var(--surface2)", color: "var(--text)", fontWeight: 800, fontSize: 15, cursor: "pointer" }}><IcoUI n="ticket" s={16} style={ikUI} />Ir a la ticketera (gratis)</button>
+        <button onClick={onTicketera} style={{ width: "100%", minHeight: 48, marginTop: 8, borderRadius: 14, border: "1px solid var(--line)", background: "var(--surface2)", color: "var(--text)", fontWeight: 680, fontSize: 15, cursor: "pointer" }}><IcoUI n="ticket" s={16} style={ikUI} />Ir a la ticketera (gratis)</button>
       </div>}
     </section>
   );

@@ -36,7 +36,7 @@ export function Ajustes({ flash, ev, events, ajustes, conexion, vinculos, busy, 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}><Tile n="gear" s={38} /><div><div style={{ fontWeight: 900, fontSize: 20 }}>Ajustes del CRM</div><div style={{ fontSize: 12.5, color: "var(--muted)" }}>Valen para todos los eventos de la cuenta.</div></div></div>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}><Tile n="gear" s={38} /><div><div style={{ fontWeight: 740, fontSize: 20 }}>Ajustes del CRM</div><div style={{ fontSize: 12.5, color: "var(--muted)" }}>Valen para todos los eventos de la cuenta.</div></div></div>
         <button onClick={onVolver} style={C.btnGhost}><Icon n="right" s={16} style={{ transform: "rotate(180deg)" }} />Volver</button>
       </div>
       <Seg full size={isMobile ? "sm" : "md"} valor={seccion} onChange={setSeccion} opciones={[
@@ -80,7 +80,7 @@ function Conexiones({ ev, events, conexion, vinculos, busy, onGuardarClave, onPr
             <Dato l="Entorno" v={conexion.entorno === "real" ? "Real" : "Pruebas"} />
             <Dato l="Última sincronización" v={conexion.ultimaSync ? new Date(conexion.ultimaSync).toLocaleString("es-ES", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "Todavía no"} />
           </div>
-          {conexion.error && <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--red)", fontWeight: 700, fontSize: 13, marginBottom: 12 }}><Icon n="alert" s={16} />{conexion.error}</div>}
+          {conexion.error && <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--red)", fontWeight: 640, fontSize: 13, marginBottom: 12 }}><Icon n="alert" s={16} />{conexion.error}</div>}
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button disabled={busy} onClick={onProbar} style={C.btnPrimary}><Icon n="check" s={16} w={2.4} />Probar conexión</button>
             <button onClick={() => setEditar(true)} style={C.btnGhost}><Icon n="key" s={16} />Cambiar clave o entorno</button>
@@ -112,7 +112,7 @@ function Conexiones({ ev, events, conexion, vinculos, busy, onGuardarClave, onPr
       )}
       {!conexion && (
         <div style={{ marginTop: 16, padding: 12, borderRadius: 12, background: "var(--surface2)", border: "1px solid var(--line)" }}>
-          <div style={{ fontWeight: 800, marginBottom: 6 }}>¿Aún no tienes la clave?</div>
+          <div style={{ fontWeight: 680, marginBottom: 6 }}>¿Aún no tienes la clave?</div>
           <div style={{ fontSize: 13, color: "var(--muted)", lineHeight: 1.5 }}>La ticketera te la da al pedírsela (normalmente por email). Te dejo el mensaje escrito: solo rellena el nombre de tu sala y el email de tu cuenta. Mientras llega, puedes importar las ventas con un CSV.</div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
             <a href={MAIL_FV} style={{ ...C.btnGhost, textDecoration: "none" }}><Icon n="mail" s={16} />Pedir la clave a la ticketera</a>
@@ -152,7 +152,7 @@ function Conexiones({ ev, events, conexion, vinculos, busy, onGuardarClave, onPr
     {vinc && <VincularSheet evento={vinc} busy={busy} onCargar={onCargarEventos} onClose={() => setVinc(null)} onVincular={async (id, nombre) => { const ok = await onVincular(vinc.id, id, nombre); if (ok) setVinc(null); }} />}
   </>);
 }
-const Dato = ({ l, v }) => <div style={{ padding: "9px 11px", borderRadius: 12, background: "var(--surface2)", border: "1px solid var(--line)", minWidth: 0 }}><div style={{ fontSize: 12, color: "var(--muted)", fontWeight: 800, textTransform: "uppercase", letterSpacing: .8 }}>{l}</div><div style={{ fontWeight: 900, fontSize: 14.5, marginTop: 2 }}>{v}</div></div>;
+const Dato = ({ l, v }) => <div style={{ padding: "9px 11px", borderRadius: 12, background: "var(--surface2)", border: "1px solid var(--line)", minWidth: 0 }}><div style={{ fontSize: 12, color: "var(--muted)", fontWeight: 680 }}>{l}</div><div style={{ fontWeight: 740, fontSize: 14.5, marginTop: 2 }}>{v}</div></div>;
 
 function VincularSheet({ evento, busy, onCargar, onClose, onVincular }) {
   const [lista, setLista] = useState(null);
@@ -165,7 +165,7 @@ function VincularSheet({ evento, busy, onCargar, onClose, onVincular }) {
     <Sheet title={`Vincular ${evento.name}`} onClose={onClose}>
       <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 12 }}>Elige su evento en la ticketera externa.</div>
       {cargando && <div style={{ color: "var(--muted)", padding: 16, textAlign: "center" }}>Cargando eventos de la ticketera…</div>}
-      {error && <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--amber)", fontWeight: 700, fontSize: 13, marginBottom: 10 }}><Icon n="alert" s={16} />{error}</div>}
+      {error && <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--amber)", fontWeight: 640, fontSize: 13, marginBottom: 10 }}><Icon n="alert" s={16} />{error}</div>}
       {lista && lista.length === 0 && <div style={C.empty}>La ticketera no devuelve eventos con esta clave.</div>}
       {(lista || []).map(x => (
         <button key={x.id} disabled={busy} onClick={() => onVincular(x.id, x.nombre)} style={C.listBtn}>
@@ -291,7 +291,7 @@ function Fiscal({ ajustes, busy, preview, ev, onGuardar }) {
           <span style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0, flex: isMobile ? "1 1 100%" : 1 }}><Tile n={c.i} c="#f43f5e" s={34} /><span style={{ minWidth: 0 }}><b style={{ display: "block" }}>{c.t}</b><span style={{ fontSize: 12, color: "var(--muted)" }}>{c.sub}</span></span></span>
           <span style={{ display: "flex", alignItems: "center", gap: 10, flexShrink: 0, marginLeft: isMobile ? 44 : 0 }}>
             <PctInput v={f.comisiones[c.k]} onChange={(v) => setC(c.k, v)} />
-            <span style={{ minWidth: 92, textAlign: "right", fontSize: 13, color: l ? "var(--rose)" : "var(--muted)", fontWeight: 800 }}>{l ? "−" + money(l.importe) : "—"}</span>
+            <span style={{ minWidth: 92, textAlign: "right", fontSize: 13, color: l ? "var(--rose)" : "var(--muted)", fontWeight: 680 }}>{l ? "−" + money(l.importe) : "—"}</span>
           </span>
         </div>); })}
       <div style={{ ...C.row, flexWrap: "wrap" }}>
@@ -299,8 +299,8 @@ function Fiscal({ ajustes, busy, preview, ev, onGuardar }) {
         <span style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: isMobile ? 1 : 0, minWidth: 0, marginLeft: isMobile ? 44 : 0, flexWrap: "wrap" }}>
           <PctInput v={f.comisiones.ticketeraPct} onChange={(v) => setC("ticketeraPct", v)} />
           <b style={{ color: "var(--muted)" }}>+</b>
-          <span style={{ display: "flex", alignItems: "center", gap: 6 }}><input inputMode="decimal" value={f.comisiones.ticketeraFijo} onChange={e => setC("ticketeraFijo", e.target.value)} placeholder="0" style={{ ...C.input, width: 70, textAlign: "right", fontWeight: 900, padding: "8px 10px" }} aria-label="Euros por entrada" /><span style={{ fontSize: 12.5, color: "var(--muted)", fontWeight: 700 }}>€/entrada</span></span>
-          <span style={{ minWidth: 92, textAlign: "right", fontSize: 13, color: lineaDe("ticketera") ? "var(--rose)" : "var(--muted)", fontWeight: 800 }}>{lineaDe("ticketera") ? "−" + money(lineaDe("ticketera").importe) : "—"}</span>
+          <span style={{ display: "flex", alignItems: "center", gap: 6 }}><input inputMode="decimal" value={f.comisiones.ticketeraFijo} onChange={e => setC("ticketeraFijo", e.target.value)} placeholder="0" style={{ ...C.input, width: 70, textAlign: "right", fontWeight: 740, padding: "8px 10px" }} aria-label="Euros por entrada" /><span style={{ fontSize: 12.5, color: "var(--muted)", fontWeight: 640 }}>€/entrada</span></span>
+          <span style={{ minWidth: 92, textAlign: "right", fontSize: 13, color: lineaDe("ticketera") ? "var(--rose)" : "var(--muted)", fontWeight: 680 }}>{lineaDe("ticketera") ? "−" + money(lineaDe("ticketera").importe) : "—"}</span>
         </span>
       </div>
       <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 10 }}>Las cifras de la derecha son de {ev.name}. Total comisiones: <b style={{ color: "var(--text)" }}>{money(P.comisionTotal)}</b>.</div>
@@ -308,7 +308,7 @@ function Fiscal({ ajustes, busy, preview, ev, onGuardar }) {
 
     <section style={C.panel}>
       <Head i="bank" c="#64748b" t="IVA" sub="Para ver el beneficio real sin IVA y cuánto toca pagar a Hacienda."
-        right={<label style={{ display: "inline-flex", alignItems: "center", gap: 10, fontWeight: 800 }}>Calcular IVA <Switch on={!!f.iva.activo} onClick={() => setF(x => ({ ...x, iva: { ...x.iva, activo: !x.iva.activo } }))} /></label>} />
+        right={<label style={{ display: "inline-flex", alignItems: "center", gap: 10, fontWeight: 680 }}>Calcular IVA <Switch on={!!f.iva.activo} onClick={() => setF(x => ({ ...x, iva: { ...x.iva, activo: !x.iva.activo } }))} /></label>} />
       <div style={{ fontSize: 13, color: "var(--muted)", lineHeight: 1.5, marginBottom: 12 }}>
         Los precios de venta ya llevan el IVA dentro. En cada gasto indicas si tiene factura y su IVA: el IVA de los gastos <b style={{ color: "var(--text)" }}>con factura</b> se recupera; el de los gastos <b style={{ color: "var(--text)" }}>sin factura</b> no, y cuentan enteros. La facturación del TPV no cambia.
       </div>
@@ -332,7 +332,7 @@ function Fiscal({ ajustes, busy, preview, ev, onGuardar }) {
     </div>
   </>);
 }
-const PctInput = ({ v, onChange }) => <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><input inputMode="decimal" value={v} onChange={e => onChange(e.target.value)} placeholder="0" style={{ ...C.input, width: 70, textAlign: "right", fontWeight: 900, padding: "8px 10px" }} aria-label="Porcentaje" /><b style={{ color: "var(--muted)" }}>%</b></span>;
+const PctInput = ({ v, onChange }) => <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><input inputMode="decimal" value={v} onChange={e => onChange(e.target.value)} placeholder="0" style={{ ...C.input, width: 70, textAlign: "right", fontWeight: 740, padding: "8px 10px" }} aria-label="Porcentaje" /><b style={{ color: "var(--muted)" }}>%</b></span>;
 
 /* ===================== IMPORTAR CSV ===================== */
 // Lee el CSV en el propio navegador (no se sube el fichero), agrupa por tipo de entrada y lo guarda en Ingresos.
@@ -417,7 +417,7 @@ export function ImportarCSV({ ev, busy, onClose, onImportar }) {
         <span style={{ flex: 1, minWidth: 0 }}><b style={{ display: "block" }}>{nombreFich || "Elige el fichero CSV"}</b><span style={{ fontSize: 12, color: "var(--muted)" }}>{filas ? `${datos.length} filas` : "Se lee aquí mismo; el fichero no se sube a ningún sitio."}</span></span>
         <input type="file" accept=".csv,text/csv,text/plain" onChange={e => leer(e.target.files?.[0])} style={{ display: "none" }} />
       </label>
-      {error && <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--amber)", fontWeight: 700, fontSize: 13, marginBottom: 10 }}><Icon n="alert" s={16} />{error}</div>}
+      {error && <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--amber)", fontWeight: 640, fontSize: 13, marginBottom: 10 }}><Icon n="alert" s={16} />{error}</div>}
       {filas && <>
         <Field l="Ticketera" mb={10}><input value={ticketera} maxLength={40} onChange={e => setTicketera(e.target.value)} style={C.input} /></Field>
         <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: "0 10px" }}>

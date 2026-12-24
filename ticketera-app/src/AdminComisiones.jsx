@@ -16,12 +16,12 @@ const ESTADO_FAC = { emitida: ["Emitida", "var(--green)"], falta_emisor: ["Falta
 const K = {
   card: { background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 16, padding: 14, boxSizing: "border-box" },
   input: { width: "100%", boxSizing: "border-box", minHeight: 46, padding: "0 12px", borderRadius: 12, border: "1px solid var(--line)", background: "var(--surface2)", color: "var(--text)", fontSize: 16, font: "inherit" },
-  btn: { minHeight: 44, padding: "0 14px", borderRadius: 12, border: "1px solid var(--line)", background: "var(--surface2)", color: "var(--text)", fontWeight: 800, fontSize: 14, cursor: "pointer" },
-  primario: { minHeight: 48, padding: "0 16px", borderRadius: 12, border: "none", background: "var(--accent)", color: "#fff", fontWeight: 900, fontSize: 15, cursor: "pointer" },
-  label: { fontSize: 12, fontWeight: 800, color: "var(--muted)", textTransform: "uppercase", letterSpacing: .5, marginBottom: 4, display: "block" },
-  titulo: { fontWeight: 900, fontSize: 16 },
+  btn: { minHeight: 44, padding: "0 14px", borderRadius: 12, border: "1px solid var(--line)", background: "var(--surface2)", color: "var(--text)", fontWeight: 680, fontSize: 14, cursor: "pointer" },
+  primario: { minHeight: 48, padding: "0 16px", borderRadius: 12, border: "none", background: "var(--accent)", color: "#fff", fontWeight: 740, fontSize: 15, cursor: "pointer" },
+  label: { fontSize: 12, fontWeight: 680, color: "var(--muted)", marginBottom: 4, display: "block" },
+  titulo: { fontWeight: 740, fontSize: 16 },
   sub: { fontSize: 13, color: "var(--muted)", margin: "2px 0 12px", lineHeight: 1.45 },
-  badge: (c) => ({ display: "inline-block", fontSize: 11.5, fontWeight: 900, color: c, border: `1px solid ${c}`, borderRadius: 999, padding: "2px 8px", whiteSpace: "nowrap" }),
+  badge: (c) => ({ display: "inline-block", fontSize: 11.5, fontWeight: 740, color: c, border: `1px solid ${c}`, borderRadius: 999, padding: "2px 8px", whiteSpace: "nowrap" }),
 };
 async function servidor(body) {
   const { data, error } = await supabase.functions.invoke("admin-plataforma", { body });
@@ -30,7 +30,7 @@ async function servidor(body) {
   return data;
 }
 const Campo = ({ l, children }) => <label style={{ display: "block", minWidth: 0 }}><span style={K.label}>{l}</span>{children}</label>;
-const Fila = ({ t, v, fuerte, c }) => <div style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "3px 0", fontWeight: fuerte ? 900 : 600, color: c || (fuerte ? "var(--text)" : "var(--muted)") }}><span style={{ minWidth: 0 }}>{t}</span><span style={{ whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>{v}</span></div>;
+const Fila = ({ t, v, fuerte, c }) => <div style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "3px 0", fontWeight: fuerte ? 740 : 600, color: c || (fuerte ? "var(--text)" : "var(--muted)") }}><span style={{ minWidth: 0 }}>{t}</span><span style={{ whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>{v}</span></div>;
 
 export function Comisiones({ avisar }) {
   const [d, setD] = useState(null);
@@ -94,7 +94,7 @@ export function Comisiones({ avisar }) {
       <div style={{ overflowX: "auto", marginTop: 10 }}>
         <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13.5, fontVariantNumeric: "tabular-nums" }}>
           <thead><tr style={{ color: "var(--muted)", textAlign: "right" }}><th style={{ textAlign: "left", padding: 4 }}>Entrada</th><th style={{ padding: 4 }}>Comisión</th><th style={{ padding: 4 }}>Nos queda</th></tr></thead>
-          <tbody>{ejemplos.map(e => <tr key={e.x} style={{ borderTop: "1px solid var(--line)", textAlign: "right" }}><td style={{ textAlign: "left", padding: 4 }}>{eur(e.x)}</td><td style={{ padding: 4 }}>{eur(e.c)}</td><td style={{ padding: 4, fontWeight: 800, color: e.m < 0 ? "var(--red)" : "var(--text)" }}>{eur(e.m)}</td></tr>)}</tbody>
+          <tbody>{ejemplos.map(e => <tr key={e.x} style={{ borderTop: "1px solid var(--line)", textAlign: "right" }}><td style={{ textAlign: "left", padding: 4 }}>{eur(e.x)}</td><td style={{ padding: 4 }}>{eur(e.c)}</td><td style={{ padding: 4, fontWeight: 680, color: e.m < 0 ? "var(--red)" : "var(--text)" }}>{eur(e.m)}</td></tr>)}</tbody>
         </table>
       </div>
     </section>
@@ -156,7 +156,7 @@ export function Comisiones({ avisar }) {
       <div style={{ display: "grid", gap: 6 }}>{(d.facturas || []).map(f => { const [t, c] = ESTADO_FAC[f.estado] || [f.estado, "var(--muted)"]; return (
         <div key={f.id} style={{ borderTop: "1px solid var(--line)", paddingTop: 8, fontSize: 13.5, display: "flex", gap: 10, alignItems: "center" }}>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontWeight: 800, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.codigo || "Sin número"}{f.receptor?.nombre ? ` · ${f.receptor.nombre}` : ""}</div>
+            <div style={{ fontWeight: 680, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.codigo || "Sin número"}{f.receptor?.nombre ? ` · ${f.receptor.nombre}` : ""}</div>
             <div style={{ color: "var(--muted)" }}>{f.entradas} entradas · {eur(f.total)} (base {eur(f.base)} + IVA {eur(f.cuota_iva)}){f.modo === "pruebas" ? " · prueba" : ""}</div>
           </div>
           <span style={K.badge(c)}>{t}</span>
@@ -191,10 +191,10 @@ function Pactos({ avisar, pactos, general, onCambio }) {
       </div>))}
     {!sel && <div style={{ marginTop: 8 }}>
       <input type="search" value={buscar} onChange={e => setBuscar(e.target.value)} placeholder="Buscar organizador por correo…" style={K.input} aria-label="Buscar organizador" />
-      {lista.map(c => <button key={c.owner_id} onClick={() => setSel({ owner_id: c.owner_id, nombre: c.email || c.nombre, pct: "", min: "" })} style={{ ...K.btn, width: "100%", textAlign: "left", marginTop: 6, fontWeight: 700 }}>{c.email || c.nombre}</button>)}
+      {lista.map(c => <button key={c.owner_id} onClick={() => setSel({ owner_id: c.owner_id, nombre: c.email || c.nombre, pct: "", min: "" })} style={{ ...K.btn, width: "100%", textAlign: "left", marginTop: 6, fontWeight: 640 }}>{c.email || c.nombre}</button>)}
     </div>}
     {sel && <div style={{ marginTop: 10, border: "1px solid var(--line)", borderRadius: 12, padding: 12 }}>
-      <div style={{ fontWeight: 800, marginBottom: 8, overflow: "hidden", textOverflow: "ellipsis" }}>{sel.nombre}</div>
+      <div style={{ fontWeight: 680, marginBottom: 8, overflow: "hidden", textOverflow: "ellipsis" }}>{sel.nombre}</div>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
         <Campo l="Comisión (%)"><input inputMode="decimal" value={sel.pct} placeholder={coma(general.pct)} onChange={e => setSel({ ...sel, pct: e.target.value })} style={K.input} /></Campo>
         <Campo l="Mínimo (€)"><input inputMode="decimal" value={sel.min} placeholder={coma(general.min)} onChange={e => setSel({ ...sel, min: e.target.value })} style={K.input} /></Campo>

@@ -45,7 +45,7 @@ function FilaReparto({ r, flash, onCambio }) {
     <div style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "8px 0", borderTop: "1px solid var(--line)", fontSize: 13.5 }}>
       <div style={{ minWidth: 0 }}>
         <b>{r.evento}</b> · {quien}
-        <div style={{ color: col, fontSize: 12, fontWeight: 800 }}>{t}</div>
+        <div style={{ color: col, fontSize: 12, fontWeight: 680 }}>{t}</div>
         {desglose && <div style={{ color: "var(--muted)", fontSize: 12 }}>{desglose}</div>}
         {nota && <div style={{ color: "var(--muted)", fontSize: 12, lineHeight: 1.4 }}>{nota}</div>}
         {r.beneficiario === "rrpp" && r.estado === "liberado" && <button onClick={marcar} disabled={busy} style={{ ...C.btnSm, marginTop: 6, minHeight: 44 }}>{busy ? "Guardando…" : "Ya se lo he pagado"}</button>}
@@ -90,18 +90,18 @@ export function MonederoOrganizador({ flash }) {
       <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 10 }}>
         <Tile n="wallet" s={38} />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontWeight: 900, fontSize: 16, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>Tu monedero {m.modo === "pruebas" && <Badge c="var(--amber)">Modo pruebas</Badge>}</div>
+          <div style={{ fontWeight: 740, fontSize: 16, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>Tu monedero {m.modo === "pruebas" && <Badge c="var(--amber)">Modo pruebas</Badge>}</div>
           <div style={{ color: "var(--muted)", fontSize: 13 }}>Al acabar cada evento llega solo: entradas + gastos de gestión, menos la comisión de TIXFAST (su factura te llega en Facturación › Gastos), las devoluciones y la parte de tus RRPP, que se les manda a ellos.</div>
         </div>
       </div>
       {!c ? <button onClick={alta} disabled={!!busy} style={C.btnPrimary}><Icon n="wallet" s={16} />{busy ? "Abriendo Stripe…" : "Activar mi monedero"}</button>
         : c.estado !== "activa" ? <>
-          <div style={{ fontSize: 13.5, color: "var(--amber)", fontWeight: 700, marginBottom: 8 }}>{c.estado === "revision" ? "Stripe está revisando tus datos." : "Te falta terminar el alta en Stripe."}</div>
+          <div style={{ fontSize: 13.5, color: "var(--amber)", fontWeight: 640, marginBottom: 8 }}>{c.estado === "revision" ? "Stripe está revisando tus datos." : "Te falta terminar el alta en Stripe."}</div>
           <button onClick={alta} disabled={!!busy} style={C.btnPrimary}>{busy ? "Abriendo Stripe…" : c.estado === "revision" ? "Revisar mis datos" : "Terminar el alta"}</button>
         </> : <>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-            <div style={{ ...C.card, padding: "10px 12px" }}><div style={{ fontSize: 12, color: "var(--muted)", fontWeight: 800 }}>Disponible</div><div style={{ fontSize: 22, fontWeight: 900 }}>{money(s.disponible)}</div></div>
-            <div style={{ ...C.card, padding: "10px 12px" }}><div style={{ fontSize: 12, color: "var(--muted)", fontWeight: 800 }}>En camino</div><div style={{ fontSize: 22, fontWeight: 900 }}>{money(s.en_camino)}</div></div>
+            <div style={{ ...C.card, padding: "10px 12px" }}><div style={{ fontSize: 12, color: "var(--muted)", fontWeight: 680 }}>Disponible</div><div style={{ fontSize: 22, fontWeight: 740 }}>{money(s.disponible)}</div></div>
+            <div style={{ ...C.card, padding: "10px 12px" }}><div style={{ fontSize: 12, color: "var(--muted)", fontWeight: 680 }}>En camino</div><div style={{ fontSize: 22, fontWeight: 740 }}>{money(s.en_camino)}</div></div>
           </div>
           <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 10 }}>
             <button onClick={retirar} disabled={!!busy || !(s.disponible > 0)} style={{ ...C.btnPrimary, opacity: busy || !(s.disponible > 0) ? .5 : 1 }}><Icon n="bank" s={16} />{busy === "retirar" ? "Enviando…" : "Pasar a mi banco"}</button>
@@ -109,7 +109,7 @@ export function MonederoOrganizador({ flash }) {
           </div>
         </>}
       {(m.repartos?.length > 0) && <div style={{ marginTop: 12 }}>
-        <div style={{ fontWeight: 800, fontSize: 13, color: "var(--muted)", marginBottom: 4 }}>Repartos de tus eventos</div>
+        <div style={{ fontWeight: 680, fontSize: 13, color: "var(--muted)", marginBottom: 4 }}>Repartos de tus eventos</div>
         {m.repartos.map(r => <FilaReparto key={r.id} r={r} flash={flash} onCambio={cargar} />)}
       </div>}
     </section>

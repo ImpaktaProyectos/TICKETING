@@ -81,7 +81,7 @@ export function Gastos({ ev, events, gastos, G, F, socios, socioById, ingresosTo
         <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1.1fr 1fr", gap: isMobile ? 14 : 28, alignItems: "center" }}>
           <div>
             <div style={C.label}>Gastos de {ev.name}</div>
-            <div style={{ fontSize: isMobile ? 38 : 50, fontWeight: 900, letterSpacing: "-.02em", lineHeight: 1.05, marginTop: 4, color: "var(--text)" }}>{money(G.total)}</div>
+            <div style={{ fontSize: isMobile ? 38 : 50, fontWeight: 740, letterSpacing: "-.02em", lineHeight: 1.05, marginTop: 4, color: "var(--text)" }}>{money(G.total)}</div>
             <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 6 }}>{gastos.length + G.caja.length} {gastos.length + G.caja.length === 1 ? "gasto" : "gastos"}. Cada uno cuenta por su importe real; si aún no lo tiene, por el previsto.{ivaOn ? " Sin IVA." : ""}</div>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -113,7 +113,7 @@ export function Gastos({ ev, events, gastos, G, F, socios, socioById, ingresosTo
 
       {/* ===== Una sola lista: cada categoría con gastos es un desplegable con sus gastos dentro ===== */}
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", marginTop: 2 }}>
-        <span style={{ fontSize: 13, color: "var(--muted)", fontWeight: 700 }}>{cats.length ? `${n} ${n === 1 ? "gasto" : "gastos"} en ${cats.length} ${cats.length === 1 ? "categoría" : "categorías"} · toca una para ver sus gastos` : ""}</span>
+        <span style={{ fontSize: 13, color: "var(--muted)", fontWeight: 640 }}>{cats.length ? `${n} ${n === 1 ? "gasto" : "gastos"} en ${cats.length} ${cats.length === 1 ? "categoría" : "categorías"} · toca una para ver sus gastos` : ""}</span>
         {otrosEventos.length > 0 && <button onClick={() => setCopiar(true)} style={C.btnSm}><Icon n="copy" s={14} />Copiar presupuesto de otro evento</button>}
       </div>
       {cats.length === 0 && <section style={C.panel}><Vacio i="receipt" t="Aún no hay gastos." sub={otrosEventos.length ? "Añade el primero con los botones de arriba o copia el presupuesto de otro evento." : "Añade el primero con los botones de arriba."} /></section>}
@@ -169,8 +169,8 @@ function CategoriaGastos({ id, k, ci, v, pagados, total, children }) {
       <button type="button" onClick={toggle} aria-expanded={!plegado} style={{ width: "100%", display: "flex", alignItems: "center", gap: 12, padding: "14px 16px", background: "transparent", border: "none", color: "var(--text)", cursor: "pointer", font: "inherit", textAlign: "left" }}>
         <Tile n={ci.i} c={ci.c} s={40} />
         <span style={{ flex: 1, minWidth: 0 }}>
-          <span style={{ display: "block", fontWeight: 900, fontSize: 16.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{k}</span>
-          <span style={{ display: "block", fontSize: 12.5, marginTop: 2, color: todo ? "var(--green)" : "var(--muted)", fontWeight: todo ? 800 : 600 }}>
+          <span style={{ display: "block", fontWeight: 740, fontSize: 16.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{k}</span>
+          <span style={{ display: "block", fontSize: 12.5, marginTop: 2, color: todo ? "var(--green)" : "var(--muted)", fontWeight: todo ? 680 : 600 }}>
             {total ? (todo ? `✓ ${total === 1 ? "Pagado" : `Los ${total} pagados`}` : `${total} ${total === 1 ? "gasto" : "gastos"} · ${pagados} pagado${pagados === 1 ? "" : "s"}`) : `${v.n} ${v.n === 1 ? "línea" : "líneas"}`}
           </span>
           {total > 0 && <span style={{ display: "block", height: 5, borderRadius: 3, background: "var(--surface2)", marginTop: 7, overflow: "hidden" }}><span style={{ display: "block", height: "100%", width: `${pagados / total * 100}%`, background: "var(--green)" }} /></span>}
@@ -187,17 +187,17 @@ function CategoriaGastos({ id, k, ci, v, pagados, total, children }) {
 }
 const Barra = ({ t, v, max, c, i }) => (
   <div>
-    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, fontSize: 13, marginBottom: 5 }}><span style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "var(--muted)", fontWeight: 700 }}><Icon n={i} s={15} />{t}</span><b>{money(v)}</b></div>
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, fontSize: 13, marginBottom: 5 }}><span style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "var(--muted)", fontWeight: 640 }}><Icon n={i} s={15} />{t}</span><b>{money(v)}</b></div>
     <div style={{ height: 12, borderRadius: 7, background: "var(--surface2)", overflow: "hidden" }}><div style={{ width: `${Math.max(0, v) / max * 100}%`, height: "100%", background: c, borderRadius: 7 }} /></div>
   </div>
 );
-const Mini = ({ l, v, c, sub }) => <div style={{ padding: "10px 12px", borderRadius: 12, background: "var(--surface2)", border: "1px solid var(--line)", minWidth: 0 }}><div style={{ fontSize: 12, color: "var(--muted)", fontWeight: 800, textTransform: "uppercase", letterSpacing: .8 }}>{l}</div><div style={{ fontSize: 17, fontWeight: 900, color: c || "var(--text)", marginTop: 2, whiteSpace: "nowrap" }}>{v}</div>{sub && <div style={{ fontSize: 12, color: "var(--muted)" }}>{sub}</div>}</div>;
+const Mini = ({ l, v, c, sub }) => <div style={{ padding: "10px 12px", borderRadius: 12, background: "var(--surface2)", border: "1px solid var(--line)", minWidth: 0 }}><div style={{ fontSize: 12, color: "var(--muted)", fontWeight: 680 }}>{l}</div><div style={{ fontSize: 17, fontWeight: 740, color: c || "var(--text)", marginTop: 2, whiteSpace: "nowrap" }}>{v}</div>{sub && <div style={{ fontSize: 12, color: "var(--muted)" }}>{sub}</div>}</div>;
 const Ley = ({ c, t, marca }) => <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><span style={{ width: marca ? 2 : 12, height: marca ? 12 : 6, borderRadius: 2, background: c }} />{t}</span>;
 const AddBtn = ({ i, t, sub, primary, onClick }) => (
   <button onClick={onClick} style={{ display: "flex", flexDirection: sub ? "row" : "column", alignItems: "center", gap: sub ? 10 : 6, padding: sub ? "12px 14px" : "12px 6px", borderRadius: 14, cursor: "pointer", textAlign: "left", justifyContent: sub ? "flex-start" : "center", minWidth: 0,
     border: primary ? "none" : "1px solid var(--line)", background: primary ? "var(--accent)" : "var(--surface)", color: primary ? "#fff" : "var(--text)" }}>
     <span style={{ width: 32, height: 32, borderRadius: 10, display: "grid", placeItems: "center", flexShrink: 0, background: primary ? "rgba(255,255,255,.2)" : "color-mix(in srgb, var(--accent) 16%, transparent)", color: primary ? "#fff" : "var(--accent)" }}><Icon n={i} s={17} w={2.2} /></span>
-    <span style={{ minWidth: 0 }}><span style={{ display: "block", fontWeight: 900, fontSize: sub ? 14.5 : 13.5 }}>{t}</span>{sub && <span style={{ display: "block", fontSize: 12, opacity: .8, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{sub}</span>}</span>
+    <span style={{ minWidth: 0 }}><span style={{ display: "block", fontWeight: 740, fontSize: sub ? 14.5 : 13.5 }}>{t}</span>{sub && <span style={{ display: "block", fontSize: 12, opacity: .8, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{sub}</span>}</span>
   </button>
 );
 function EstadoBadge({ g }) {
@@ -209,7 +209,7 @@ function Importe({ g }) {
   return (
     <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 3, flexShrink: 0 }}>
       <b style={{ fontSize: 15.5 }}>{money(importe(g))}</b>
-      {Math.abs(dif) >= 0.01 ? <span style={{ fontSize: 12, fontWeight: 800, color: dif > 0 ? "var(--red)" : "var(--green)" }}>{dif > 0 ? "+" : "−"}{money(Math.abs(dif))} vs previsto</span> : <EstadoBadge g={g} />}
+      {Math.abs(dif) >= 0.01 ? <span style={{ fontSize: 12, fontWeight: 680, color: dif > 0 ? "var(--red)" : "var(--green)" }}>{dif > 0 ? "+" : "−"}{money(Math.abs(dif))} vs previsto</span> : <EstadoBadge g={g} />}
     </span>
   );
 }
@@ -262,9 +262,9 @@ function Fila({ g, socioById, onClick, ivaOn, onPagado, busy, sinBorde }) {
         <span style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", fontSize: 12, color: "var(--muted)", marginTop: 2 }}>
           {meta && <span>{meta}</span>}
           <FacturaBadge g={g} ivaOn={ivaOn} />
-          {s && <span style={{ display: "inline-flex", alignItems: "center", gap: 4, color: "var(--blue)", fontWeight: 800 }}><Avatar nombre={s.nombre} c={s.color} s={16} />pagó {s.nombre}</span>}
-          {g.cajaPagado != null && <span style={{ display: "inline-flex", alignItems: "center", gap: 4, color: "var(--green)", fontWeight: 800 }}><Icon n="check" s={12} w={2.6} />pagado desde la caja del TPV</span>}
-          {g.archivoPath && <span title="Tiene foto de la factura o ticket" style={{ fontWeight: 800 }}><IcoUI n="camara" s={16} style={ikUI} /></span>}
+          {s && <span style={{ display: "inline-flex", alignItems: "center", gap: 4, color: "var(--blue)", fontWeight: 680 }}><Avatar nombre={s.nombre} c={s.color} s={16} />pagó {s.nombre}</span>}
+          {g.cajaPagado != null && <span style={{ display: "inline-flex", alignItems: "center", gap: 4, color: "var(--green)", fontWeight: 680 }}><Icon n="check" s={12} w={2.6} />pagado desde la caja del TPV</span>}
+          {g.archivoPath && <span title="Tiene foto de la factura o ticket" style={{ fontWeight: 680 }}><IcoUI n="camara" s={16} style={ikUI} /></span>}
         </span>
       </span>
       <Importe g={g} />
@@ -282,8 +282,8 @@ function Artista({ a, hijos, total, socioById, onEdit, onAdd, ivaOn, onPagado, b
           <CheckPago g={h} onPagado={onPagado} busy={busy} s={26} />
           <button onClick={() => onEdit(h, a)} style={{ ...C.listBtn, borderTop: "none", padding: "7px 2px", flex: 1, minWidth: 0 }}>
             <Tile n={hi.i} c={hi.c} s={28} />
-            <span style={{ flex: 1, minWidth: 0, fontSize: 13.5, fontWeight: 700 }}>{h.concepto || "Gasto"}{h.archivoPath ? " " : ""}</span>
-            <span style={{ fontSize: 14, fontWeight: 800, color: h.estado === "pagado" ? "var(--green)" : "var(--text)" }}>{money(importe(h))}</span>
+            <span style={{ flex: 1, minWidth: 0, fontSize: 13.5, fontWeight: 640 }}>{h.concepto || "Gasto"}{h.archivoPath ? " " : ""}</span>
+            <span style={{ fontSize: 14, fontWeight: 680, color: h.estado === "pagado" ? "var(--green)" : "var(--text)" }}>{money(importe(h))}</span>
           </button></div>); })}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, paddingTop: 6, flexWrap: "wrap-reverse" }}>
           <button onClick={onAdd} style={C.btnSm}><Icon n="plus" s={14} w={2.4} />Añadir extra</button>
@@ -369,13 +369,13 @@ export function GastoForm({ tipo, gasto, padre, socios, usadas, hijos, busy, iva
         <div style={{ background: "var(--surface2)", border: "1px solid var(--line)", borderRadius: 14, padding: 12, marginBottom: 16 }}>
           <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr auto 1fr", gap: 6, alignItems: "end" }}>
             <NumBox l="Personas" v={f.personas} onChange={(v) => set({ personas: v.replace(/\D/g, "").slice(0, 4) })} ph="0" />
-            <span style={{ paddingBottom: 12, color: "var(--muted)", fontWeight: 900 }}>×</span>
+            <span style={{ paddingBottom: 12, color: "var(--muted)", fontWeight: 740 }}>×</span>
             <NumBox l="€ / hora" v={f.precioHora} onChange={(v) => set({ precioHora: cleanNum(v, 8) })} ph="0,00" />
-            <span style={{ paddingBottom: 12, color: "var(--muted)", fontWeight: 900 }}>×</span>
+            <span style={{ paddingBottom: 12, color: "var(--muted)", fontWeight: 740 }}>×</span>
             <NumBox l="Horas" v={f.horas} onChange={(v) => set({ horas: cleanNum(v, 6) })} ph="0" />
           </div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginTop: 12, paddingTop: 10, borderTop: "1px solid var(--line)" }}>
-            <span style={{ color: "var(--muted)", fontWeight: 700 }}>Coste previsto</span>
+            <span style={{ color: "var(--muted)", fontWeight: 640 }}>Coste previsto</span>
             <b style={{ fontSize: 26, color: calcPersonal > 0 ? "var(--green)" : "var(--muted)" }}>{money(calcPersonal)}</b>
           </div>
         </div>
@@ -388,16 +388,16 @@ export function GastoForm({ tipo, gasto, padre, socios, usadas, hijos, busy, iva
       <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 16 }}>Importe que pagas, con el IVA incluido si lo lleva. Para el beneficio cuenta el real; mientras no lo haya, el previsto.</div>
       {esArtista && (
         <div style={{ background: "var(--surface2)", border: "1px solid var(--line)", borderRadius: 14, padding: 12, marginBottom: 16 }}>
-          <div style={{ fontWeight: 800, marginBottom: 2 }}>Gastos del artista <span style={{ color: "var(--muted)", fontWeight: 600 }}>(opcional)</span></div>
+          <div style={{ fontWeight: 680, marginBottom: 2 }}>Gastos del artista <span style={{ color: "var(--muted)", fontWeight: 600 }}>(opcional)</span></div>
           <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 10 }}>Rellena solo los que tenga: se guardan dentro del artista y suman a su total.</div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 8 }}>
             {extras.map(e => (
               <Field key={e.key} l={e.pagado ? <>{e.t} <span style={{ color: "var(--green)" }}>✓ pagado</span></> : e.t} mb={0}>
-                {e.caja ? <div style={{ ...C.input, fontWeight: 900, fontSize: 18, textAlign: "right", color: "var(--muted)" }} title="Pagado desde la caja del TPV">{money(parseImporte(e.v))}</div>
+                {e.caja ? <div style={{ ...C.input, fontWeight: 740, fontSize: 18, textAlign: "right", color: "var(--muted)" }} title="Pagado desde la caja del TPV">{money(parseImporte(e.v))}</div>
                   : <MoneyInput value={e.v} onChange={(v) => setExtras(l => l.map(x => x.key === e.key ? { ...x, v } : x))} />}
               </Field>))}
           </div>
-          {sumaExtras > 0 && <div style={{ display: "flex", justifyContent: "space-between", marginTop: 12, paddingTop: 10, borderTop: "1px solid var(--line)", fontSize: 14 }}><span style={{ color: "var(--muted)", fontWeight: 700 }}>Total del artista</span><b>{money(cuenta)}</b></div>}
+          {sumaExtras > 0 && <div style={{ display: "flex", justifyContent: "space-between", marginTop: 12, paddingTop: 10, borderTop: "1px solid var(--line)", fontSize: 14 }}><span style={{ color: "var(--muted)", fontWeight: 640 }}>Total del artista</span><b>{money(cuenta)}</b></div>}
         </div>
       )}
 
@@ -408,7 +408,7 @@ export function GastoForm({ tipo, gasto, padre, socios, usadas, hijos, busy, iva
         </div>
         {propio > 0 && fx.iva > 0 && <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", marginTop: 10, fontSize: 13 }}>
           <span style={{ color: "var(--muted)" }}>Base <b style={{ color: "var(--text)" }}>{money(r2(propio - ivaDe(propio, fx.iva)))}</b> + IVA <b style={{ color: "var(--text)" }}>{money(ivaDe(propio, fx.iva))}</b></span>
-          {ivaOn && <span style={{ fontWeight: 800, color: fx.factura ? "var(--green)" : "var(--amber)" }}>{fx.factura ? `Recuperas ${money(ivaDe(propio, fx.iva))} de IVA` : "Sin factura no se recupera el IVA"}</span>}
+          {ivaOn && <span style={{ fontWeight: 680, color: fx.factura ? "var(--green)" : "var(--amber)" }}>{fx.factura ? `Recuperas ${money(ivaDe(propio, fx.iva))} de IVA` : "Sin factura no se recupera el IVA"}</span>}
         </div>}
         {!ivaOn && <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 8 }}>Queda apuntado. El IVA solo se descuenta del beneficio si activas «Calcular IVA» en Ajustes.</div>}
       </div>
@@ -430,11 +430,11 @@ export function GastoForm({ tipo, gasto, padre, socios, usadas, hijos, busy, iva
               <input type="file" accept="image/*,application/pdf" capture="environment" style={{ display: "none" }} onChange={async (e) => { const file = e.target.files?.[0]; e.target.value = ""; if (!file) return; if (!gasto.id) { setFotoNueva(file); return; } setSubiendo(true); await onFoto(gasto, file); setSubiendo(false); }} /></label>
             {gasto.archivoPath && !fotoNueva && <button onClick={() => onVerFoto(gasto.archivoPath)} style={C.btnSm}><Icon n="eye" s={15} />Ver foto</button>}
             {gasto.archivoPath && <button onClick={async () => { setSubiendo(true); await onFoto(gasto, null); setSubiendo(false); }} style={{ ...C.btnSm, color: "var(--muted)" }}>Quitar</button>}
-            {fotoNueva && <span style={{ fontSize: 12.5, color: "var(--green)", fontWeight: 700 }}><IcoUI n="camara" s={16} style={ikUI} />{fotoNueva.name || "Foto"} · se sube al guardar</span>}
+            {fotoNueva && <span style={{ fontSize: 12.5, color: "var(--green)", fontWeight: 640 }}><IcoUI n="camara" s={16} style={ikUI} />{fotoNueva.name || "Foto"} · se sube al guardar</span>}
           </div>
         </Field>}
       </div>
     </Sheet>
   );
 }
-const NumBox = ({ l, v, onChange, ph }) => <div><div style={{ ...C.label, textAlign: "center" }}>{l}</div><input inputMode="decimal" value={v} onChange={e => onChange(e.target.value)} placeholder={ph} style={{ ...C.input, textAlign: "center", fontWeight: 900, fontSize: 18, padding: "10px 6px" }} /></div>;
+const NumBox = ({ l, v, onChange, ph }) => <div><div style={{ ...C.label, textAlign: "center" }}>{l}</div><input inputMode="decimal" value={v} onChange={e => onChange(e.target.value)} placeholder={ph} style={{ ...C.input, textAlign: "center", fontWeight: 740, fontSize: 18, padding: "10px 6px" }} /></div>;

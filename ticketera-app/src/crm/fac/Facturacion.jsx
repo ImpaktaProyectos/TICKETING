@@ -54,7 +54,7 @@ export default function Facturacion({ flash }) {
   const archivarPdf = async (em) => { const { pdfFactura } = await import("./pdfFactura"); const doc = await pdfFactura({ ...em, rectifica_codigo: d?.facturas.find(z => z.id === em.rectifica_id)?.codigo }, d?.emisor); const path = await fdb.subirArchivo(em, doc.output("blob")); await fdb.ponerArchivo(em.id, path); return path; };
   const run = async (fn, okMsg) => { setBusy(true); try { const r = await fn(); if (okMsg) flash(okMsg); return r ?? true; } catch (e) { flash(e.message || "Algo ha fallado", "warn"); return null; } finally { setBusy(false); } };
 
-  if (error && !d) return <div style={{ ...C.panel, color: "var(--amber)", fontWeight: 700 }}>{error} <button onClick={cargar} style={{ ...C.btnSm, marginLeft: 8 }}>Reintentar</button></div>;
+  if (error && !d) return <div style={{ ...C.panel, color: "var(--amber)", fontWeight: 640 }}>{error} <button onClick={cargar} style={{ ...C.btnSm, marginLeft: 8 }}>Reintentar</button></div>;
   if (!d) return <div style={{ color: "var(--muted)", padding: 30, textAlign: "center" }}>Cargando facturación…</div>;
   const E = d.emisor;
   const nuevaFactura = (base = {}) => {
@@ -76,7 +76,7 @@ export default function Facturacion({ flash }) {
       {!E && vista !== "ajustes" && (
         <section style={{ ...C.panel, display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap", borderColor: "color-mix(in srgb, var(--accent) 45%, var(--line))" }}>
           <Tile n="building" s={44} />
-          <div style={{ flex: "1 1 260px" }}><div style={{ fontWeight: 900, fontSize: 16 }}>Antes de la primera factura: tus datos fiscales</div><div style={{ color: "var(--muted)", fontSize: 13.5, marginTop: 2 }}>Razón social, NIF y dirección. Se piden una vez y salen solos en todas tus facturas.</div></div>
+          <div style={{ flex: "1 1 260px" }}><div style={{ fontWeight: 740, fontSize: 16 }}>Antes de la primera factura: tus datos fiscales</div><div style={{ color: "var(--muted)", fontSize: 13.5, marginTop: 2 }}>Razón social, NIF y dirección. Se piden una vez y salen solos en todas tus facturas.</div></div>
           <button onClick={() => setVista("ajustes")} style={C.btnPrimary}>Rellenar ahora</button>
         </section>)}
 
@@ -185,11 +185,11 @@ function Resumen({ d, isMobile, busy, flash, run, onVer, onRecordar, onRecurrent
       <button onClick={exportar} disabled={busy || zip} style={{ ...C.btnGhost, opacity: zip ? .6 : 1 }}><Icon n="download" s={17} />{zip ? "Preparando…" : isMobile ? "ZIP gestoría" : `Descargar ${tri ? `${tri}T` : "año"} para la gestoría`}</button>
     </section>
     <div style={{ display: "grid", gridTemplateColumns: isMobile ? "repeat(2,minmax(0,1fr))" : "repeat(4,minmax(0,1fr))", gap: 12 }}>
-      {kpis.map(([l, v, sub, c]) => <div key={l} style={C.card}><div style={{ fontSize: 12.5, color: "var(--muted)", fontWeight: 700 }}>{l}</div><div style={{ fontSize: isMobile ? 19 : 24, fontWeight: 900, letterSpacing: -.4, color: c, marginTop: 4 }}>{v}</div><div style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 3 }}>{sub}</div></div>)}
+      {kpis.map(([l, v, sub, c]) => <div key={l} style={C.card}><div style={{ fontSize: 12.5, color: "var(--muted)", fontWeight: 640 }}>{l}</div><div style={{ fontSize: isMobile ? 19 : 24, fontWeight: 740, letterSpacing: -.4, color: c, marginTop: 4 }}>{v}</div><div style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 3 }}>{sub}</div></div>)}
     </div>
     <div style={{ fontSize: 12, color: "var(--muted)", marginTop: -6 }}>Cálculo orientativo para tu gestoría (modelos 303, 130 y 111). El ZIP lleva las facturas ordenadas por mes en «ingresos» y «gastos» y los libros de registro en CSV.</div>
     {vencidas.length > 0 && <section style={{ ...C.panel, borderColor: "color-mix(in srgb, var(--red) 45%, var(--line))" }}>
-      <div style={{ fontWeight: 900, marginBottom: 2, display: "flex", alignItems: "center", gap: 8 }}><Icon n="alert" s={18} c="var(--red)" />Vencidas sin cobrar <span style={{ color: "var(--muted)", fontWeight: 700 }}>· {vencidas.length} · {eur(s(vencidas, "total"))}</span></div>
+      <div style={{ fontWeight: 740, marginBottom: 2, display: "flex", alignItems: "center", gap: 8 }}><Icon n="alert" s={18} c="var(--red)" />Vencidas sin cobrar <span style={{ color: "var(--muted)", fontWeight: 640 }}>· {vencidas.length} · {eur(s(vencidas, "total"))}</span></div>
       <div style={{ fontSize: 12.5, color: "var(--muted)", marginBottom: 6 }}>Manda un recordatorio por correo o WhatsApp con un toque.</div>
       {vencidas.slice(0, 10).map(f => { const dv = diasVencida(f, hoy); return (
         <div key={f.id} style={{ display: "flex", alignItems: "center", gap: 8, borderTop: "1px solid var(--line)" }}>
@@ -199,21 +199,21 @@ function Resumen({ d, isMobile, busy, flash, run, onVer, onRecordar, onRecurrent
     </section>}
     <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 14 }}>
       <section style={C.panel}>
-        <div style={{ fontWeight: 900, marginBottom: 8 }}>Pendiente de cobro <span style={{ color: "var(--muted)", fontWeight: 700 }}>· {eur(s(porCobrar, "total"))}</span></div>
+        <div style={{ fontWeight: 740, marginBottom: 8 }}>Pendiente de cobro <span style={{ color: "var(--muted)", fontWeight: 640 }}>· {eur(s(porCobrar, "total"))}</span></div>
         {porCobrar.length ? porCobrar.slice(0, 8).map(f => <FilaFactura key={f.id} f={f} onClick={() => onVer(f)} />) : <div style={C.empty}>Todo cobrado.</div>}
       </section>
       <section style={C.panel}>
-        <div style={{ fontWeight: 900, marginBottom: 8 }}>Borradores <span style={{ color: "var(--muted)", fontWeight: 700 }}>· {borradores.length}</span></div>
+        <div style={{ fontWeight: 740, marginBottom: 8 }}>Borradores <span style={{ color: "var(--muted)", fontWeight: 640 }}>· {borradores.length}</span></div>
         {borradores.length ? borradores.slice(0, 8).map(f => <FilaFactura key={f.id} f={f} onClick={() => onVer(f)} />) : <div style={C.empty}>Sin borradores.</div>}
       </section>
     </div>
     {d.hayRecurrentes && <section style={C.panel}>
-      <div style={{ fontWeight: 900, marginBottom: 2, display: "flex", alignItems: "center", gap: 8 }}><Icon n="refresh" s={17} />Facturas que se repiten <span style={{ color: "var(--muted)", fontWeight: 700 }}>· {d.recurrentes.filter(r => r.activa).length}</span></div>
+      <div style={{ fontWeight: 740, marginBottom: 2, display: "flex", alignItems: "center", gap: 8 }}><Icon n="refresh" s={17} />Facturas que se repiten <span style={{ color: "var(--muted)", fontWeight: 640 }}>· {d.recurrentes.filter(r => r.activa).length}</span></div>
       <div style={{ fontSize: 12.5, color: "var(--muted)", marginBottom: 6 }}>Cuotas, alquileres, igualas… Cada periodo se prepara un borrador para que lo revises y lo emitas. Se crean desde una factura emitida con «Repetir».</div>
       {d.recurrentes.length ? d.recurrentes.map(r => { const t = calcular(r.lineas || [], r.irpf_pct); return (
         <button key={r.id} onClick={() => onRecurrente(r)} style={{ ...C.listBtn, padding: "11px 4px", opacity: r.activa ? 1 : .55 }}>
           <span style={{ flex: 1, minWidth: 0 }}>
-            <span style={{ display: "block", fontWeight: 800, fontSize: 14.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.nombre}</span>
+            <span style={{ display: "block", fontWeight: 680, fontSize: 14.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.nombre}</span>
             <span style={{ display: "block", fontSize: 12.5, color: "var(--muted)" }}>{r.contacto?.nombre} · {CADA[r.cada_meses] || `cada ${r.cada_meses} meses`} · {r.activa ? `próxima ${fechaES(proximaDe(r))}` : "en pausa"}</span>
           </span>
           <b style={{ fontVariantNumeric: "tabular-nums" }}>{eur(t.total)}</b>
@@ -231,7 +231,7 @@ function FilaFactura({ f, onClick, extra, sinBorde }) {
   return (
     <button onClick={onClick} style={{ ...C.listBtn, padding: "11px 4px", ...(sinBorde ? { borderTop: "none" } : null) }}>
       <span style={{ flex: 1, minWidth: 0 }}>
-        <span style={{ display: "block", fontWeight: 800, fontSize: 14.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.contacto?.nombre || <span style={{ color: "var(--muted)" }}>Sin {f.tipo === "recibida" ? "proveedor" : "cliente"}</span>}</span>
+        <span style={{ display: "block", fontWeight: 680, fontSize: 14.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.contacto?.nombre || <span style={{ color: "var(--muted)" }}>Sin {f.tipo === "recibida" ? "proveedor" : "cliente"}</span>}</span>
         <span style={{ display: "block", fontSize: 12.5, color: "var(--muted)" }}>{f.tipo === "recibida" ? `${f.num_proveedor || "Sin nº"} · ${f.categoria || ""}` : f.codigo || "Borrador"}{f.rectificativa ? " · rectificativa" : ""} · {fechaES(f.fecha)}{extra ? ` · ${extra}` : ""}</span>
       </span>
       <span style={{ textAlign: "right", flexShrink: 0 }}>
@@ -267,7 +267,7 @@ function Lista({ d, tipo, isMobile, onNueva, onAbrir }) {
       </div>
       {!todas.length ? (
         <div style={{ ...C.empty, marginTop: 10 }}>
-          <div style={{ fontWeight: 800, color: "var(--text)", marginBottom: 6 }}>{tipo === "emitida" ? "Aún no has hecho ninguna factura" : "Aún no hay facturas de gastos"}</div>
+          <div style={{ fontWeight: 680, color: "var(--text)", marginBottom: 6 }}>{tipo === "emitida" ? "Aún no has hecho ninguna factura" : "Aún no hay facturas de gastos"}</div>
           {tipo === "emitida" ? "Haz la primera en menos de un minuto: cliente, conceptos y listo." : "Sube la foto o el PDF de cada factura que te llegue: quedará ordenada para la gestoría."}
           <div style={{ marginTop: 12 }}><button onClick={onNueva} style={C.btnPrimary}><Icon n="plus" s={16} w={2.4} />{tipo === "emitida" ? "Nueva factura" : "Añadir gasto"}</button></div>
         </div>
@@ -286,8 +286,8 @@ function ElegirContacto({ d, tipo, valor, onElegir, onNuevo }) {
     <div style={{ display: "flex", alignItems: "flex-start", gap: 12, background: "var(--surface2)", border: "1px solid var(--line)", borderRadius: 12, padding: 12 }}>
       <Tile n={tipo === "cliente" ? "user" : "store"} s={36} />
       <div style={{ flex: 1, minWidth: 0, fontSize: 13.5, lineHeight: 1.45 }}>
-        <div style={{ fontWeight: 900, fontSize: 15 }}>{valor.nombre}</div>
-        <div style={{ color: valor.nif ? "var(--muted)" : "var(--red)", fontWeight: valor.nif ? 400 : 700 }}>{valor.nif ? `NIF ${valor.nif}` : "Falta el NIF"}</div>
+        <div style={{ fontWeight: 740, fontSize: 15 }}>{valor.nombre}</div>
+        <div style={{ color: valor.nif ? "var(--muted)" : "var(--red)", fontWeight: valor.nif ? 400 : 640 }}>{valor.nif ? `NIF ${valor.nif}` : "Falta el NIF"}</div>
         {(valor.direccion || valor.ciudad) && <div style={{ color: "var(--muted)" }}>{[valor.direccion, [valor.cp, valor.ciudad].filter(Boolean).join(" ")].filter(Boolean).join(" · ")}</div>}
       </div>
       <button onClick={() => setAbierto(true)} style={C.btnSm}>Cambiar</button>
@@ -301,7 +301,7 @@ function ElegirContacto({ d, tipo, valor, onElegir, onNuevo }) {
       <div style={{ marginTop: 6, border: "1px solid var(--line)", borderRadius: 12, overflow: "hidden" }}>
         {lista.map(c => <button key={c.id} onClick={() => { onElegir(c); setAbierto(false); setQ(""); }} style={{ ...C.listBtn, borderTop: "none", borderBottom: "1px solid var(--line)", padding: "10px 12px" }}>
           <span style={{ flex: 1, minWidth: 0 }}><b style={{ display: "block" }}>{c.nombre}</b><span style={{ fontSize: 12.5, color: "var(--muted)" }}>{c.nif || "Sin NIF"}{c.ciudad ? ` · ${c.ciudad}` : ""}</span></span><Icon n="right" s={16} c="var(--muted)" /></button>)}
-        <button onClick={() => onNuevo(q.trim(), (c) => { onElegir(c); setAbierto(false); setQ(""); })} style={{ ...C.listBtn, borderTop: "none", padding: "11px 12px", color: "var(--accent)", fontWeight: 800 }}><Icon n="plus" s={16} w={2.4} />{q.trim() ? `Crear «${q.trim()}»` : `Nuevo ${tipo === "cliente" ? "cliente" : "proveedor"}`}</button>
+        <button onClick={() => onNuevo(q.trim(), (c) => { onElegir(c); setAbierto(false); setQ(""); })} style={{ ...C.listBtn, borderTop: "none", padding: "11px 12px", color: "var(--accent)", fontWeight: 680 }}><Icon n="plus" s={16} w={2.4} />{q.trim() ? `Crear «${q.trim()}»` : `Nuevo ${tipo === "cliente" ? "cliente" : "proveedor"}`}</button>
       </div>
       {valor?.nombre && <button onClick={() => setAbierto(false)} style={{ ...C.btnSm, marginTop: 8 }}>Dejar {valor.nombre}</button>}
     </div>);
@@ -329,7 +329,7 @@ function Editor({ f: inicial, E, d, busy, isMobile, flash, onCerrar, onGuardar, 
 
   const lineas = (
     <div>
-      {!isMobile && <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 58px 96px 58px 74px 92px 34px", gap: 6, fontSize: 11.5, fontWeight: 800, color: "var(--muted)", textTransform: "uppercase", letterSpacing: .8, padding: "0 2px 6px" }}>
+      {!isMobile && <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 58px 96px 58px 74px 92px 34px", gap: 6, fontSize: 11.5, fontWeight: 680, color: "var(--muted)", padding: "0 2px 6px" }}>
         <span>Concepto</span><span>Cant.</span><span>Precio</span><span>Dto. %</span><span>IVA</span><span style={{ textAlign: "right" }}>Importe</span><span /></div>}
       {f.lineas.map((l, i) => isMobile ? (
         <div key={l.id} style={{ border: "1px solid var(--line)", borderRadius: 12, padding: 10, marginBottom: 8, background: "var(--surface2)" }}>
@@ -339,7 +339,7 @@ function Editor({ f: inicial, E, d, busy, isMobile, flash, onCerrar, onGuardar, 
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "0.8fr 1.2fr 1.2fr", gap: 6, marginTop: 6 }}>
             <input value={l.cantidad} inputMode="decimal" onChange={e => setL(l.id, "cantidad", e.target.value)} aria-label="Cantidad" placeholder="Cant." style={{ ...C.input, background: "var(--surface)" }} />
-            <input value={l.precio} inputMode="decimal" onChange={e => setL(l.id, "precio", e.target.value)} aria-label="Precio sin IVA" placeholder="Precio €" style={{ ...C.input, background: "var(--surface)", fontWeight: 800 }} />
+            <input value={l.precio} inputMode="decimal" onChange={e => setL(l.id, "precio", e.target.value)} aria-label="Precio sin IVA" placeholder="Precio €" style={{ ...C.input, background: "var(--surface)", fontWeight: 680 }} />
             <select value={l.iva} onChange={e => setL(l.id, "iva", +e.target.value)} aria-label="IVA" style={{ ...C.input, background: "var(--surface)" }}>{IVAS.map(v => <option key={v} value={v}>{v} % IVA</option>)}</select>
           </div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 6, fontSize: 13 }}>
@@ -351,7 +351,7 @@ function Editor({ f: inicial, E, d, busy, isMobile, flash, onCerrar, onGuardar, 
         <div key={l.id} style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 58px 96px 58px 74px 92px 34px", gap: 6, alignItems: "center", marginBottom: 6 }}>
           <input value={l.concepto} onChange={e => setL(l.id, "concepto", e.target.value)} placeholder={`Concepto ${i + 1}`} aria-label={`Concepto ${i + 1}`} style={C.input} />
           <input value={l.cantidad} inputMode="decimal" onChange={e => setL(l.id, "cantidad", e.target.value)} aria-label="Cantidad" style={{ ...C.input, textAlign: "right" }} />
-          <input value={l.precio} inputMode="decimal" onChange={e => setL(l.id, "precio", e.target.value)} aria-label="Precio sin IVA" placeholder="0,00" style={{ ...C.input, textAlign: "right", fontWeight: 800 }} />
+          <input value={l.precio} inputMode="decimal" onChange={e => setL(l.id, "precio", e.target.value)} aria-label="Precio sin IVA" placeholder="0,00" style={{ ...C.input, textAlign: "right", fontWeight: 680 }} />
           <input value={l.descuento} inputMode="decimal" onChange={e => setL(l.id, "descuento", e.target.value)} aria-label="Descuento %" placeholder="0" style={{ ...C.input, textAlign: "right" }} />
           <select value={l.iva} onChange={e => setL(l.id, "iva", +e.target.value)} aria-label="IVA" style={{ ...C.input, padding: "11px 6px" }}>{IVAS.map(v => <option key={v} value={v}>{v} %</option>)}</select>
           <b style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{eur(baseLinea({ cantidad: num(l.cantidad), precio: num(l.precio), descuento: num(l.descuento) }))}</b>
@@ -373,7 +373,7 @@ function Editor({ f: inicial, E, d, busy, isMobile, flash, onCerrar, onGuardar, 
       <header style={{ display: "flex", alignItems: "center", gap: 10, padding: "max(12px, env(safe-area-inset-top)) 16px 12px", borderBottom: "1px solid var(--line)", background: "var(--surface)" }}>
         <button onClick={cerrar} aria-label="Cerrar" style={{ ...C.btnSm, padding: "9px 11px" }}><Icon n="x" s={17} /></button>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontWeight: 900, fontSize: 17 }}>{f.rectificativa ? "Factura rectificativa" : f.id ? "Borrador de factura" : "Nueva factura"}</div>
+          <div style={{ fontWeight: 740, fontSize: 17 }}>{f.rectificativa ? "Factura rectificativa" : f.id ? "Borrador de factura" : "Nueva factura"}</div>
           <div style={{ fontSize: 12.5, color: "var(--muted)" }}>Al emitirla será la {siguiente}{cambiado ? " · se guarda como borrador al cerrar" : ""}</div>
         </div>
         {!isMobile && <button onClick={vistaPrevia} style={C.btnGhost}><Icon n="eye" s={17} />Vista previa</button>}
@@ -382,7 +382,7 @@ function Editor({ f: inicial, E, d, busy, isMobile, flash, onCerrar, onGuardar, 
         <div style={{ maxWidth: 1100, margin: "0 auto", padding: isMobile ? 14 : 24, display: "grid", gridTemplateColumns: isMobile ? "1fr" : "minmax(0,1fr) 320px", gap: 20, alignItems: "start" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             {rect && <div style={{ ...C.card, borderColor: "color-mix(in srgb, var(--amber) 50%, var(--line))" }}>
-              <div style={{ fontWeight: 800 }}>Rectifica a la factura {rect.codigo} ({eur(rect.total)})</div>
+              <div style={{ fontWeight: 680 }}>Rectifica a la factura {rect.codigo} ({eur(rect.total)})</div>
               <div style={{ fontSize: 13, color: "var(--muted)", margin: "4px 0 10px" }}>Las cantidades van en negativo para anularla; cámbialas si solo corriges una parte.</div>
               <Field l="Motivo de la rectificación" mb={0}><input value={f.motivo || ""} maxLength={500} onChange={e => set("motivo", e.target.value)} placeholder="Ej.: error en el precio, devolución…" style={C.input} /></Field>
             </div>}
@@ -393,7 +393,7 @@ function Editor({ f: inicial, E, d, busy, isMobile, flash, onCerrar, onGuardar, 
                 <Field l="Vencimiento" mb={0}><input type="date" value={f.vencimiento || ""} onChange={e => set("vencimiento", e.target.value)} style={C.input} /></Field>
                 <Field l="Forma de pago" mb={0}><select value={f.forma_pago || ""} onChange={e => set("forma_pago", e.target.value)} style={C.input}><option value="">—</option>{PAGOS.map(p => <option key={p}>{p}</option>)}</select></Field>
               </div>
-              <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 12, fontSize: 13.5, fontWeight: 700, cursor: "pointer" }}><input type="checkbox" checked={otraFecha} onChange={e => { setOtraFecha(e.target.checked); if (e.target.checked && !f.fecha_operacion) set("fecha_operacion", f.fecha); }} />El servicio se hizo otro día</label>
+              <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 12, fontSize: 13.5, fontWeight: 640, cursor: "pointer" }}><input type="checkbox" checked={otraFecha} onChange={e => { setOtraFecha(e.target.checked); if (e.target.checked && !f.fecha_operacion) set("fecha_operacion", f.fecha); }} />El servicio se hizo otro día</label>
               {otraFecha && <div style={{ maxWidth: 240, marginTop: 8 }}><Field l="Fecha de la operación" mb={0}><input type="date" value={f.fecha_operacion || ""} onChange={e => set("fecha_operacion", e.target.value)} style={C.input} /></Field></div>}
             </section>
             <section style={C.panel}>{isMobile && lab("Conceptos")}{lineas}</section>
@@ -408,7 +408,7 @@ function Editor({ f: inicial, E, d, busy, isMobile, flash, onCerrar, onGuardar, 
               {lab("Plantilla")}
               <div style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 8 }}>
                 {PLANTILLAS.map(p => <button key={p.k} onClick={() => set("plantilla", p.k)} aria-pressed={(f.plantilla || E?.plantilla) === p.k} style={{ textAlign: "left", padding: 10, borderRadius: 12, cursor: "pointer", border: `2px solid ${(f.plantilla || E?.plantilla) === p.k ? "var(--accent)" : "var(--line)"}`, background: "var(--surface2)", color: "var(--text)" }}>
-                  <MiniPlantilla k={p.k} color={E?.color} /><div style={{ fontWeight: 800, fontSize: 13.5, marginTop: 6 }}>{p.t}</div>{!isMobile && <div style={{ fontSize: 11.5, color: "var(--muted)" }}>{p.sub}</div>}</button>)}
+                  <MiniPlantilla k={p.k} color={E?.color} /><div style={{ fontWeight: 680, fontSize: 13.5, marginTop: 6 }}>{p.t}</div>{!isMobile && <div style={{ fontSize: 11.5, color: "var(--muted)" }}>{p.sub}</div>}</button>)}
               </div>
             </section>
           </div>
@@ -478,10 +478,10 @@ function VerFactura({ f, d, E, busy, isMobile, flash, onCerrar, onPagada, onDupl
       <button onClick={() => accion("compartir")} disabled={pdf} style={{ ...C.btnPrimary, flex: "1 1 140px" }}><Icon n="share" s={17} />Enviar</button>
     </div>}>
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 10 }}>
-        <div><div style={{ fontWeight: 900, fontSize: 17 }}>{f.contacto?.nombre}</div><div style={{ color: "var(--muted)", fontSize: 13 }}>NIF {f.contacto?.nif} · {fechaES(f.fecha)}{f.vencimiento ? ` · vence ${fechaES(f.vencimiento)}` : ""}</div></div>
+        <div><div style={{ fontWeight: 740, fontSize: 17 }}>{f.contacto?.nombre}</div><div style={{ color: "var(--muted)", fontSize: 13 }}>NIF {f.contacto?.nif} · {fechaES(f.fecha)}{f.vencimiento ? ` · vence ${fechaES(f.vencimiento)}` : ""}</div></div>
         <Badge c={c}>{t}</Badge>
       </div>
-      <div style={{ fontSize: 32, fontWeight: 900, letterSpacing: -.6, margin: "14px 0 6px" }}>{eur(f.total)}</div>
+      <div style={{ fontSize: 32, fontWeight: 740, letterSpacing: -.6, margin: "14px 0 6px" }}>{eur(f.total)}</div>
       <div style={{ fontSize: 13, color: "var(--muted)" }}>Base {eur(f.base)} · IVA {eur(f.cuota_iva)}{num(f.cuota_irpf) ? ` · IRPF −${eur(f.cuota_irpf)}` : ""}</div>
       {rect && <div style={{ ...C.tag, marginTop: 10 }}>Rectifica a {rect.codigo}{f.motivo ? ` · ${f.motivo}` : ""}</div>}
       {rectificadaPor.length > 0 && <div style={{ ...C.tag, marginTop: 10, color: "var(--amber)" }}>Rectificada por {rectificadaPor.map(x => x.codigo).join(", ")}</div>}
@@ -502,7 +502,7 @@ function VerFactura({ f, d, E, busy, isMobile, flash, onCerrar, onPagada, onDupl
         {!f.rectificativa && onRepetir && <button onClick={() => onRepetir(f)} style={C.btnSm}><Icon n="refresh" s={15} />Repetir</button>}
       </div>
       <details style={{ marginTop: 16, fontSize: 12, color: "var(--muted)" }}>
-        <summary style={{ cursor: "pointer", fontWeight: 700 }}>Registro y huella (VERI*FACTU)</summary>
+        <summary style={{ cursor: "pointer", fontWeight: 640 }}>Registro y huella (VERI*FACTU)</summary>
         <div style={{ marginTop: 8, wordBreak: "break-all", lineHeight: 1.5 }}>Registrada el {new Date(f.registrada_en).toLocaleString("es-ES")}<br />Huella: {f.huella}<br />Anterior: {f.huella_anterior || "— (primera factura)"}</div>
       </details>
     </Sheet>
@@ -540,7 +540,7 @@ function FormRecurrente({ r: inicial, d, busy, onCerrar, onGuardar, onBorrar }) 
   return (
     <Sheet title={r.id ? "Factura que se repite" : "Repetir esta factura"} onClose={onCerrar} footer={<div style={{ display: "flex", gap: 8, alignItems: "center" }}>
       {r.id && <button onClick={() => onBorrar(r)} aria-label="Dejar de repetir" style={{ ...C.btnGhost, color: "var(--red)", padding: "11px 13px" }}><Icon n="trash" s={17} /></button>}
-      <div style={{ flex: 1, fontWeight: 900, fontSize: 18 }}>{eur(T.total)}</div>
+      <div style={{ flex: 1, fontWeight: 740, fontSize: 18 }}>{eur(T.total)}</div>
       <button onClick={() => onGuardar(limpio())} disabled={busy || !listo} style={{ ...C.btnPrimary, opacity: listo ? 1 : .45 }}>{r.id ? "Guardar" : "Repetir"}</button>
     </div>}>
       <div style={{ fontSize: 13.5, color: "var(--muted)", marginBottom: 12 }}>Para <b style={{ color: "var(--text)" }}>{r.contacto?.nombre}</b>. Cada periodo se prepara un <b>borrador</b> con fecha del día: lo revisas y lo emites tú.</div>
@@ -550,11 +550,11 @@ function FormRecurrente({ r: inicial, d, busy, onCerrar, onGuardar, onBorrar }) 
       <Field l="Conceptos">
         {r.lineas.map((l, i) => <div key={i} style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 110px", gap: 6, marginBottom: 6 }}>
           <input value={l.concepto || ""} onChange={e => setR(o => ({ ...o, lineas: o.lineas.map((x, j) => j === i ? { ...x, concepto: e.target.value } : x) }))} aria-label={`Concepto ${i + 1}`} style={C.input} />
-          <input value={l.precio} inputMode="decimal" onChange={e => setR(o => ({ ...o, lineas: o.lineas.map((x, j) => j === i ? { ...x, precio: e.target.value } : x) }))} aria-label={`Precio ${i + 1}`} style={{ ...C.input, textAlign: "right", fontWeight: 800 }} />
+          <input value={l.precio} inputMode="decimal" onChange={e => setR(o => ({ ...o, lineas: o.lineas.map((x, j) => j === i ? { ...x, precio: e.target.value } : x) }))} aria-label={`Precio ${i + 1}`} style={{ ...C.input, textAlign: "right", fontWeight: 680 }} />
         </div>)}
         <div style={{ fontSize: 12, color: "var(--muted)" }}>Escribe <b>{"{mes}"}</b> o <b>{"{año}"}</b> y se cambiará por el del periodo. Ej.: «Cuota de {"{mes}"} {"{año}"}».</div>
       </Field>
-      {r.id && <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13.5, fontWeight: 700, cursor: "pointer" }}><input type="checkbox" checked={r.activa !== false} onChange={e => set("activa", e.target.checked)} />Activa (desmárcala para pausarla)</label>}
+      {r.id && <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13.5, fontWeight: 640, cursor: "pointer" }}><input type="checkbox" checked={r.activa !== false} onChange={e => set("activa", e.target.checked)} />Activa (desmárcala para pausarla)</label>}
     </Sheet>);
 }
 
@@ -590,7 +590,7 @@ function FormGasto({ g: inicial, d, busy, isMobile, onCerrar, onGuardar, onBorra
   return (
     <Sheet title={g.id ? "Factura de gasto" : "Añadir gasto"} onClose={onCerrar} footer={<div style={{ display: "flex", gap: 8, alignItems: "center" }}>
       {g.id && <button onClick={() => onBorrar(g)} aria-label="Borrar gasto" style={{ ...C.btnGhost, color: "var(--red)", padding: "11px 13px" }}><Icon n="trash" s={17} /></button>}
-      <div style={{ flex: 1, fontWeight: 900, fontSize: 18 }}>{eur(T.total)}</div>
+      <div style={{ flex: 1, fontWeight: 740, fontSize: 18 }}>{eur(T.total)}</div>
       <button onClick={() => onGuardar(limpio(), archivo)} disabled={busy || !listo} style={{ ...C.btnPrimary, opacity: listo ? 1 : .45 }}>{g.id ? "Guardar" : "Añadir gasto"}</button>
     </div>}>
       <Field l="Factura (PDF o foto)">
@@ -613,7 +613,7 @@ function FormGasto({ g: inicial, d, busy, isMobile, onCerrar, onGuardar, onBorra
       <Field l="Categoría"><select value={g.categoria || ""} onChange={e => set("categoria", e.target.value)} style={C.input}>{CATEGORIAS_GASTO.map(c => <option key={c}>{c}</option>)}</select></Field>
       <Field l="Importes sin IVA">
         {g.lineas.map((l, i) => <div key={l.id} style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 112px 34px", gap: 6, marginBottom: 6 }}>
-          <input value={l.precio} inputMode="decimal" onChange={e => setL(l.id, "precio", e.target.value)} placeholder="Base imponible €" aria-label={`Base ${i + 1}`} style={{ ...C.input, fontWeight: 800 }} />
+          <input value={l.precio} inputMode="decimal" onChange={e => setL(l.id, "precio", e.target.value)} placeholder="Base imponible €" aria-label={`Base ${i + 1}`} style={{ ...C.input, fontWeight: 680 }} />
           <select value={l.iva} onChange={e => setL(l.id, "iva", +e.target.value)} aria-label="IVA" style={C.input}>{IVAS.map(v => <option key={v} value={v}>IVA {v} %</option>)}</select>
           <button onClick={() => set("lineas", g.lineas.length > 1 ? g.lineas.filter(x => x.id !== l.id) : g.lineas)} aria-label="Quitar" style={{ ...C.btnSm, padding: 8, justifyContent: "center" }}><Icon n="x" s={15} /></button>
         </div>)}
@@ -684,7 +684,7 @@ function DatosFiscales({ E, busy, isMobile, flash, onGuardar }) {
   return (
     <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "minmax(0,1fr) minmax(0,1fr)", gap: 14, alignItems: "start" }}>
       <section style={C.panel}>
-        <div style={{ fontWeight: 900, fontSize: 16, marginBottom: 4 }}>{E ? "Tus datos fiscales" : "Tus datos fiscales (solo una vez)"}</div>
+        <div style={{ fontWeight: 740, fontSize: 16, marginBottom: 4 }}>{E ? "Tus datos fiscales" : "Tus datos fiscales (solo una vez)"}</div>
         <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 14 }}>Salen en todas tus facturas. Si cambian, las facturas ya emitidas conservan los datos que tenían.</div>
         <Field l="Facturas como"><Seg full size="sm" valor={x.tipo} onChange={(v) => set("tipo", v)} opciones={[{ k: "sociedad", t: "Sociedad" }, { k: "autonomo", t: "Autónomo" }]} /></Field>
         {inp("razon_social", x.tipo === "autonomo" ? "Nombre y apellidos" : "Razón social", { ph: x.tipo === "autonomo" ? "Como en tu DNI" : "Ej.: Impakta Proyectos S.L." })}
@@ -698,7 +698,7 @@ function DatosFiscales({ E, busy, isMobile, flash, onGuardar }) {
       </section>
       <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
         <section style={C.panel}>
-          <div style={{ fontWeight: 900, fontSize: 16, marginBottom: 12 }}>Aspecto de tus facturas</div>
+          <div style={{ fontWeight: 740, fontSize: 16, marginBottom: 12 }}>Aspecto de tus facturas</div>
           <Field l="Logo">
             <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
               <div style={{ width: 120, height: 56, borderRadius: 10, border: "1px solid var(--line)", background: "#fff", display: "grid", placeItems: "center", overflow: "hidden" }}>{x.logo_url ? <img src={x.logo_url} alt="Logo" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} /> : <span style={{ fontSize: 12, color: "#8a909c" }}>Sin logo</span>}</div>
@@ -710,12 +710,12 @@ function DatosFiscales({ E, busy, isMobile, flash, onGuardar }) {
             {COLORES.map(co => <button key={co} onClick={() => set("color", co)} aria-label={`Color ${co}`} aria-pressed={x.color === co} style={{ width: 32, height: 32, borderRadius: 10, background: co, border: x.color === co ? "3px solid var(--text)" : "2px solid var(--line)", cursor: "pointer" }} />)}
             <input type="color" value={x.color} onChange={e => set("color", e.target.value)} aria-label="Otro color" style={{ width: 40, height: 34, border: "none", background: "transparent", cursor: "pointer" }} /></div></Field>
           <Field l="Plantilla por defecto"><div style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 8 }}>
-            {PLANTILLAS.map(p => <button key={p.k} onClick={() => set("plantilla", p.k)} aria-pressed={x.plantilla === p.k} style={{ textAlign: "left", padding: 8, borderRadius: 12, cursor: "pointer", border: `2px solid ${x.plantilla === p.k ? "var(--accent)" : "var(--line)"}`, background: "var(--surface2)", color: "var(--text)" }}><MiniPlantilla k={p.k} color={x.color} /><div style={{ fontWeight: 800, fontSize: 13, marginTop: 6 }}>{p.t}</div></button>)}
+            {PLANTILLAS.map(p => <button key={p.k} onClick={() => set("plantilla", p.k)} aria-pressed={x.plantilla === p.k} style={{ textAlign: "left", padding: 8, borderRadius: 12, cursor: "pointer", border: `2px solid ${x.plantilla === p.k ? "var(--accent)" : "var(--line)"}`, background: "var(--surface2)", color: "var(--text)" }}><MiniPlantilla k={p.k} color={x.color} /><div style={{ fontWeight: 680, fontSize: 13, marginTop: 6 }}>{p.t}</div></button>)}
           </div></Field>
           <Field l="Pie de factura (opcional)" mb={0}><input value={x.pie || ""} maxLength={600} onChange={e => set("pie", e.target.value)} placeholder="Ej.: Inscrita en el Registro Mercantil de Albacete, tomo…" style={C.input} /></Field>
         </section>
         <section style={C.panel}>
-          <div style={{ fontWeight: 900, fontSize: 16, marginBottom: 12 }}>Para ir más rápido</div>
+          <div style={{ fontWeight: 740, fontSize: 16, marginBottom: 12 }}>Para ir más rápido</div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 10 }}>
             <Field l="IVA habitual"><select value={x.iva_def} onChange={e => set("iva_def", +e.target.value)} style={C.input}>{IVAS.map(v => <option key={v} value={v}>{v} %</option>)}</select></Field>
             <Field l="IRPF habitual"><select value={x.irpf_def} onChange={e => set("irpf_def", +e.target.value)} style={C.input}>{IRPFS.map(v => <option key={v} value={v}>{v ? `${v} %` : "Sin retención"}</option>)}</select></Field>

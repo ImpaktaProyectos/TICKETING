@@ -60,7 +60,7 @@ export function CambioSocios({ ev, socios = [], flash, onTotales }) {
                 <button onClick={() => !a.devueltoEn && !a.gastoEntradaId && setForm({ id: a.id, socio: a.socio, importe: String(a.importe).replace(".", ","), concepto: a.concepto })} style={{ flex: 1, minWidth: 0, background: "none", border: "none", padding: 0, color: "inherit", font: "inherit", textAlign: "left", cursor: !a.devueltoEn && !a.gastoEntradaId ? "pointer" : "default" }}>
                   <span style={{ display: "block" }}>{a.concepto || "Cambio"}</span>
                   <span style={{ display: "block", fontSize: 12, color: "var(--muted)" }}>{a.evento}{a.eventoFecha ? ` · ${fechaEv(a.eventoFecha)}` : ""}{a.gastoEntradaId ? " · metido en una caja del TPV" : ""}</span>
-                  {a.devueltoEn && <span style={{ display: "block", fontSize: 12, color: "var(--green)", fontWeight: 700 }}>Devuelto {fecha(a.devueltoEn)}{a.devueltoDesde === "caja" ? " desde la caja" : ""}{a.devueltoPor ? ` · ${a.devueltoPor}` : ""}</span>}
+                  {a.devueltoEn && <span style={{ display: "block", fontSize: 12, color: "var(--green)", fontWeight: 640 }}>Devuelto {fecha(a.devueltoEn)}{a.devueltoDesde === "caja" ? " desde la caja" : ""}{a.devueltoPor ? ` · ${a.devueltoPor}` : ""}</span>}
                 </button>
                 <b style={{ flexShrink: 0, textDecoration: a.devueltoEn ? "line-through" : "none", color: a.devueltoEn ? "var(--muted)" : "var(--text)" }}>{money(a.importe)}</b>
                 {!a.devueltoEn
@@ -78,7 +78,7 @@ export function CambioSocios({ ev, socios = [], flash, onTotales }) {
           {nombres.length > 0 && <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>{nombres.map(n => <button key={n} onClick={() => setForm(f => ({ ...f, socio: n }))} aria-pressed={form.socio === n} style={{ ...C.btnSm, ...(form.socio === n ? { background: "var(--accent)", color: "#fff", borderColor: "var(--accent)" } : {}) }}>{n}</button>)}</div>}
           <input value={form.socio} maxLength={60} onChange={e => setForm(f => ({ ...f, socio: e.target.value }))} placeholder="Nombre del socio" style={C.input} />
         </Field>
-        <Field l="Importe (€)"><input value={form.importe} inputMode="decimal" autoFocus={!form.id} onChange={e => setForm(f => ({ ...f, importe: e.target.value.replace(/[^\d.,]/g, "").slice(0, 10) }))} placeholder="500" style={{ ...C.input, fontSize: 22, fontWeight: 900 }} /></Field>
+        <Field l="Importe (€)"><input value={form.importe} inputMode="decimal" autoFocus={!form.id} onChange={e => setForm(f => ({ ...f, importe: e.target.value.replace(/[^\d.,]/g, "").slice(0, 10) }))} placeholder="500" style={{ ...C.input, fontSize: 22, fontWeight: 740 }} /></Field>
         <Field l="Concepto" mb={0}><input value={form.concepto || ""} maxLength={200} onChange={e => setForm(f => ({ ...f, concepto: e.target.value }))} placeholder="Cambio para las barras" style={C.input} /></Field>
         <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 10 }}>Se apunta en {ev?.name}. No suma como ingreso ni como gasto del evento.</div>
       </Sheet>}
@@ -88,7 +88,7 @@ export function CambioSocios({ ev, socios = [], flash, onTotales }) {
           <button onClick={() => run(async () => { for (const a of confirmar.items) await sd.devolverAportacion(a.id, { desde: "fuera", por: "CRM" }); }, `Devuelto a ${confirmar.socio}`).then(ok => ok && setConfirmar(null))} disabled={busy} style={{ ...C.btnPrimary, flex: 1.5, justifyContent: "center", background: "var(--green)", color: "#04231a" }}><Icon n="check" s={16} w={2.6} />{busy ? "Guardando…" : "Sí, devuelto"}</button></div>}>
         <div style={{ fontSize: 14, color: "var(--muted)", marginBottom: 10 }}>Márcalo cuando se lo hayáis devuelto fuera de la caja (si se lo devolvéis desde una barra, hacedlo en el TPV: Caja → Sacar dinero → Devolver cambio a un socio).</div>
         {confirmar.items.map(a => <div key={a.id} style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 13.5, padding: "6px 0", borderTop: "1px solid var(--line)" }}><span style={{ minWidth: 0 }}>{a.concepto || "Cambio"} <span style={{ color: "var(--muted)" }}>· {a.evento}</span></span><b>{money(a.importe)}</b></div>)}
-        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 17, fontWeight: 900, paddingTop: 10, borderTop: "2px solid var(--line)" }}><span>Total</span><span style={{ color: "var(--green)" }}>{money(r2(confirmar.items.reduce((t, a) => t + a.importe, 0)))}</span></div>
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 17, fontWeight: 740, paddingTop: 10, borderTop: "2px solid var(--line)" }}><span>Total</span><span style={{ color: "var(--green)" }}>{money(r2(confirmar.items.reduce((t, a) => t + a.importe, 0)))}</span></div>
       </Sheet>}
     </section>
   );

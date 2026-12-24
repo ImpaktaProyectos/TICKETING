@@ -1,9 +1,10 @@
 // ===================== TIXFAST · MODO CRM (fase 1: ingresos y socios) =====================
 // Separado del TPV: se carga solo al abrirlo y solo escribe en tablas ticket_crm_*.
 // Lo vendido en las barras se LEE de las ventas que ya tiene la app (nunca se copia ni se modifica).
+import { vidrio, NAV_FLOTANTE, HUECO_NAV } from "../vidrio";
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import * as crm from "./crmdb";
-import { money, r2, hoy, fechaCorta, parseImporte, isInvite, useIsMobile, Dot, C, Icon, Avatar, Head, Tile, TEMAS, useTema } from "./ui";
+import { money, r2, hoy, fechaCorta, parseImporte, isInvite, useIsMobile, Dot, C, Icon, Avatar, Head, Tile, TEMAS, useTema, HOJA_CSS } from "./ui";
 import { Gastos, totalesGastos } from "./Gastos";
 import { Liquidacion, calcularLiquidacion } from "./Liquidacion";
 import { GRUPOS_VISTA, grupoVistaIngreso, fuenteAuto, setCategorias, TICKETERA_CAT } from "./categorias";
@@ -51,10 +52,6 @@ const CRM_CSS = `
 .crm-raiz input[type=date],.crm-raiz input[type=datetime-local],.crm-raiz input[type=time],#crm-capas input[type=date],#crm-capas input[type=datetime-local],#crm-capas input[type=time]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;width:100%;box-sizing:border-box;min-height:44px;text-align:left}
 .crm-raiz input::-webkit-date-and-time-value,#crm-capas input::-webkit-date-and-time-value{text-align:left}
 .crm-raiz main,#crm-capas [data-scroll]{overscroll-behavior:contain;overflow-x:hidden}
-.crm-raiz button{transition:transform 140ms cubic-bezier(.23,1,.32,1)}
-.crm-raiz button:not(:disabled):active{transform:scale(.975)}
-.crm-raiz [aria-label="Más secciones"] button:active{transform:none}
-@media (prefers-reduced-motion:reduce){.crm-raiz button:not(:disabled):active{transform:none}}
 `;
 const NAV_MOVIL = NAV_TODO.filter(n => ["dashboard", "ingresos", "gastos", "cajas"].includes(n[0]));
 const NAV_MAS = NAV_TODO.filter(n => !NAV_MOVIL.includes(n));
@@ -186,38 +183,39 @@ export default function CRM({ events, sales, gastosCaja: gastosCajaTPV = [], clo
   const fechaEv = (() => { try { const d = new Date(ev.startsAt || (ev.date + "T12:00:00")); return d.toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short" }); } catch { return ""; } })();
   const subEv = tab === "facturacion" ? "" : [fechaEv, ev.venue].filter(Boolean).join(" · ");
   // Opción A: barra lateral clara agrupada (ordenador) / barra inferior con «Más» (móvil). Solo cambia el marco.
-  const wrap = { position: "absolute", inset: 0, overflow: "hidden", display: "flex", flexDirection: isMobile ? "column" : "row", ...TEMAS[tema], background: "var(--bg)", color: "var(--text)" };
-  const navBtn = (on) => ({ display: "flex", alignItems: "center", gap: 10, width: "100%", padding: "0 10px", minHeight: 44, boxSizing: "border-box", borderRadius: 10, border: "none", cursor: "pointer", textAlign: "left", font: "inherit", fontSize: 14.5, fontWeight: on ? 800 : 650, background: on ? "color-mix(in srgb, var(--accent) 13%, transparent)" : "transparent", color: on ? "var(--accent)" : "var(--text)" });
+  const wrap = { position: "absolute", inset: 0, overflow: "hidden", display: "flex", flexDirection: isMobile ? "column" : "row", ...TEMAS[tema], background: "var(--fondo)", color: "var(--text)" };
+  const navBtn = (on) => ({ display: "flex", alignItems: "center", gap: 10, width: "100%", padding: "0 10px", minHeight: 44, boxSizing: "border-box", borderRadius: 14, border: "none", cursor: "pointer", textAlign: "left", font: "inherit", fontSize: 14.5, fontWeight: on ? 680 : 650, background: on ? "var(--activo)" : "transparent", boxShadow: on ? "var(--sombra)" : "none", color: on ? "color-mix(in srgb, var(--accent) 76%, var(--text))" : "var(--text)" });
+  const casilla = { position: "relative", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 96, padding: "12px 6px", borderRadius: 22, border: "1px solid var(--line)", background: "var(--surface2)", boxShadow: "var(--sombra)", color: "var(--text)", cursor: "pointer", font: "inherit", fontSize: 13, fontWeight: 640 };
   const puedeApuntar = !!data && !bloq("gastos");
   const conBoton = isMobile && puedeApuntar && !["stock", "entradas", "rrpp", "facturacion", "ajustes"].includes(tab);   // esas pantallas ya tienen su propio botón abajo
   const enMas = NAV_MAS.some(n => n[0] === tab) || tab === "ajustes";
   return (
     <div className="crm-raiz" style={wrap}>
       {!isMobile && (
-        <aside aria-label="Menú del CRM" style={{ width: 248, flexShrink: 0, display: "flex", flexDirection: "column", gap: 16, background: "var(--surface)", borderRight: "1px solid var(--line)", padding: "max(18px, env(safe-area-inset-top)) 14px 16px", boxSizing: "border-box", overflowY: "auto" }}>
+        <aside aria-label="Menú del CRM" style={{ width: 248, flexShrink: 0, display: "flex", flexDirection: "column", gap: 16, background: "var(--barra)", border: "1px solid var(--line)", borderRadius: 26, boxShadow: "var(--sombra-alta)", ...vidrio, margin: "calc(12px + env(safe-area-inset-top)) 0 calc(12px + env(safe-area-inset-bottom)) 12px", padding: "18px 12px 14px", boxSizing: "border-box", overflowY: "auto" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "0 6px" }}>
             <img src="/brand/tixfast_isotipo_app.svg" alt="" width={32} height={32} style={{ flexShrink: 0 }} />
-            <div style={{ fontWeight: 900, fontSize: 16, letterSpacing: -0.2 }}>TIXFAST <span style={{ color: "var(--muted)", fontWeight: 700 }}>CRM</span></div>
+            <div style={{ fontWeight: 740, fontSize: 16, letterSpacing: -0.2 }}>TIXFAST <span style={{ color: "var(--muted)", fontWeight: 640 }}>CRM</span></div>
           </div>
-          <div style={{ display: "block", background: "var(--surface2)", border: "1px solid var(--line)", borderRadius: 12, padding: "9px 10px 10px" }}>
-            <span style={{ display: "block", fontSize: 11, fontWeight: 800, color: "var(--muted)", letterSpacing: 1, textTransform: "uppercase", padding: "0 2px" }}>Evento</span>
+          <div style={{ display: "block", background: "var(--surface2)", border: "1px solid var(--line)", borderRadius: 18, padding: "10px 12px 11px" }}>
+            <span style={{ display: "block", fontSize: 11, fontWeight: 680, color: "var(--muted)", padding: "0 2px" }}>Evento</span>
             <SelectorEvento lateral ev={ev} events={events} onElegir={onSelectEvent} />
             {subEv && <span style={{ display: "block", fontSize: 12, color: "var(--muted)", padding: "0 2px", textTransform: "capitalize" }}>{subEv}</span>}
-            {(() => { const x = estadoFecha(ev); return <span style={{ display: "inline-block", marginTop: 6, fontSize: 11, fontWeight: 900, letterSpacing: .5, color: x.c, border: `1px solid ${x.c}`, borderRadius: 999, padding: "1px 8px" }}>{x.t}</span>; })()}
+            {(() => { const x = estadoFecha(ev); return <span style={{ display: "inline-block", marginTop: 6, fontSize: 11, fontWeight: 740, letterSpacing: .5, color: x.c, border: `1px solid ${x.c}`, borderRadius: 999, padding: "1px 8px" }}>{x.t}</span>; })()}
           </div>
           {onEventoCreado && <button onClick={() => setNuevoEv(true)} style={{ ...navBtn(false), border: "1px dashed var(--line)", justifyContent: "center", marginTop: -8 }}><Icon n="plus" s={16} c="currentColor" w={2.4} />Nuevo evento</button>}
           {puedeApuntar && <BotonApuntar lateral onClick={() => setApuntar(true)} />}
           <nav aria-label="Secciones del CRM" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
             {NAV_GRUPOS.map(([g, items]) => (
               <div key={g} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                <div style={{ fontSize: 11, fontWeight: 800, color: "var(--muted)", letterSpacing: 1, textTransform: "uppercase", padding: "0 10px 4px" }}>{g}</div>
+                <div style={{ fontSize: 11, fontWeight: 680, color: "var(--muted)", padding: "0 10px 4px" }}>{g}</div>
                 {items.map(([k, ico, l]) => <button key={k} onClick={() => irA(k)} aria-current={tab === k ? "page" : undefined} style={navBtn(tab === k)}><Icon n={ico} s={18} c="currentColor" /><span style={{ flex: 1, textAlign: "left" }}>{l}</span>{bloq(k) && <Candado />}</button>)}
               </div>))}
           </nav>
           <div style={{ marginTop: "auto", display: "flex", flexDirection: "column", gap: 2, borderTop: "1px solid var(--line)", paddingTop: 10 }}>
             <button onClick={() => (tab === "ajustes" ? setTab(volverA) : abrirAjustes())} aria-current={tab === "ajustes" ? "page" : undefined} style={navBtn(tab === "ajustes")}><Icon n="gear" s={18} c="currentColor" />Ajustes</button>
             <button onClick={cambiarTema} role="switch" aria-checked={tema === "claro"} style={navBtn(false)}><Icon n={tema === "claro" ? "moon" : "sun"} s={18} c="currentColor" />{tema === "claro" ? "Modo oscuro" : "Modo claro"}</button>
-            <button onClick={onExit} style={{ ...navBtn(false), color: "var(--accent)", fontWeight: 800 }}>← Volver al TPV</button>
+            <button onClick={onExit} style={{ ...navBtn(false), color: "var(--accent)", fontWeight: 680 }}>← Volver al TPV</button>
           </div>
         </aside>
       )}
@@ -232,22 +230,22 @@ export default function CRM({ events, sales, gastosCaja: gastosCajaTPV = [], clo
               <button onClick={onExit} style={C.backBtn}>← TPV</button>
             </div>
             <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 10, padding: "0 2px" }}>
-              <h1 style={{ margin: 0, fontSize: 21, fontWeight: 900, letterSpacing: -0.3 }}>{titulo}</h1>
-              {subEv && <span style={{ fontSize: 12, color: "var(--muted)", fontWeight: 700, textTransform: "capitalize", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{subEv}</span>}
+              <h1 style={{ margin: 0, fontSize: 21, fontWeight: 740, letterSpacing: -0.3 }}>{titulo}</h1>
+              {subEv && <span style={{ fontSize: 12, color: "var(--muted)", fontWeight: 640, textTransform: "capitalize", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{subEv}</span>}
             </div>
           </header>
         )}
 
-      <main style={{ flex: 1, minHeight: 0, overflow: "auto", padding: isMobile ? (conBoton ? "12px 12px 88px" : 12) : "26px 34px 40px", WebkitOverflowScrolling: "touch" }}>
+      <main key={tab} className="tx-vista" style={{ flex: 1, minHeight: 0, overflow: "auto", padding: isMobile ? "14px 12px" : "26px 34px 40px", ...(isMobile ? { paddingBottom: conBoton ? "calc(152px + env(safe-area-inset-bottom))" : HUECO_NAV } : {}), WebkitOverflowScrolling: "touch" }}>
         <Escaparate activo={bloq(tab)} funcion={FUNC_TAB[tab]}>
         <div style={{ maxWidth: 1180, margin: "0 auto" }}>
           {!isMobile && (
             <div style={{ marginBottom: 20 }}>
-              <div style={{ fontSize: 13, color: "var(--muted)", fontWeight: 700, textTransform: "capitalize" }}>{tab === "facturacion" ? "Facturas de tu empresa · aparte de los eventos" : <>{ev.name}{subEv ? ` · ${subEv}` : ""} {(() => { const x = estadoFecha(ev); return <span style={{ fontSize: 11, fontWeight: 900, letterSpacing: .5, color: x.c, border: `1px solid ${x.c}`, borderRadius: 999, padding: "1px 8px", textTransform: "none", marginLeft: 4 }}>{x.t}</span>; })()}</>}</div>
-              <h1 style={{ margin: "4px 0 0", fontSize: 28, fontWeight: 900, letterSpacing: -0.5 }}>{titulo}</h1>
+              <div style={{ fontSize: 13, color: "var(--muted)", fontWeight: 640 }}>{tab === "facturacion" ? "Facturas de tu empresa · aparte de los eventos" : <>{ev.name}{subEv ? ` · ${subEv}` : ""} {(() => { const x = estadoFecha(ev); return <span style={{ fontSize: 11, fontWeight: 740, letterSpacing: .5, color: x.c, border: `1px solid ${x.c}`, borderRadius: 999, padding: "1px 8px", textTransform: "none", marginLeft: 4 }}>{x.t}</span>; })()}</>}</div>
+              <h1 style={{ margin: "4px 0 0", fontSize: 28, fontWeight: 740, letterSpacing: -0.5 }}>{titulo}</h1>
             </div>
           )}
-          {error && tab !== "facturacion" && <div style={{ ...C.panel, borderColor: "var(--amber)", color: "var(--amber)", fontWeight: 700, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}><span style={{ display: "flex", alignItems: "center", gap: 8 }}><Icon n="alert" s={18} />{error}</span><button onClick={cargar} style={C.ghost}>Reintentar</button></div>}
+          {error && tab !== "facturacion" && <div style={{ ...C.panel, borderColor: "var(--amber)", color: "var(--amber)", fontWeight: 640, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}><span style={{ display: "flex", alignItems: "center", gap: 8 }}><Icon n="alert" s={18} />{error}</span><button onClick={cargar} style={C.ghost}>Reintentar</button></div>}
           {!data && !error && tab !== "facturacion" && tab !== "rrpp" && <Esqueleto />}
           {tab === "facturacion" && <Suspense fallback={<div style={{ color: "var(--muted)", padding: 30, textAlign: "center" }}>Cargando facturación…</div>}><Facturacion flash={flash} /></Suspense>}
           {data && tab === "dashboard" && (
@@ -333,22 +331,31 @@ export default function CRM({ events, sales, gastosCaja: gastosCajaTPV = [], clo
         {conBoton && <div style={{ position: "relative", height: 0, flexShrink: 0 }}><BotonApuntar onClick={() => setApuntar(true)} /></div>}
 
         {isMobile && (
-          <nav aria-label="Secciones del CRM" style={{ display: "flex", background: "var(--surface)", borderTop: "1px solid var(--line)", paddingBottom: "env(safe-area-inset-bottom)", flexShrink: 0 }}>
+          <nav aria-label="Secciones del CRM" style={NAV_FLOTANTE}>
             {[...NAV_MOVIL, ["__mas", "dots", "Más"]].map(([k, ico, l]) => { const on = k === "__mas" ? enMas : tab === k; return (
-              <button key={k} onClick={() => (k === "__mas" ? setMas(true) : irA(k))} aria-current={on && k !== "__mas" ? "page" : undefined} style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: 3, padding: "8px 2px 8px", background: "transparent", border: "none", cursor: "pointer", font: "inherit", fontSize: 11.5, fontWeight: on ? 800 : 650, color: on ? "var(--accent)" : "var(--muted)" }}>
-                <Icon n={ico} s={21} c="currentColor" /><span style={{ maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{l}</span>
+              <button key={k} onClick={() => (k === "__mas" ? setMas(true) : irA(k))} aria-current={on && k !== "__mas" ? "page" : undefined} style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: 2, padding: "5px 0 0", background: "transparent", border: "none", cursor: "pointer", font: "inherit", fontSize: 11.5, fontWeight: on ? 680 : 650, color: on ? "var(--accent)" : "var(--muted)" }}>
+                <span style={{ display: "grid", placeItems: "center", width: 48, height: 30, borderRadius: 15, background: on ? "color-mix(in srgb, var(--accent) 18%, transparent)" : "transparent", transition: "background-color 180ms ease" }}><Icon n={ico} s={21} c="currentColor" /></span><span style={{ maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{l}</span>
               </button>); })}
           </nav>
         )}
       </div>
 
       {mas && (
-        <div onClick={() => setMas(false)} style={{ ...C.modalWrap, alignItems: "flex-end" }}>
-          <div role="dialog" aria-label="Más secciones" onClick={e => e.stopPropagation()} style={{ width: "100%", maxWidth: 520, background: "var(--surface)", borderRadius: "22px 22px 0 0", padding: "10px 14px", paddingBottom: "calc(14px + env(safe-area-inset-bottom))", boxSizing: "border-box" }}>
-            <div style={{ width: 40, height: 4, borderRadius: 4, background: "var(--line)", margin: "4px auto 10px" }} />
-            {[...NAV_MAS, ["ajustes", "gear", "Ajustes"]].map(([k, ico, l]) => <button key={k} onClick={() => irA(k)} style={{ ...navBtn(tab === k), padding: "13px 10px", fontSize: 15.5 }}><Icon n={ico} s={20} c="currentColor" /><span style={{ flex: 1, textAlign: "left" }}>{l}</span>{bloq(k) && <Candado s={15} />}</button>)}
-            <button onClick={cambiarTema} role="switch" aria-checked={tema === "claro"} style={{ ...navBtn(false), padding: "13px 10px", fontSize: 15.5 }}><Icon n={tema === "claro" ? "moon" : "sun"} s={20} c="currentColor" />{tema === "claro" ? "Modo oscuro" : "Modo claro"}</button>
-            <button onClick={() => setMas(false)} style={{ ...C.ghost, width: "100%", marginTop: 8 }}>Cerrar</button>
+        <div className="hoja-fondo" onClick={() => setMas(false)} style={{ ...C.modalWrap, alignItems: "flex-end" }}>
+          <div className="hoja movil" role="dialog" aria-label="Más secciones" onClick={e => e.stopPropagation()} style={{ width: "100%", maxWidth: 520, maxHeight: "92dvh", overflow: "auto", background: "var(--hoja)", border: "1px solid var(--line)", borderBottom: "none", borderRadius: "30px 30px 0 0", boxShadow: "var(--sombra-alta)", padding: "10px 14px", paddingBottom: "calc(14px + env(safe-area-inset-bottom))", boxSizing: "border-box" }}>
+            <div style={{ width: 40, height: 5, borderRadius: 5, background: "color-mix(in srgb, var(--text) 26%, transparent)", margin: "2px auto 12px" }} />
+            {/* Mismas secciones y grupos que el menú lateral del ordenador; las cuatro primeras ya están en la barra de abajo */}
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 10 }}>
+              {[...NAV_MAS, ["ajustes", "gear", "Ajustes"]].map(([k, ico, l]) => { const on = tab === k; return (
+                <button key={k} onClick={() => irA(k)} aria-current={on ? "page" : undefined} style={{ ...casilla, ...(on ? { borderColor: "color-mix(in srgb, var(--accent) 60%, transparent)", color: "var(--accent)" } : {}) }}>
+                  <Tile n={ico} s={42} c={on ? "var(--accent)" : "var(--text)"} /><span style={{ maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{l}</span>
+                  {bloq(k) && <span style={{ position: "absolute", top: 8, right: 8 }}><Candado s={14} /></span>}
+                </button>); })}
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 12 }}>
+              <button onClick={cambiarTema} role="switch" aria-checked={tema === "claro"} style={C.ghost}><Icon n={tema === "claro" ? "moon" : "sun"} s={18} c="currentColor" style={{ display: "inline-block", verticalAlign: -4, marginRight: 8 }} />{tema === "claro" ? "Modo oscuro" : "Modo claro"}</button>
+              <button onClick={() => setMas(false)} style={C.ghost}>Cerrar</button>
+            </div>
           </div>
         </div>
       )}
@@ -368,7 +375,7 @@ export default function CRM({ events, sales, gastosCaja: gastosCajaTPV = [], clo
         onDelete={async (x) => { const ok = await run(() => crm.deleteIngreso(x.id), "Ingreso borrado"); if (ok) setEditIng(null); }} />}
       {/* Capa de ventanas del CRM (encima de la barra de abajo y del scroll; conserva el tema) */}
       <div id="crm-capas" />
-      <style>{CRM_CSS}</style>
+      <style>{CRM_CSS + HOJA_CSS}</style>
     </div>
   );
 }
@@ -410,19 +417,19 @@ function Socios({ ev, data, T, G, isMobile, busy, flash, onGuardarSocio, onActiv
           <div key={s.id} style={{ ...C.row, opacity: on ? 1 : .6 }}>
             <button onClick={() => toggle(s.id)} style={{ ...C.check, ...(on ? C.checkOn : {}) }} aria-label={on ? "Quitar del evento" : "Añadir al evento"}>{on ? <Icon n="check" s={16} w={2.8} c="#fff" style={{ margin: "auto" }} /> : null}</button>
             <span style={{ flex: 1, minWidth: 0 }}>
-              <span style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 800 }}><Avatar nombre={s.nombre} c={s.color} s={26} />{s.nombre}</span>
-              {tiene > 0 && <span style={{ display: "block", fontSize: 12, color: "var(--amber)", fontWeight: 700, marginTop: 2 }}>Tiene {money(tiene)} del evento</span>}
-              {pago > 0 && <span style={{ display: "block", fontSize: 12, color: "var(--blue)", fontWeight: 700, marginTop: 2 }}>Ha adelantado {money(pago)} de su bolsillo</span>}
-              {cambio[s.nombre.trim().toLowerCase()] > 0 && <span style={{ display: "block", fontSize: 12, color: "#3b82f6", fontWeight: 700, marginTop: 2 }}>Hay que devolverle {money(cambio[s.nombre.trim().toLowerCase()])} de cambio</span>}
-              {tpv[s.nombre.trim().toLowerCase()] > 0 && <span style={{ display: "block", fontSize: 12, color: "var(--amber)", fontWeight: 700, marginTop: 2 }}>Debe {money(tpv[s.nombre.trim().toLowerCase()])} del TPV (señales y ventas sin ticket)</span>}
+              <span style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 680 }}><Avatar nombre={s.nombre} c={s.color} s={26} />{s.nombre}</span>
+              {tiene > 0 && <span style={{ display: "block", fontSize: 12, color: "var(--amber)", fontWeight: 640, marginTop: 2 }}>Tiene {money(tiene)} del evento</span>}
+              {pago > 0 && <span style={{ display: "block", fontSize: 12, color: "var(--blue)", fontWeight: 640, marginTop: 2 }}>Ha adelantado {money(pago)} de su bolsillo</span>}
+              {cambio[s.nombre.trim().toLowerCase()] > 0 && <span style={{ display: "block", fontSize: 12, color: "#3b82f6", fontWeight: 640, marginTop: 2 }}>Hay que devolverle {money(cambio[s.nombre.trim().toLowerCase()])} de cambio</span>}
+              {tpv[s.nombre.trim().toLowerCase()] > 0 && <span style={{ display: "block", fontSize: 12, color: "var(--amber)", fontWeight: 640, marginTop: 2 }}>Debe {money(tpv[s.nombre.trim().toLowerCase()])} del TPV (señales y ventas sin ticket)</span>}
             </span>
             {on && <span style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
-              <input inputMode="decimal" value={rep[s.id]} onChange={e => setRep(r => ({ ...r, [s.id]: e.target.value.replace(/[^\d.,]/g, "").slice(0, 7) }))} style={{ ...C.input, width: 82, textAlign: "right", fontWeight: 900, fontSize: 16, padding: "8px 10px" }} aria-label={`Porcentaje de ${s.nombre}`} />
+              <input inputMode="decimal" value={rep[s.id]} onChange={e => setRep(r => ({ ...r, [s.id]: e.target.value.replace(/[^\d.,]/g, "").slice(0, 7) }))} style={{ ...C.input, width: 82, textAlign: "right", fontWeight: 740, fontSize: 16, padding: "8px 10px" }} aria-label={`Porcentaje de ${s.nombre}`} />
               <b style={{ color: "var(--muted)" }}>%</b></span>}
           </div>); })}
         {activos.length > 0 && (
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap", marginTop: 12 }}>
-            <span style={{ fontWeight: 900, color: participan.length === 0 ? "var(--muted)" : Math.abs(suma - 100) < 0.01 ? "var(--green)" : "var(--amber)" }}>
+            <span style={{ fontWeight: 740, color: participan.length === 0 ? "var(--muted)" : Math.abs(suma - 100) < 0.01 ? "var(--green)" : "var(--amber)" }}>
               {participan.length === 0 ? "Nadie marcado" : Math.abs(suma - 100) < 0.01 ? <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><Icon n="check" s={16} w={2.6} />Suma 100 %</span> : <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><Icon n="alert" s={16} />Suma {String(suma).replace(".", ",")} % (debe ser 100 %)</span>}
             </span>
             <button onClick={guardarReparto} disabled={busy || !cambiado || (participan.length > 0 && Math.abs(suma - 100) >= 0.01)} style={{ ...C.primary, opacity: busy || !cambiado || (participan.length > 0 && Math.abs(suma - 100) >= 0.01) ? .45 : 1 }}>Guardar reparto</button>

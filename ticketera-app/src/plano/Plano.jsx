@@ -123,7 +123,7 @@ export function Plano({ plano: p0, mesas = {}, modo = "ver", vista = "2d", tema:
     </div>
       {zoomInicial !== false && <div style={{ position: "absolute", right: 0, bottom: 0, display: "flex", justifyContent: "flex-end", gap: 6, padding: 8, pointerEvents: "none" }}>
         {[["−", () => setZoom(z => Math.max(0.6, +(z - 0.25).toFixed(2)))], ["+", () => setZoom(z => Math.min(4, +(z + 0.25).toFixed(2)))], ["⤢", () => setZoom(1)]].map(([t, f]) =>
-          <button key={t} type="button" onClick={f} aria-label={t === "+" ? "Acercar" : t === "−" ? "Alejar" : "Ver entero"} style={{ pointerEvents: "auto", width: 44, height: 44, borderRadius: 12, border: `1px solid ${tema.pared}`, background: "rgba(20,22,29,.85)", color: tema.texto, fontSize: 18, fontWeight: 800, cursor: "pointer", backdropFilter: "blur(6px)" }}>{t}</button>)}
+          <button key={t} type="button" onClick={f} aria-label={t === "+" ? "Acercar" : t === "−" ? "Alejar" : "Ver entero"} style={{ pointerEvents: "auto", width: 44, height: 44, borderRadius: 12, border: `1px solid ${tema.pared}`, background: "var(--solido)", color: tema.texto, fontSize: 18, fontWeight: 680, cursor: "pointer", backdropFilter: "blur(6px)" }}>{t}</button>)}
       </div>}
     </div>
   );

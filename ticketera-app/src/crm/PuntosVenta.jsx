@@ -58,7 +58,7 @@ export function PuntosVenta({ ev, flash }) {
   if (puntos === null) return <div style={{ color: "var(--muted)", padding: 20 }}>Cargando…</div>;
   if (puntos === false) return <div style={C.empty}>No se han podido cargar los puntos de venta.</div>;
   const conLotes = puntos.filter(p => porPunto.has(p.id));
-  const dato = (t, v, c) => <div style={{ minWidth: 0 }}><div style={C.label}>{t}</div><div style={{ fontWeight: 800, fontSize: isMobile ? 18 : 22, color: c || "var(--text)", fontVariantNumeric: "tabular-nums" }}>{v}</div></div>;
+  const dato = (t, v, c) => <div style={{ minWidth: 0 }}><div style={C.label}>{t}</div><div style={{ fontWeight: 680, fontSize: isMobile ? 18 : 22, color: c || "var(--text)", fontVariantNumeric: "tabular-nums" }}>{v}</div></div>;
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
@@ -90,28 +90,28 @@ export function PuntosVenta({ ev, flash }) {
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <Tile n="building" s={36} />
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontWeight: 800, fontSize: 16, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.nombre}</div>
+              <div style={{ fontWeight: 680, fontSize: 16, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.nombre}</div>
               <div style={{ fontSize: 12.5, color: "var(--muted)" }}>{a.entregadas} entregadas · {a.vendidas} vendidas{a.sinLiquidar ? ` · ${a.sinLiquidar} sin liquidar` : ""}{a.registradas ? ` · ${a.registradas} registradas ahora` : ""}</div>
             </div>
             <div style={{ textAlign: "right", flexShrink: 0 }}>
               <div style={C.label}>Te debe</div>
-              <div style={{ fontWeight: 800, color: a.pendiente > 0 ? "var(--amber)" : "var(--green)" }}>{money(a.pendiente)}</div>
+              <div style={{ fontWeight: 680, color: a.pendiente > 0 ? "var(--amber)" : "var(--green)" }}>{money(a.pendiente)}</div>
             </div>
           </div>
           <div style={{ marginTop: 10 }}>
             {a.lotes.map(l => { const r = resumenLote(l); return (
               <button key={l.id} onClick={() => setLote(l)} style={{ ...C.listBtn, width: "100%", borderTop: "1px solid var(--line)", borderRadius: 0, padding: "10px 4px", minHeight: 52 }}>
                 <span style={{ flex: 1, minWidth: 0, textAlign: "left" }}>
-                  <span style={{ display: "block", fontWeight: 700 }}>Nº {l.desde}–{l.hasta} · {l.nombre}{l.modo === "qr" ? " · con QR" : ""}</span>
+                  <span style={{ display: "block", fontWeight: 640 }}>Nº {l.desde}–{l.hasta} · {l.nombre}{l.modo === "qr" ? " · con QR" : ""}</span>
                   <span style={{ display: "block", fontSize: 12.5, color: "var(--muted)" }}>{money(l.precio)} · comisión {comisionCorta(l.comision_tipo, l.comision_valor)} · {l.vendidas_modo ? `${r.vendidas} vendidas · ${money(r.aEntregar)} a entregar` : `sin liquidar${vivo.registradas[l.id] ? ` · ${vivo.registradas[l.id]} registradas` : ""}${r.devueltas ? ` · ${r.devueltas} devueltas` : ""}`}</span>
-                  {!l.vendidas_modo && l.devolver_hasta && new Date(l.devolver_hasta) < new Date() && <span style={{ display: "block", fontSize: 12.5, color: "var(--amber)", fontWeight: 700 }}>Ha pasado el plazo de devolución: liquida esta entrega</span>}
+                  {!l.vendidas_modo && l.devolver_hasta && new Date(l.devolver_hasta) < new Date() && <span style={{ display: "block", fontSize: 12.5, color: "var(--amber)", fontWeight: 640 }}>Ha pasado el plazo de devolución: liquida esta entrega</span>}
                 </span>
                 {l.vendidas_modo ? (r.pendiente > 0 ? <Badge c="var(--amber)">Debe {money(r.pendiente)}</Badge> : <Badge c="var(--green)">Pagado</Badge>) : <Badge>Liquidar</Badge>}
               </button>); })}
             {a.directa && (() => { const dd = a.directa; const debe = Math.max(0, Number(dd.total) - Number(dd.comision) - Number(dd.pagado)); return (
               <button onClick={() => setDirecta({ punto: p, dd })} style={{ ...C.listBtn, width: "100%", borderTop: "1px solid var(--line)", borderRadius: 0, padding: "10px 4px", minHeight: 52 }}>
                 <span style={{ flex: 1, minWidth: 0, textAlign: "left" }}>
-                  <span style={{ display: "block", fontWeight: 700 }}>Venta al móvil · {dd.entradas} entradas</span>
+                  <span style={{ display: "block", fontWeight: 640 }}>Venta al móvil · {dd.entradas} entradas</span>
                   <span style={{ display: "block", fontSize: 12.5, color: "var(--muted)" }}>{money(dd.total)} cobrado en efectivo · comisión {money(dd.comision)}</span>
                 </span>
                 {debe > 0 ? <Badge c="var(--amber)">Debe {money(debe)}</Badge> : <Badge c="var(--green)">Pagado</Badge>}
@@ -121,12 +121,12 @@ export function PuntosVenta({ ev, flash }) {
         </section>); })}
 
       <section style={{ ...C.panel, padding: isMobile ? 14 : 18 }}>
-        <div style={{ fontWeight: 800, marginBottom: 6 }}>Todos tus puntos de venta ({puntos.length})</div>
+        <div style={{ fontWeight: 680, marginBottom: 6 }}>Todos tus puntos de venta ({puntos.length})</div>
         {puntos.length === 0 && <div style={{ color: "var(--muted)", fontSize: 14 }}>Crea el primero con «Punto de venta». Sirve para todos tus eventos.</div>}
         {puntos.map(p => (
           <button key={p.id} onClick={() => setPunto(p)} style={{ ...C.listBtn, width: "100%", borderTop: "1px solid var(--line)", borderRadius: 0, padding: "10px 4px", minHeight: 48, opacity: p.activo ? 1 : .55 }}>
             <span style={{ flex: 1, minWidth: 0, textAlign: "left" }}>
-              <span style={{ display: "block", fontWeight: 700 }}>{p.nombre}{!p.activo ? " · inactivo" : ""}</span>
+              <span style={{ display: "block", fontWeight: 640 }}>{p.nombre}{!p.activo ? " · inactivo" : ""}</span>
               <span style={{ display: "block", fontSize: 12.5, color: "var(--muted)" }}>{[p.contacto, p.telefono].filter(Boolean).join(" · ") || "Sin contacto"} · comisión {comisionCorta(p.comision_tipo, p.comision_valor)}</span>
             </span>
             <Icon n="edit" s={16} c="var(--muted)" />
@@ -176,7 +176,7 @@ function CobroDirectas({ ev, punto, dd, flash, onClose, onCambio }) {
     if (error) return flash(errorTxt(error), "warn");
     flash("Guardado"); onCambio();
   };
-  const fila2 = (t, v, c, fuerte) => <div style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "4px 0", fontWeight: fuerte ? 800 : 600, color: c || (fuerte ? "var(--text)" : "var(--muted)") }}><span>{t}</span><span style={{ fontVariantNumeric: "tabular-nums" }}>{v}</span></div>;
+  const fila2 = (t, v, c, fuerte) => <div style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "4px 0", fontWeight: fuerte ? 680 : 600, color: c || (fuerte ? "var(--text)" : "var(--muted)") }}><span>{t}</span><span style={{ fontVariantNumeric: "tabular-nums" }}>{v}</span></div>;
   const pend = Math.max(0, aDar - parseImporte(pagado));
   return (
     <Sheet title={`${punto.nombre} · venta al móvil`} onClose={onClose} footer={<button onClick={guardar} disabled={busy} style={{ ...C.btnPrimary, width: "100%", minHeight: 52 }}>{busy ? "Guardando…" : "Guardar"}</button>}>
@@ -205,7 +205,7 @@ function Comision({ tipo, valor, onTipo, onValor }) {
       <Seg full valor={tipo} onChange={onTipo} opciones={[{ k: "fija", t: "€ por entrada" }, { k: "pct", t: "% del total" }]} />
       <div style={{ position: "relative" }}>
         <input inputMode="decimal" value={valor} onChange={e => onValor(e.target.value.replace(/[^\d,.]/g, ""))} style={{ ...C.input, paddingRight: 34 }} />
-        <span style={{ position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)", color: "var(--muted)", fontWeight: 700 }}>{tipo === "pct" ? "%" : "€"}</span>
+        <span style={{ position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)", color: "var(--muted)", fontWeight: 640 }}>{tipo === "pct" ? "%" : "€"}</span>
       </div>
     </div>
   );
@@ -388,7 +388,7 @@ function Liquidacion({ onImprenta, ev, lote, registradas = 0, punto, lotes, flas
     } catch (e) { flash(e?.message || "No se ha podido crear el PDF", "warn"); }
     setBusy("");
   };
-  const fila2 = (t, v, c, fuerte) => <div style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "4px 0", fontWeight: fuerte ? 800 : 600, color: c || (fuerte ? "var(--text)" : "var(--muted)") }}><span>{t}</span><span style={{ fontVariantNumeric: "tabular-nums" }}>{v}</span></div>;
+  const fila2 = (t, v, c, fuerte) => <div style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "4px 0", fontWeight: fuerte ? 680 : 600, color: c || (fuerte ? "var(--text)" : "var(--muted)") }}><span>{t}</span><span style={{ fontVariantNumeric: "tabular-nums" }}>{v}</span></div>;
   return (
     <Sheet title={`${punto.nombre || "Punto de venta"} · nº ${lote.desde}–${lote.hasta}`} onClose={onClose} footer={
       <div style={{ display: "flex", gap: 8 }}>
@@ -446,7 +446,7 @@ function Liquidacion({ onImprenta, ev, lote, registradas = 0, punto, lotes, flas
         {anular === null && <button onClick={() => setAnular("preguntar")} disabled={!!busy} style={{ ...C.btnGhost, color: "var(--red)", borderColor: "var(--red)", minHeight: 44, marginTop: 8, display: "flex" }}>Anular las no registradas</button>}
         {anular === "preguntar" && <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}><button onClick={() => anularNoRegistradas(false)} disabled={!!busy} style={{ ...C.btnGhost, color: "var(--red)", borderColor: "var(--red)", minHeight: 44 }}>{busy === "anular" ? "Anulando…" : `Sí, anular ${Math.max(0, lote.hasta - lote.desde + 1 - registradas - r.devueltas)}`}</button><button onClick={() => setAnular(null)} style={{ ...C.btnGhost, minHeight: 44 }}>No</button></div>}
         {anular && anular.sinNumero && <div style={{ marginTop: 8 }}>
-          <div style={{ color: "var(--amber)", fontWeight: 700 }}>El punto registró {anular.sinNumero} con «+1» (sin escanear): no sabemos qué números son. Si anulas, alguna de esas personas podría quedarse fuera. Mejor pídele que las escanee.</div>
+          <div style={{ color: "var(--amber)", fontWeight: 640 }}>El punto registró {anular.sinNumero} con «+1» (sin escanear): no sabemos qué números son. Si anulas, alguna de esas personas podría quedarse fuera. Mejor pídele que las escanee.</div>
           <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}><button onClick={() => anularNoRegistradas(true)} disabled={!!busy} style={{ ...C.btnGhost, color: "var(--red)", borderColor: "var(--red)", minHeight: 44 }}>Anular igualmente</button><button onClick={() => setAnular(null)} style={{ ...C.btnGhost, minHeight: 44 }}>No</button></div>
         </div>}
       </div>}

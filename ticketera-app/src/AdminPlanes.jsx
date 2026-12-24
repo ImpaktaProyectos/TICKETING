@@ -14,13 +14,13 @@ import { CATALOGO, GRUPOS, LIMITES, planAFormulario, formularioAPlan, resumenPla
 import { TarjetaPlan } from "./Suscripcion";
 
 const K = {
-  btn: { minHeight: 44, padding: "0 14px", borderRadius: 12, border: "1px solid var(--line)", background: "var(--surface2)", color: "var(--text)", fontWeight: 800, fontSize: 14, cursor: "pointer" },
-  prim: { minHeight: 50, padding: "0 16px", borderRadius: 14, border: "none", background: "var(--accent)", color: "#fff", fontWeight: 900, fontSize: 15.5, cursor: "pointer" },
+  btn: { minHeight: 44, padding: "0 14px", borderRadius: 12, border: "1px solid var(--line)", background: "var(--surface2)", color: "var(--text)", fontWeight: 680, fontSize: 14, cursor: "pointer" },
+  prim: { minHeight: 50, padding: "0 16px", borderRadius: 14, border: "none", background: "var(--accent)", color: "#fff", fontWeight: 740, fontSize: 15.5, cursor: "pointer" },
   card: { background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 16, padding: 14, boxSizing: "border-box" },
   input: { width: "100%", boxSizing: "border-box", minHeight: 46, padding: "0 12px", borderRadius: 12, border: "1px solid var(--line)", background: "var(--surface2)", color: "var(--text)", fontSize: 16, font: "inherit" },
-  lbl: { display: "block", fontSize: 12, fontWeight: 800, color: "var(--muted)", textTransform: "uppercase", letterSpacing: .7, margin: "14px 0 6px" },
-  badge: (c) => ({ display: "inline-block", fontSize: 11.5, fontWeight: 900, color: c, border: `1px solid ${c}`, borderRadius: 999, padding: "2px 8px", whiteSpace: "nowrap" }),
-  seccion: { fontWeight: 900, fontSize: 15.5, margin: "18px 0 4px" },
+  lbl: { display: "block", fontSize: 12, fontWeight: 680, color: "var(--muted)", margin: "14px 0 6px" },
+  badge: (c) => ({ display: "inline-block", fontSize: 11.5, fontWeight: 740, color: c, border: `1px solid ${c}`, borderRadius: 999, padding: "2px 8px", whiteSpace: "nowrap" }),
+  seccion: { fontWeight: 740, fontSize: 15.5, margin: "18px 0 4px" },
 };
 const MOTIVOS = { sin_pasarela: "Stripe no está conectado: falta la clave secreta en Supabase.", permiso: "No tienes permiso.", sesion: "Vuelve a entrar.", plan: "Plan no válido." };
 async function rpc(nombre, args) { const { data, error } = await supabase.rpc(nombre, args); if (error) throw new Error(String(error.message || "").replace(/^TIXFAST: /, "") || "No se ha podido completar"); return data; }
@@ -59,7 +59,7 @@ export function Planes({ avisar }) {
   return (<div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12 }}>
     <div style={{ ...K.card, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
       <div style={{ flex: "1 1 220px" }}>
-        <div style={{ fontWeight: 900, fontSize: 16 }}>Planes de suscripción</div>
+        <div style={{ fontWeight: 740, fontSize: 16 }}>Planes de suscripción</div>
         <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 2 }}>Lo que incluye cada plan se aplica al momento a sus cuentas. El precio nuevo solo cuenta para las altas nuevas.</div>
       </div>
       <span style={K.badge(stripe?.conectado ? (stripe.modo === "real" ? "var(--green)" : "var(--amber)") : "var(--red)")}>
@@ -73,7 +73,7 @@ export function Planes({ avisar }) {
     {venta.map((p, i) => <TarjetaAdmin key={p.id} p={p} stripe={stripe} busy={busy} onEditar={() => setEditando(p)} onDuplicar={() => duplicar(p)} onArchivar={() => archivar(p)} onStripe={() => aStripe(p)}
       onSubir={i > 0 ? () => mover(p, -1) : null} onBajar={i < venta.length - 1 ? () => mover(p, 1) : null} />)}
 
-    <div style={{ fontWeight: 900, fontSize: 14, color: "var(--muted)", marginTop: 6, textTransform: "uppercase", letterSpacing: .7 }}>Planes del sistema</div>
+    <div style={{ fontWeight: 740, fontSize: 14, color: "var(--muted)", marginTop: 6 }}>Planes del sistema</div>
     {sistema.map(p => <TarjetaAdmin key={p.id} p={p} stripe={stripe} busy={busy} onEditar={p.id === "fundador" ? null : () => setEditando(p)} />)}
 
     {archivados.length > 0 && <button onClick={() => setVerArchivados(!verArchivados)} style={K.btn}>{verArchivados ? "Ocultar" : "Ver"} archivados ({archivados.length})</button>}
@@ -106,7 +106,7 @@ function TarjetaAdmin({ p, stripe, busy, onEditar, onDuplicar, onArchivar, onStr
       </div>}
     </div>
     {p.id !== "fundador" && <div style={{ fontSize: 13, marginTop: 8, lineHeight: 1.5 }}>
-      <span style={{ color: "var(--green)", fontWeight: 800 }}>✓</span> {r.incluye.length ? r.incluye.join(" · ") : "Nada (solo la ticketera)"}
+      <span style={{ color: "var(--green)", fontWeight: 680 }}>✓</span> {r.incluye.length ? r.incluye.join(" · ") : "Nada (solo la ticketera)"}
       {r.limites.length > 0 && <div style={{ color: "var(--muted)" }}>Hasta {r.limites.join(" · ")}</div>}
     </div>}
     {!p.sistema && <div style={{ fontSize: 12.5, marginTop: 6, color: pendiente ? "var(--amber)" : "var(--muted)" }}>
@@ -132,11 +132,11 @@ function Comparativa({ planes }) {
       <span>Comparar planes</span><span aria-hidden="true">{abierta ? "▴" : "▾"}</span></button>
     {abierta && <div data-scroll style={{ overflowX: "auto", marginTop: 8, WebkitOverflowScrolling: "touch" }}>
       <table style={{ borderCollapse: "collapse", minWidth: "100%" }}>
-        <thead><tr><th style={{ ...celda, textAlign: "left", position: "sticky", left: 0, background: "var(--surface)" }}></th>{planes.map(p => <th key={p.id} style={{ ...celda, fontWeight: 900 }}>{p.nombre}<div style={{ fontWeight: 600, color: "var(--muted)", fontSize: 12 }}>{p.precio_mes > 0 ? eurosTxt(p.precio_mes) : "Gratis"}</div></th>)}</tr></thead>
+        <thead><tr><th style={{ ...celda, textAlign: "left", position: "sticky", left: 0, background: "var(--solido)" }}></th>{planes.map(p => <th key={p.id} style={{ ...celda, fontWeight: 740 }}>{p.nombre}<div style={{ fontWeight: 600, color: "var(--muted)", fontSize: 12 }}>{p.precio_mes > 0 ? eurosTxt(p.precio_mes) : "Gratis"}</div></th>)}</tr></thead>
         <tbody>
-          {Object.entries(CATALOGO).map(([f, d]) => <tr key={f}><td style={{ ...celda, textAlign: "left", position: "sticky", left: 0, background: "var(--surface)", fontWeight: 700 }}>{d.corto}</td>
-            {planes.map(p => <td key={p.id} style={{ ...celda, color: incluye(p, f) ? "var(--green)" : "var(--muted)", fontWeight: 900 }}>{incluye(p, f) ? "✓" : "—"}</td>)}</tr>)}
-          {Object.entries(LIMITES).map(([k, d]) => <tr key={k}><td style={{ ...celda, textAlign: "left", position: "sticky", left: 0, background: "var(--surface)", fontWeight: 700 }}>{d.t}</td>
+          {Object.entries(CATALOGO).map(([f, d]) => <tr key={f}><td style={{ ...celda, textAlign: "left", position: "sticky", left: 0, background: "var(--solido)", fontWeight: 640 }}>{d.corto}</td>
+            {planes.map(p => <td key={p.id} style={{ ...celda, color: incluye(p, f) ? "var(--green)" : "var(--muted)", fontWeight: 740 }}>{incluye(p, f) ? "✓" : "—"}</td>)}</tr>)}
+          {Object.entries(LIMITES).map(([k, d]) => <tr key={k}><td style={{ ...celda, textAlign: "left", position: "sticky", left: 0, background: "var(--solido)", fontWeight: 640 }}>{d.t}</td>
             {planes.map(p => <td key={p.id} style={celda}>{limitePlan(p, k) ?? "∞"}</td>)}</tr>)}
         </tbody>
       </table>
@@ -185,7 +185,7 @@ function Editor({ plan, stripe, avisar, onCerrar }) {
       <div role="dialog" aria-modal="true" aria-label={titulo} onClick={e => e.stopPropagation()}
         style={{ width: "100%", maxWidth: 680, maxHeight: "94dvh", display: "flex", flexDirection: "column", background: "var(--surface)", border: "1px solid var(--line)", borderRadius: "22px 22px 0 0", boxSizing: "border-box" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "14px 16px 10px", borderBottom: "1px solid var(--line)" }}>
-          <div style={{ flex: 1, minWidth: 0, fontWeight: 900, fontSize: 18, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{titulo}</div>
+          <div style={{ flex: 1, minWidth: 0, fontWeight: 740, fontSize: 18, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{titulo}</div>
           <button onClick={() => onCerrar(false)} disabled={busy} style={K.btn} aria-label="Cerrar">✕</button>
         </div>
         <div data-scroll style={{ flex: 1, overflow: "auto", overscrollBehavior: "contain", padding: "4px 16px 16px" }}>
@@ -198,7 +198,7 @@ function Editor({ plan, stripe, avisar, onCerrar }) {
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10 }}>
               <div><label style={K.lbl} htmlFor="pl-precio">Precio al mes (IVA incl.)</label>
                 <div style={{ position: "relative" }}><input id="pl-precio" value={f.precio} inputMode="decimal" placeholder="Sin precio" onChange={e => set("precio", e.target.value.replace(/[^\d.,]/g, "").slice(0, 9))} style={{ ...K.input, paddingRight: 30 }} />
-                  <span aria-hidden="true" style={{ position: "absolute", right: 12, top: 13, color: "var(--muted)", fontWeight: 800 }}>€</span></div></div>
+                  <span aria-hidden="true" style={{ position: "absolute", right: 12, top: 13, color: "var(--muted)", fontWeight: 680 }}>€</span></div></div>
               <div><label style={K.lbl} htmlFor="pl-dias">Días de prueba gratis</label>
                 <input id="pl-dias" value={f.dias_prueba} inputMode="numeric" onChange={e => set("dias_prueba", e.target.value.replace(/\D/g, "").slice(0, 2))} style={K.input} /></div>
             </div>
@@ -231,7 +231,7 @@ function Editor({ plan, stripe, avisar, onCerrar }) {
           </>}
         </div>
         <div style={{ borderTop: "1px solid var(--line)", padding: "10px 16px calc(12px + env(safe-area-inset-bottom))", background: "var(--surface)" }}>
-          {errores.length > 0 && <div role="alert" style={{ color: "var(--red)", fontSize: 13.5, fontWeight: 700, marginBottom: 8 }}>{errores.map((x, i) => <div key={i}>{x}</div>)}</div>}
+          {errores.length > 0 && <div role="alert" style={{ color: "var(--red)", fontSize: 13.5, fontWeight: 640, marginBottom: 8 }}>{errores.map((x, i) => <div key={i}>{x}</div>)}</div>}
           <button onClick={guardar} disabled={busy} style={{ ...K.prim, width: "100%", opacity: busy ? .5 : 1 }}>{busy ? "Guardando…" : nuevo ? "Crear plan" : "Guardar cambios"}</button>
         </div>
       </div>
@@ -242,7 +242,7 @@ function Editor({ plan, stripe, avisar, onCerrar }) {
 function Interruptor({ on, onClick, t, d, disabled }) {
   return (<button type="button" role="switch" aria-checked={on} disabled={disabled} onClick={onClick}
     style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", minHeight: 52, padding: "8px 12px", borderRadius: 12, border: `1px solid ${on ? "var(--accent)" : "var(--line)"}`, background: "var(--surface2)", color: "var(--text)", cursor: disabled ? "not-allowed" : "pointer", textAlign: "left", opacity: disabled ? .5 : 1, font: "inherit" }}>
-    <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", fontWeight: 800, fontSize: 14.5 }}>{t}</span>{d && <span style={{ display: "block", fontSize: 12.5, color: "var(--muted)" }}>{d}</span>}</span>
+    <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", fontWeight: 680, fontSize: 14.5 }}>{t}</span>{d && <span style={{ display: "block", fontSize: 12.5, color: "var(--muted)" }}>{d}</span>}</span>
     <span aria-hidden="true" style={{ width: 44, height: 26, borderRadius: 26, flexShrink: 0, position: "relative", background: on ? "var(--green)" : "var(--line)", transition: "background .15s" }}>
       <span style={{ position: "absolute", top: 3, left: on ? 21 : 3, width: 20, height: 20, borderRadius: 20, background: "#fff", transition: "left .15s" }} /></span>
   </button>);
@@ -253,7 +253,7 @@ function Limite({ d, valor, onChange }) {
   const n = sin ? null : Number(valor);
   const paso = (x) => onChange(Math.max(d.min, (Number.isFinite(n) ? n : d.min) + x));
   return (<div style={{ border: "1px solid var(--line)", borderRadius: 12, padding: 10, background: "var(--surface2)" }}>
-    <div style={{ fontWeight: 800, fontSize: 14.5 }}>{d.t}</div>
+    <div style={{ fontWeight: 680, fontSize: 14.5 }}>{d.t}</div>
     <div style={{ fontSize: 12.5, color: "var(--muted)" }}>{d.d}</div>
     <div style={{ display: "flex", gap: 6, marginTop: 8, alignItems: "center", flexWrap: "wrap" }}>
       <button type="button" onClick={() => onChange(sin ? Math.max(d.min, 1) : null)} aria-pressed={sin}

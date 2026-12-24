@@ -35,7 +35,7 @@ export function Dashboard({ ev, events, sales, gastosCaja, ajustes, onSelectEven
       .sort((a, b) => String(b.ev.date || "").localeCompare(String(a.ev.date || "")));
   }, [cuenta, events, sales, gastosCaja, ajustes]);
 
-  if (error) return <div style={{ ...C.panel, color: "var(--amber)", fontWeight: 700 }}><Icon n="alert" s={16} c="currentColor" style={{ verticalAlign: "-3px", marginRight: 6 }} />No se han podido cargar los datos del dashboard. Revisa la conexión.</div>;
+  if (error) return <div style={{ ...C.panel, color: "var(--amber)", fontWeight: 640 }}><Icon n="alert" s={16} c="currentColor" style={{ verticalAlign: "-3px", marginRight: 6 }} />No se han podido cargar los datos del dashboard. Revisa la conexión.</div>;
   if (!cuenta) return <div style={{ color: "var(--muted)", padding: 30, textAlign: "center" }}>Calculando…</div>;
 
   const R = resumenes.find(r => r.ev.id === ev.id);
@@ -63,14 +63,14 @@ function ResumenGrande({ R, anterior, isMobile, onComparar, onQuitarComp }) {
   const frase = vacio ? "Aún no hay nada apuntado" : k === "pasado" ? (gana ? "Has ganado" : "Has perdido") : k === "curso" || k === "hoy" ? (gana ? "Vas ganando" : "Vas perdiendo") : gana ? "Con lo apuntado, ganas" : "Con lo apuntado, faltan";
   const Linea = ({ t, v, c }) => (
     <div>
-      <div style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 15, marginBottom: 5 }}><span style={{ color: "var(--muted)", fontWeight: 700 }}>{t}</span><b>{money(v)}</b></div>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 15, marginBottom: 5 }}><span style={{ color: "var(--muted)", fontWeight: 640 }}>{t}</span><b>{money(v)}</b></div>
       <div style={{ height: 14, borderRadius: 7, background: "var(--surface2)", overflow: "hidden" }}><div style={{ width: `${Math.max(0, v) / max * 100}%`, height: "100%", borderRadius: 7, background: c }} /></div>
     </div>);
   return (
     <section aria-label="Resultado del evento" style={{ ...C.hero, padding: isMobile ? 18 : 24, marginBottom: 14, display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: isMobile ? 18 : 32, alignItems: "center" }}>
       <div>
-        <div style={{ fontSize: 16, fontWeight: 700, color: "var(--muted)" }}>{frase}</div>
-        <div style={{ fontSize: isMobile ? 44 : 56, fontWeight: 900, letterSpacing: "-.03em", lineHeight: 1.1, marginTop: 2, color: vacio ? "var(--muted)" : gana ? "var(--green)" : "var(--red)", whiteSpace: "nowrap" }}>{money(Math.abs(b))}</div>
+        <div style={{ fontSize: 16, fontWeight: 640, color: "var(--muted)" }}>{frase}</div>
+        <div style={{ fontSize: isMobile ? 44 : 56, fontWeight: 740, letterSpacing: "-.03em", lineHeight: 1.1, marginTop: 2, color: vacio ? "var(--muted)" : gana ? "var(--green)" : "var(--red)", whiteSpace: "nowrap" }}>{money(Math.abs(b))}</div>
         {!vacio && <div style={{ fontSize: 13.5, color: "var(--muted)", marginTop: 6, lineHeight: 1.5 }}>
           {R.margen != null && gana && <>De cada 100 € que entran, te quedan <b style={{ color: "var(--text)" }}>{R.margen} €</b>. </>}Cuenta también lo pendiente de cobrar y de pagar.
         </div>}
@@ -126,7 +126,7 @@ function VistaEvento({ R, anterior, isMobile, ev, sales, online, onIr, onIrTPV, 
 
       <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 12, marginBottom: 12 }}>
         <div style={C.panel}>
-          <div style={{ fontWeight: 900, display: "flex", alignItems: "center", marginBottom: 10 }}><Icon n="wallet" s={17} c="var(--accent)" style={{ verticalAlign: "-3px", marginRight: 6 }} />De dónde viene el dinero</div>
+          <div style={{ fontWeight: 740, display: "flex", alignItems: "center", marginBottom: 10 }}><Icon n="wallet" s={17} c="var(--accent)" style={{ verticalAlign: "-3px", marginRight: 6 }} />De dónde viene el dinero</div>
           {grupos.length === 0 ? <div style={C.empty}>Sin ingresos todavía.</div> : (<>
             <div style={{ display: "flex", height: 18, borderRadius: 9, overflow: "hidden", marginBottom: 12, background: "var(--surface2)" }}>
               {grupos.map(g => <div key={g.k} title={`${g.t}: ${money(g.v)}`} style={{ width: `${g.v / R.ingresos * 100}%`, background: g.c }} />)}
@@ -136,7 +136,7 @@ function VistaEvento({ R, anterior, isMobile, ev, sales, online, onIr, onIrTPV, 
         </div>
         <div style={C.panel}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10, marginBottom: 10 }}>
-            <div style={{ fontWeight: 900, display: "flex", alignItems: "center", gap: 8 }}><Icon n="receipt" s={17} c="var(--accent)" />En qué se va</div>
+            <div style={{ fontWeight: 740, display: "flex", alignItems: "center", gap: 8 }}><Icon n="receipt" s={17} c="var(--accent)" />En qué se va</div>
             <div style={{ fontSize: 12, color: "var(--muted)" }}>▏ marca = previsto</div>
           </div>
           {cats.length === 0 ? <div style={C.empty}>Sin gastos todavía.</div> : cats.map(([k, v]) => (
@@ -151,21 +151,21 @@ function VistaEvento({ R, anterior, isMobile, ev, sales, online, onIr, onIrTPV, 
         </div>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "2fr 1fr", gap: 12 }}>
+      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "minmax(0, 1fr)" : "minmax(0, 2fr) minmax(0, 1fr)", gap: 12 }}>
         <div style={C.panel}>
-          <div style={{ fontWeight: 900, marginBottom: 10, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}><Icon n="clock" s={17} c="var(--accent)" />Ventas del TPV por hora {pico != null && <span style={{ color: "var(--muted)", fontWeight: 600, fontSize: 12.5 }}>· pico a las {String(pico).padStart(2, "0")}:00</span>}</div>
+          <div style={{ fontWeight: 740, marginBottom: 10, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}><Icon n="clock" s={17} c="var(--accent)" />Ventas del TPV por hora {pico != null && <span style={{ color: "var(--muted)", fontWeight: 600, fontSize: 12.5 }}>· pico a las {String(pico).padStart(2, "0")}:00</span>}</div>
           {horas.length === 0 ? <div style={C.empty}>Sin ventas en el TPV.</div> : (
             <div style={{ display: "flex", alignItems: "flex-end", gap: 4, height: 120 }}>
-              {horas.map(h => <div key={h} style={{ flex: 1, textAlign: "center", minWidth: 0, display: "flex", flexDirection: "column", alignItems: "center" }} title={`${h}:00 · ${R.horas[h] || 0} tickets`}>
-                <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 2, minHeight: 15 }}>{R.horas[h] || ""}</div>
+              {horas.map((h, i) => <div key={h} style={{ flex: 1, textAlign: "center", minWidth: 0, display: "flex", flexDirection: "column", alignItems: "center" }} title={`${h}:00 · ${R.horas[h] || 0} tickets`}>
+                <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 2, minHeight: 15, ...(horas.length > 10 && isMobile ? { fontSize: 11, letterSpacing: "-.04em" } : {}) }}>{R.horas[h] || ""}</div>
                 <div style={{ width: "100%", maxWidth: 28, height: R.horas[h] ? Math.max(4, R.horas[h] / maxH * 86) : 2, background: !R.horas[h] ? "var(--line)" : h === pico ? "var(--accent)" : "rgba(255,90,60,.35)", borderRadius: 4 }} />
-                <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 3 }}>{h}h</div>
+                <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 3, whiteSpace: "nowrap", visibility: horas.length > 10 && isMobile && i % 3 ? "hidden" : "visible" }}>{h}h</div>
               </div>)}
             </div>
           )}
         </div>
         <div style={C.panel}>
-          <div style={{ fontWeight: 900, display: "flex", alignItems: "center", marginBottom: 10 }}><Icon n="scale" s={17} c="var(--accent)" style={{ verticalAlign: "-3px", marginRight: 6 }} />Presupuesto</div>
+          <div style={{ fontWeight: 740, display: "flex", alignItems: "center", marginBottom: 10 }}><Icon n="scale" s={17} c="var(--accent)" style={{ verticalAlign: "-3px", marginRight: 6 }} />Presupuesto</div>
           <Fila l="Previsto" v={money(R.G.previsto)} />
           <Fila l="Gastado real" v={money(R.G.real)} />
           <Fila l="Pendiente de pagar" v={money(R.G.pendiente)} c={R.G.pendiente ? "var(--amber)" : undefined} />
@@ -223,18 +223,18 @@ function VistaTodos({ resumenes, periodo, setPeriodo, isMobile, onAbrir }) {
 
       <div style={{ ...C.panel, marginBottom: 14 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10, flexWrap: "wrap", marginBottom: 6 }}>
-          <div style={{ fontWeight: 900, display: "flex", alignItems: "center" }}><Icon n="trend" s={17} c="var(--accent)" style={{ verticalAlign: "-3px", marginRight: 6 }} />Por mes</div>
+          <div style={{ fontWeight: 740, display: "flex", alignItems: "center" }}><Icon n="trend" s={17} c="var(--accent)" style={{ verticalAlign: "-3px", marginRight: 6 }} />Por mes</div>
           <div style={{ display: "flex", gap: 12, fontSize: 12, color: "var(--muted)" }}><Ley c="var(--accent)" t="Ingresos" /><Ley c="#5b6275" t="Gastos" /><Ley c="var(--green)" t="Resultado" linea /></div>
         </div>
         {meses.length === 0 ? <div style={C.empty}>No hay eventos con fecha en este periodo.</div> : <GraficoMeses meses={meses} porMes={porMes} isMobile={isMobile} />}
       </div>
 
       <div style={C.panel}>
-        <div style={{ fontWeight: 900, marginBottom: 6, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}><Icon n="award" s={17} c="var(--accent)" />Ranking de eventos <span style={{ color: "var(--muted)", fontWeight: 600, fontSize: 12.5 }}>· toca uno para verlo</span></div>
+        <div style={{ fontWeight: 740, marginBottom: 6, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}><Icon n="award" s={17} c="var(--accent)" />Ranking de eventos <span style={{ color: "var(--muted)", fontWeight: 600, fontSize: 12.5 }}>· toca uno para verlo</span></div>
         {ranking.length === 0 && <div style={C.empty}>Aún no hay eventos con ingresos o gastos en este periodo.</div>}
         {ranking.map((r, i) => (
           <button key={r.ev.id} onClick={() => onAbrir(r.ev.id)} style={{ ...C.ingRow, flexWrap: isMobile ? "wrap" : "nowrap" }}>
-            <span style={{ width: 28, fontWeight: 900, color: "var(--muted)", flexShrink: 0 }}>{i < 3 ? <span style={{ width: 24, height: 24, borderRadius: 8, display: "inline-grid", placeItems: "center", background: ["#ffb400", "#cbd5e1", "#d97706"][i], color: "#1a1206", fontSize: 13 }}>{i + 1}</span> : i + 1}</span>
+            <span style={{ width: 28, fontWeight: 740, color: "var(--muted)", flexShrink: 0 }}>{i < 3 ? <span style={{ width: 24, height: 24, borderRadius: 8, display: "inline-grid", placeItems: "center", background: ["#ffb400", "#cbd5e1", "#d97706"][i], color: "#1a1206", fontSize: 13 }}>{i + 1}</span> : i + 1}</span>
             <span style={{ flex: 1, minWidth: 140, textAlign: "left" }}><b style={{ display: "block" }}>{r.ev.name}</b><span style={{ fontSize: 12, color: "var(--muted)" }}>{r.ev.date ? fechaCorta(r.ev.date) + " " + r.ev.date.slice(0, 4) : "Sin fecha"}</span></span>
             <span style={{ display: "flex", gap: isMobile ? 10 : 18, fontSize: 13, textAlign: "right", flexShrink: 0 }}>
               <span><span style={{ display: "block", color: "var(--muted)", fontSize: 12 }}>Ingresos</span>{money(r.ingresos)}</span>
@@ -275,6 +275,6 @@ function GraficoMeses({ meses, porMes, isMobile }) {
   );
 }
 
-const Big = ({ l, v, c, sub }) => <div style={C.card}><div style={C.label}>{l}</div><div style={{ fontSize: 24, fontWeight: 900, color: c || "var(--text)", lineHeight: 1.1 }}>{v}</div>{sub && <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 4 }}>{sub}</div>}</div>;
+const Big = ({ l, v, c, sub }) => <div style={C.card}><div style={C.label}>{l}</div><div style={{ fontSize: 24, fontWeight: 740, color: c || "var(--text)", lineHeight: 1.1 }}>{v}</div>{sub && <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 4 }}>{sub}</div>}</div>;
 const Fila = ({ l, v, c }) => <div style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "7px 0", borderTop: "1px solid var(--line)", fontSize: 14 }}><span style={{ color: "var(--muted)" }}>{l}</span><b style={{ color: c || "var(--text)" }}>{v}</b></div>;
 const Ley = ({ c, t, linea }) => <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><span style={{ width: linea ? 14 : 10, height: linea ? 3 : 10, borderRadius: 2, background: c }} />{t}</span>;

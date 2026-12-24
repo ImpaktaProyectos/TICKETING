@@ -12,9 +12,9 @@ const horaExacta = (iso) => { try { return new Date(iso).toLocaleString("es-ES",
 const MOTIVO = { no_aqui: "No válido aquí", ya_canjeado: "Ya canjeado (copia)", falso: "Falso o de otro evento", anulado: "Anulado en caja", caducado: "Evento terminado", ilegible: "No es un ticket", prueba: "Ticket de prueba" };
 const K = {
   panel: { background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 16, padding: 14, boxSizing: "border-box", minWidth: 0 },
-  btn: { minHeight: 44, padding: "0 14px", borderRadius: 12, border: "1px solid var(--line)", background: "var(--surface2)", color: "var(--text)", fontWeight: 800, fontSize: 14, cursor: "pointer" },
+  btn: { minHeight: 44, padding: "0 14px", borderRadius: 12, border: "1px solid var(--line)", background: "var(--surface2)", color: "var(--text)", fontWeight: 680, fontSize: 14, cursor: "pointer" },
   tile: { background: "var(--surface2)", border: "1px solid var(--line)", borderRadius: 14, padding: 12, minWidth: 0 },
-  th: { textAlign: "right", fontSize: 11.5, color: "var(--muted)", fontWeight: 800, padding: "6px 4px", whiteSpace: "nowrap" },
+  th: { textAlign: "right", fontSize: 11.5, color: "var(--muted)", fontWeight: 680, padding: "6px 4px", whiteSpace: "nowrap" },
   td: { textAlign: "right", fontSize: 13.5, padding: "8px 4px", borderTop: "1px solid var(--line)", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" },
 };
 function descargar(nombre, texto) {
@@ -69,8 +69,8 @@ export default function InformePuestos({ ev, evSales }) {
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 8 }}>
         {[["Vendidas", totVend, "en tus cajas"], ["Entregadas en puestos", tot.unidades, `${totPend} pendientes de canjear`], ["Valor entregado", eur(tot.valor), "a precio de venta"],
           ["Tu comisión", eur(tot.comision), "lo que se queda la organización", "var(--green)"], ["A pagar a puestos", eur(tot.neto), (n => `${n} ${n === 1 ? "puesto" : "puestos"}`)(porPuesto.filter(g => g.unidades).length), "var(--accent)"]].map(([t, v, s, c]) =>
-          <div key={t} style={K.tile}><div style={{ fontSize: 11.5, color: "var(--muted)", fontWeight: 800, textTransform: "uppercase", letterSpacing: .5 }}>{t}</div>
-            <div style={{ fontSize: 22, fontWeight: 900, color: c || "var(--text)", marginTop: 2 }}>{v}</div><div style={{ fontSize: 12, color: "var(--muted)" }}>{s}</div></div>)}
+          <div key={t} style={K.tile}><div style={{ fontSize: 11.5, color: "var(--muted)", fontWeight: 680 }}>{t}</div>
+            <div style={{ fontSize: 22, fontWeight: 740, color: c || "var(--text)", marginTop: 2 }}>{v}</div><div style={{ fontSize: 12, color: "var(--muted)" }}>{s}</div></div>)}
       </div>
     </div>
 
@@ -79,7 +79,7 @@ export default function InformePuestos({ ev, evSales }) {
       <div data-scroll style={{ overflowX: "auto", marginTop: 6 }}>
         <table style={{ borderCollapse: "collapse", width: "100%" }}>
           <thead><tr><th style={{ ...K.th, textAlign: "left" }}>Producto</th><th style={K.th}>Vendidas</th><th style={K.th}>Canjeadas</th><th style={K.th}>Faltan</th></tr></thead>
-          <tbody>{filasProd.map(f => <tr key={f.k}><td style={{ ...K.td, textAlign: "left", fontWeight: 800, whiteSpace: "normal" }}>{f.nombre}</td><td style={K.td}>{f.vendidas}</td><td style={K.td}>{f.canjeadas}</td><td style={{ ...K.td, color: f.pendientes ? "var(--amber)" : "var(--muted)" }}>{f.pendientes}</td></tr>)}
+          <tbody>{filasProd.map(f => <tr key={f.k}><td style={{ ...K.td, textAlign: "left", fontWeight: 680, whiteSpace: "normal" }}>{f.nombre}</td><td style={K.td}>{f.vendidas}</td><td style={K.td}>{f.canjeadas}</td><td style={{ ...K.td, color: f.pendientes ? "var(--amber)" : "var(--muted)" }}>{f.pendientes}</td></tr>)}
             {!filasProd.length && <tr><td colSpan={4} style={{ ...K.td, textAlign: "left", color: "var(--muted)" }}>Aún no hay ventas.</td></tr>}</tbody>
         </table>
       </div>
@@ -91,7 +91,7 @@ export default function InformePuestos({ ev, evSales }) {
         <button onClick={() => setAbierto(ab ? null : p.id)} aria-expanded={ab} style={{ display: "flex", width: "100%", gap: 10, alignItems: "center", background: "transparent", border: 0, color: "var(--text)", cursor: "pointer", padding: 0, textAlign: "left", font: "inherit", minHeight: 44 }}>
           <span style={{ flex: 1, minWidth: 0 }}><b style={{ fontSize: 16 }}>{p.nombre}</b>{p.activo === false && <span style={{ fontSize: 12, color: "var(--muted)" }}> · desactivado</span>}
             <span style={{ display: "block", fontSize: 13, color: "var(--muted)" }}>{g.unidades} entregadas · valor {eur(g.valor)} · tu comisión {eur(g.comision)}</span></span>
-          <span style={{ textAlign: "right", flexShrink: 0 }}><span style={{ display: "block", fontSize: 11.5, color: "var(--muted)", fontWeight: 800 }}>A PAGAR</span><b style={{ fontSize: 18, color: "var(--accent)" }}>{eur(g.neto)}</b></span>
+          <span style={{ textAlign: "right", flexShrink: 0 }}><span style={{ display: "block", fontSize: 11.5, color: "var(--muted)", fontWeight: 680 }}>A PAGAR</span><b style={{ fontSize: 18, color: "var(--accent)" }}>{eur(g.neto)}</b></span>
         </button>
         {ab && <div style={{ marginTop: 10 }}>
           {g.lineas.map(l => <div key={l.consumicion} style={{ display: "flex", gap: 10, alignItems: "center", padding: "9px 0", borderTop: "1px solid var(--line)" }}>
@@ -122,7 +122,7 @@ function Registro({ puesto, ev, onCerrar }) {
     <div onClick={onCerrar} style={{ position: "fixed", inset: 0, zIndex: 170, background: "rgba(0,0,0,.6)", display: "grid", placeItems: "end center" }}>
       <div role="dialog" aria-modal="true" aria-label={`Registro de ${puesto.nombre}`} onClick={e => e.stopPropagation()} style={{ width: "100%", maxWidth: 620, maxHeight: "94dvh", display: "flex", flexDirection: "column", background: "var(--surface)", border: "1px solid var(--line)", borderRadius: "22px 22px 0 0", boxSizing: "border-box" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "14px 16px 10px", borderBottom: "1px solid var(--line)" }}>
-          <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 900, fontSize: 18 }}>Registro · {puesto.nombre}</div><div style={{ fontSize: 12.5, color: "var(--muted)" }}>Cada canje y cada rechazo, con su hora exacta</div></div>
+          <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 740, fontSize: 18 }}>Registro · {puesto.nombre}</div><div style={{ fontSize: 12.5, color: "var(--muted)" }}>Cada canje y cada rechazo, con su hora exacta</div></div>
           <button onClick={onCerrar} style={K.btn} aria-label="Cerrar">✕</button>
         </div>
         <div style={{ display: "flex", gap: 6, padding: "10px 16px 0" }}>
@@ -135,7 +135,7 @@ function Registro({ puesto, ev, onCerrar }) {
           {d && ver === "canjes" && (d.canjes.length ? d.canjes.map((c, i) => <div key={i} style={{ display: "flex", gap: 10, padding: "8px 0", borderBottom: "1px solid var(--line)", fontSize: 14 }}>
             <span style={{ color: "var(--muted)", fontVariantNumeric: "tabular-nums", flexShrink: 0 }}>{horaExacta(c.t)}</span>
             <span style={{ flex: 1, minWidth: 0 }}><b>{String(c.nombre || "").trim()}</b>{c.unidades > 1 ? ` ×${c.unidades}` : ""}<span style={{ display: "block", fontSize: 12, color: "var(--muted)" }}>{c.caja ? `vendido en ${c.caja}` : ""}{c.dispositivo ? ` · ${c.dispositivo}` : ""}</span></span>
-            <span style={{ fontWeight: 800, flexShrink: 0 }}>{eur(Number(c.valor) * c.unidades - Number(c.comision))}</span></div>)
+            <span style={{ fontWeight: 680, flexShrink: 0 }}>{eur(Number(c.valor) * c.unidades - Number(c.comision))}</span></div>)
             : <div style={{ color: "var(--muted)" }}>Aún no ha canjeado nada.</div>)}
           {d && ver === "rechazos" && (d.rechazos.length ? d.rechazos.map((r, i) => <div key={i} style={{ display: "flex", gap: 10, padding: "8px 0", borderBottom: "1px solid var(--line)", fontSize: 14 }}>
             <span style={{ color: "var(--muted)", fontVariantNumeric: "tabular-nums", flexShrink: 0 }}>{horaExacta(r.t)}</span>

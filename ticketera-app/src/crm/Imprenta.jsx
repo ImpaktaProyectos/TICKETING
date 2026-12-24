@@ -180,7 +180,7 @@ export function DisenoEntrada({ ev, flash, onClose, onCambio }) {
       {lista === null ? <div style={{ color: "var(--muted)" }}>Cargando…</div> : lista.map((d) => (
         <button key={d.id} onClick={() => setAbierto(d)} style={{ ...C.listBtn, width: "100%", borderTop: "1px solid var(--line)", borderRadius: 0, padding: "10px 4px", minHeight: 52 }}>
           <span style={{ flex: 1, minWidth: 0, textAlign: "left" }}>
-            <span style={{ display: "block", fontWeight: 700 }}>{d.nombre}</span>
+            <span style={{ display: "block", fontWeight: 640 }}>{d.nombre}</span>
             <span style={{ display: "block", fontSize: 12.5, color: "var(--muted)" }}>{d.modo === "auto" ? "La plataforma monta el flyer con los datos del evento" : `Del diseñador (${d.archivo_tipo === "pdf" ? "PDF" : "imagen"}): encima solo el QR`}</span>
           </span>
           <Icon n="eye" s={16} c="var(--muted)" />
@@ -188,7 +188,7 @@ export function DisenoEntrada({ ev, flash, onClose, onCambio }) {
       {lista && lista.length === 0 && <div style={C.empty}>Aún no hay ningún diseño. Elige una de las dos formas:</div>}
 
       <div style={{ ...C.card, marginTop: 14 }}>
-        <div style={{ fontWeight: 800, marginBottom: 4 }}>1 · Diseño del diseñador</div>
+        <div style={{ fontWeight: 680, marginBottom: 4 }}>1 · Diseño del diseñador</div>
         <div style={{ fontSize: 13, color: "var(--muted)", lineHeight: 1.45, marginBottom: 10 }}>Descarga la plantilla, el diseñador diseña encima dejando libres los huecos del QR y del número, y lo subes en PDF (mejor) o JPG/PNG a 300 ppp. Encima de su diseño solo ponemos el QR.</div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <button onClick={plantilla} disabled={!!busy} style={{ ...C.btnGhost, minHeight: 44 }}><Icon n="download" s={16} />{busy === "plantilla" ? "Creando…" : "Descargar plantilla"}</button>
@@ -197,7 +197,7 @@ export function DisenoEntrada({ ev, flash, onClose, onCambio }) {
         </div>
       </div>
       <div style={{ ...C.card, marginTop: 12 }}>
-        <div style={{ fontWeight: 800, marginBottom: 4 }}>2 · Diseño automático con el flyer</div>
+        <div style={{ fontWeight: 680, marginBottom: 4 }}>2 · Diseño automático con el flyer</div>
         <div style={{ fontSize: 13, color: "var(--muted)", lineHeight: 1.45, marginBottom: 10 }}>La plataforma coloca el flyer y pone el nombre del evento, la fecha, el lugar, el tipo de entrada (VIP, general…) y lo que incluye (copa…).</div>
         {ficha.flyer_url ? (
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
@@ -207,7 +207,7 @@ export function DisenoEntrada({ ev, flash, onClose, onCambio }) {
           </div>
         ) : (
           <div>
-            <div style={{ fontSize: 13, color: "var(--amber)", fontWeight: 700, marginBottom: 8 }}>Este evento aún no tiene flyer.</div>
+            <div style={{ fontSize: 13, color: "var(--amber)", fontWeight: 640, marginBottom: 8 }}>Este evento aún no tiene flyer.</div>
             <button onClick={() => flyerRef.current?.click()} disabled={!!busy} style={{ ...C.btnPrimary, minHeight: 44 }}><Icon n="plus" s={16} />{busy === "flyer" ? "Subiendo…" : "Subir el flyer"}</button>
           </div>
         )}
@@ -260,7 +260,7 @@ function VistaDiseno({ ev, d, ficha, flash, onClose, onCambio }) {
         {img ? <img src={img} alt="Vista previa de la entrada" style={{ width: "100%", height: "auto", display: "block", borderRadius: 6 }} /> : <span style={{ color: "#444", fontSize: 13 }}>{err || "Preparando la vista previa…"}</span>}
       </div>
       <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 12 }}>Así sale cada entrada, con las marcas de corte alrededor. El QR y el número de la muestra son de ejemplo.</div>
-      {avisos.map((a, i) => <div key={i} style={{ fontSize: 13, color: "var(--amber)", fontWeight: 700, marginBottom: 8 }}>{a}</div>)}
+      {avisos.map((a, i) => <div key={i} style={{ fontSize: 13, color: "var(--amber)", fontWeight: 640, marginBottom: 8 }}>{a}</div>)}
       <Field l="Nombre del diseño"><input value={f.nombre} maxLength={80} onChange={(e) => set("nombre", e.target.value)} style={C.input} /></Field>
       {d.modo === "auto" ? <>
         <Field l="Encuadre del flyer"><Seg full valor={f.encuadre} onChange={(v) => set("encuadre", v)} opciones={[{ k: "arriba", t: "Arriba" }, { k: "centro", t: "Centro" }, { k: "abajo", t: "Abajo" }]} /></Field>
@@ -336,7 +336,7 @@ export function GenerarTandas({ ev, puntos, disenos, flash, onClose, onHecho }) 
             <label style={{ display: "flex", alignItems: "center", gap: 10, flex: 1, minWidth: 0, cursor: "pointer", minHeight: 44 }}>
               <input type="checkbox" checked={!!filas[p.id]?.si} onChange={(e) => set(p.id, "si", e.target.checked)} style={{ width: 22, height: 22, accentColor: "var(--accent)", flexShrink: 0 }} />
               <span style={{ minWidth: 0 }}>
-                <span style={{ display: "block", fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.nombre}</span>
+                <span style={{ display: "block", fontWeight: 640, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.nombre}</span>
                 <span style={{ display: "block", fontSize: 12, color: "var(--muted)" }}>comisión {p.comision_tipo === "pct" ? `${coma(p.comision_valor)} %` : `${money(p.comision_valor)}/entrada`}</span>
               </span>
             </label>
@@ -440,7 +440,7 @@ export function DescargarImprenta({ ev, puntos, lotes, disenos, inicial, flash, 
           <label key={l.id} style={{ display: "flex", alignItems: "center", gap: 10, borderTop: "1px solid var(--line)", padding: "8px 0", minHeight: 52, cursor: "pointer" }}>
             <input type="checkbox" checked={sel.has(l.id)} onChange={() => toggle(l.id)} style={{ width: 22, height: 22, accentColor: "var(--accent)", flexShrink: 0 }} />
             <span style={{ flex: 1, minWidth: 0 }}>
-              <span style={{ display: "block", fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{punto(l.pv_id).nombre}</span>
+              <span style={{ display: "block", fontWeight: 640, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{punto(l.pv_id).nombre}</span>
               <span style={{ display: "block", fontSize: 12.5, color: "var(--muted)" }}>{l.nombre}{l.incluye ? ` · incluye ${l.incluye}` : ""} · nº {l.desde}–{l.hasta} ({l.hasta - l.desde + 1})</span>
             </span>
           </label>

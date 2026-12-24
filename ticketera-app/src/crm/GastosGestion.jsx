@@ -32,7 +32,7 @@ export function GastosGestion({ f, tramos = [], setFicha, isMobile }) {
           return (
             <button key={k} role="radio" aria-checked={on} onClick={() => setFicha({ gastos_modo: k, ...(k === "por_entrada" && f.gastos_entrada == null ? { gastos_entrada: r.comision } : {}) })}
               style={{ textAlign: "left", padding: 12, borderRadius: 14, cursor: "pointer", color: "var(--text)", minHeight: 44, background: on ? "rgba(255,90,60,.08)" : "var(--surface2)", border: `2px solid ${on ? "var(--accent)" : "var(--line)"}` }}>
-              <span style={{ display: "block", fontWeight: 700, fontSize: 15 }}>{t}</span>
+              <span style={{ display: "block", fontWeight: 640, fontSize: 15 }}>{t}</span>
               <span style={{ display: "block", fontSize: 12.5, color: "var(--muted)", marginTop: 4, lineHeight: 1.4 }}>{s}</span>
             </button>);
         })}
@@ -40,13 +40,13 @@ export function GastosGestion({ f, tramos = [], setFicha, isMobile }) {
       {modo === "por_entrada" && <div style={{ marginTop: 12 }}><Field l="Gastos por entrada (IVA incluido)" mb={0}>
         <div style={{ position: "relative", maxWidth: 220 }}>
           <input inputMode="decimal" value={importe} placeholder={String(r.comision).replace(".", ",")} onChange={e => guardarImporte(e.target.value)} style={{ ...C.input, paddingRight: 36 }} />
-          <span style={{ position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)", color: "var(--muted)", fontWeight: 700 }}>€</span>
+          <span style={{ position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)", color: "var(--muted)", fontWeight: 640 }}>€</span>
         </div>
       </Field></div>}
       <div style={{ marginTop: 14, padding: 12, borderRadius: 12, background: "var(--surface2)", border: "1px solid var(--line)", fontSize: 14 }}>
-        <div style={{ fontWeight: 700, marginBottom: 6 }}>Con una entrada de {money(precio)}</div>
+        <div style={{ fontWeight: 640, marginBottom: 6 }}>Con una entrada de {money(precio)}</div>
         {[["El comprador paga", r.comprador], ["Tú recibes", r.organizador], [`Comisión TIXFAST (${String(T.pct).replace(".", ",")} %, mín. ${money(T.min)}, IVA incl.)`, r.comision]].map(([t, v], i) => (
-          <div key={t} style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "3px 0", color: i === 1 ? "var(--text)" : "var(--muted)", fontWeight: i === 1 ? 800 : 600 }}>
+          <div key={t} style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "3px 0", color: i === 1 ? "var(--text)" : "var(--muted)", fontWeight: i === 1 ? 680 : 600 }}>
             <span style={{ minWidth: 0 }}>{t}</span><span style={{ whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>{money(v)}</span>
           </div>))}
       </div>
