@@ -3,7 +3,7 @@
 // Al cerrar: lo que sobra cerrado se devuelve al proveedor o se guarda en el almacén para el próximo evento.
 import React, { useEffect, useMemo, useState } from "react";
 import * as crm from "./crmdb";
-import { money, r2, fechaCorta, useIsMobile, C, Icon, Tile, Badge, Seg, Head, Sheet, Field } from "./ui";
+import { money, r2, fechaCorta, useIsMobile, C, Icon, Tile, Badge, Seg, Head, Sheet, Field, PieFijo } from "./ui";
 import { Vacio, Switch } from "./Ingresos";
 import { famInfo, uniTxt, num, cantTxt, formato, articuloDesdeLinea, repartoSobrante, cantAbierta, valorAlmacen, IVA_FAMILIA, cuentasPedido, FAMILIAS, bebidaExistente } from "./stockModelo";
 import { catsGasto } from "./categorias";
@@ -378,7 +378,7 @@ export function Sobrante({ ev, d, busy, run, isMobile, ir }) {
   }, aDevolver.length && aAlmacen.length ? "Devolución y almacén apuntados" : aAlmacen.length ? "Guardado en el almacén" : "Devolución apuntada");
 
   if (!sellado) return (
-    <section style={C.panel}><Vacio i="clipboard" t="Primero sella el recuento final." sub="Así sé exactamente qué ha sobrado cerrado." /><div style={{ display: "flex", justifyContent: "center", marginTop: 12 }}><button onClick={() => ir("recuento")} style={C.btnPrimary}><Icon n="clipboard" s={16} />Ir al recuento</button></div></section>
+    <section style={C.panel}><Vacio i="clipboard" t="Primero termina de contar." sub="Así sé exactamente qué ha sobrado cerrado." /><div style={{ display: "flex", justifyContent: "center", marginTop: 12 }}><button onClick={() => ir("recuento")} style={C.btnPrimary}><Icon n="clipboard" s={16} />Ir al recuento</button></div></section>
   );
   return (<>
     {devs.map(x => { const e = ESTADO_DOC[x.estado], abono = x.vinculoId ? d.documentos.find(y => y.id === x.vinculoId) : null; return (
@@ -407,7 +407,7 @@ export function Sobrante({ ev, d, busy, run, isMobile, ir }) {
         </div>
       </section>
       <section style={C.panel}>
-        <Head i="box" t="Artículo por artículo" sub="Toca − o + para decidir cuánto se devuelve. El resto va al almacén." />
+        <Head i="box" t="Bebida a bebida" sub="Toca − o + para decidir cuánto se devuelve. El resto va al almacén." />
         {filas.map(p => { const f = famInfo(p.a.familia), dv = devolverU(p), al = almacenU(p), resto = restoU(p), c = costeDe(p.a), pl = planDe(p); return (
           <div key={p.a.id} style={{ padding: "12px 0", borderTop: "1px solid var(--line)" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0, marginBottom: 10 }}>
@@ -450,10 +450,10 @@ export function Sobrante({ ev, d, busy, run, isMobile, ir }) {
     )}
     <CuentasPedido c={cuentas} />
     {(filas.length > 0 || envasesCon.length > 0) && (
-      <div style={{ position: "sticky", bottom: 0, paddingTop: 12, paddingBottom: 4, background: "linear-gradient(transparent, var(--bg) 30%)", display: "flex", gap: 8, flexWrap: isMobile ? "nowrap" : "wrap" }}>
+      <PieFijo style={{ display: "flex", gap: 8, flexWrap: isMobile ? "nowrap" : "wrap" }}>
         {(aDevolver.length > 0 || nVacios > 0) && <a href={`https://wa.me/?text=${encodeURIComponent(mensaje())}`} target="_blank" rel="noopener noreferrer" style={{ ...C.btnGhost, flex: isMobile ? "0 0 auto" : "1 1 180px", textDecoration: "none", background: "rgba(37,211,102,.14)", borderColor: "rgba(37,211,102,.55)", color: "var(--wa)", minHeight: 50 }} aria-label="Enviar la lista por WhatsApp"><Icon n="whatsapp" s={18} />{isMobile ? "WhatsApp" : "Enviar la lista por WhatsApp"}</a>}
         <button disabled={busy || (!aDevolver.length && !aAlmacen.length && !nVacios)} onClick={confirmar} style={{ ...C.btnPrimary, flex: isMobile ? "1 1 auto" : "2 1 220px", minWidth: 0, minHeight: 50, opacity: busy || (!aDevolver.length && !aAlmacen.length && !nVacios) ? .45 : 1 }}><Icon n="check" s={18} w={2.4} />{isMobile ? "Confirmar" : (aDevolver.length || nVacios) && aAlmacen.length ? "Confirmar: devolver y guardar" : aAlmacen.length ? "Guardar en el almacén" : "Marcar como entregado"}</button>
-      </div>
+      </PieFijo>
     )}
   </>);
 }

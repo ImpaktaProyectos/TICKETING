@@ -8,8 +8,8 @@
 // Las cajas sin tickets no cuentan para el límite de barras del plan.
 import { confirmar } from "../confirmar";
 import React, { useMemo, useState } from "react";
-import { money, r2, parseImporte, useIsMobile, C, Icon, Tile, Badge, Seg, Sheet, Field, MoneyInput, Seccion } from "./ui";
-import { COBROS, cobroInfo, usaEfectivo, usaDatafono, conRecuento, arqueoCaja, salidasCaja, cajaTPV, comprobarCajas, resumenNoche, choqueConTPV, totalBilletes, BILLETES, MONEDAS } from "./cajasCalc";
+import { money, r2, parseImporte, useIsMobile, C, Icon, Tile, Badge, Seg, Sheet, Field, MoneyInput, Seccion, Pasos } from "./ui";
+import { COBROS, cobroInfo, usaEfectivo, usaDatafono, conRecuento, pasosCaja, arqueoCaja, salidasCaja, cajaTPV, comprobarCajas, resumenNoche, choqueConTPV, totalBilletes, BILLETES, MONEDAS } from "./cajasCalc";
 import { CATS_GASTO, categoriaDe } from "../cierreNocheCalc";
 import { previstosParaCaja } from "../gastosPrevistos";
 import * as crm from "./crmdb";
@@ -36,6 +36,7 @@ export function Cajas({ ev, sales, closures, esInvitacion, socios = [], gastosCR
   const [cierre, setCierre] = useState(null);  // caja que se cierra o se mira
   const [editar, setEditar] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [desglose, setDesglose] = useState(false);
 
   const cajas = useMemo(() => (cajasData?.cajas || []).filter(c => c.eventoId === ev.id), [cajasData, ev.id]);
   const movs = useMemo(() => (cajasData?.movs || []).filter(m => m.eventoId === ev.id), [cajasData, ev.id]);
@@ -65,60 +66,52 @@ export function Cajas({ ev, sales, closures, esInvitacion, socios = [], gastosCR
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       {/* ===== Resumen de la noche ===== */}
       <section style={{ ...C.hero, padding: isMobile ? 16 : 22 }}>
-        <div style={C.label}>Recaudado en las cajas</div>
-        <div style={{ fontSize: isMobile ? 38 : 50, fontWeight: 740, letterSpacing: "-.02em", lineHeight: 1.05, margin: "4px 0 6px" }}>{money(R.total)}</div>
-        <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 14 }}>
-          {R.abiertas > 0 ? `${R.abiertas} ${R.abiertas === 1 ? "caja abierta: cuenta" : "cajas abiertas: cuentan"} cuando se cierre${R.abiertas === 1 ? "" : "n"}.` : cajas.length + tpv.length ? "Todas las cajas cerradas." : "Aún no hay cajas en este evento."}
+        <div style={{ fontSize: 14, color: "var(--muted)", fontWeight: 640 }}>Dinero de la noche</div>
+        <div style={{ fontSize: isMobile ? 40 : 50, fontWeight: 740, letterSpacing: "-.02em", lineHeight: 1.1 }}>{money(R.total)}</div>
+        <div style={{ fontSize: 14, color: R.abiertas > 0 ? "var(--amber)" : "var(--muted)", fontWeight: R.abiertas > 0 ? 640 : 400, marginTop: 2 }}>
+          {R.abiertas > 0 ? `${R.abiertas} ${R.abiertas === 1 ? "caja por cerrar" : "cajas por cerrar"}` : cajas.length + tpv.length ? "Todas las cajas cerradas" : "Aún no hay cajas en este evento"}
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "repeat(4,minmax(0,1fr))", gap: 8 }}>
-          <Mini l="Con tickets (TPV)" v={money(R.conTickets.recaudado)} />
-          <Mini l="Sin tickets" v={money(R.sinTickets.recaudado)} />
-          <Mini l="Gastos de caja" v={money(R.sinTickets.gastos)} />
-          {R.descuadre == null
-            ? <Mini l="Beneficio sin tickets" v={money(R.sinTickets.beneficio)} c={colorBen(R.sinTickets.beneficio)} />
-            : <Mini l="Descuadre" v={signo(R.descuadre)} c={colorDesc(R.descuadre)} />}
-        </div>
-        {R.sinTickets.quedaEfectivo != null && <QuedaEfectivo total v={R.sinTickets.quedaEfectivo}
-          sub={`${R.sinTickets.cajasEfectivo === cajas.length ? "Todas las cajas" : `${R.sinTickets.cajasEfectivo} de ${cajas.length} cajas (las contadas o cerradas)`}${R.sinTickets.fondo > 0.004 ? ` · incluye ${money(R.sinTickets.fondo)} de fondo` : ""}`} />}
-        {cajas.length > 0 && <div style={{ marginTop: 12, display: "flex", flexDirection: "column", gap: 6 }}>
-          {cajas.map((c, i) => { const col = colorCaja(i); const a = arqueoCaja(c, movs); const ver = c.estado === "cerrada" || conRecuento(c); return (
-            <div key={c.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 12px", borderRadius: 12, background: `color-mix(in srgb, ${col} 12%, var(--surface2))`, border: `1px solid color-mix(in srgb, ${col} 40%, var(--line))` }}>
-              <span style={{ width: 10, height: 10, borderRadius: 99, background: col, flexShrink: 0 }} />
-              <span style={{ flex: 1, minWidth: 0 }}>
-                <b style={{ display: "block", fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.nombre}</b>
-                <span style={{ fontSize: 12, color: "var(--muted)" }}>{c.estado === "cerrada" ? "Cerrada" : conRecuento(c) ? "Contada" : "Abierta"}{ver ? ` · entró ${money(a.recaudado)} · pagos ${money(a.gastos)}` : ""}{ver && a.quedaEfectivo != null ? ` · queda ${money(a.quedaEfectivo)} en efectivo` : ""}</span>
-              </span>
-              <b style={{ fontSize: 15, flexShrink: 0, color: ver ? colorBen(a.beneficio) : "var(--muted)" }}>{ver ? money(a.beneficio) : "—"}</b>
-            </div>); })}
-        </div>}
-        <button onClick={() => setNueva(true)} style={{ ...C.btnPrimary, width: "100%", minHeight: 50, marginTop: 14, fontSize: 15.5 }}><Icon n="plus" s={18} w={2.6} />Nueva caja</button>
+        {cajas.length + tpv.length > 0 && <button type="button" onClick={() => setDesglose(v => !v)} aria-expanded={desglose} style={{ ...C.btnSm, marginTop: 10, fontSize: 13.5 }}>{desglose ? "Ocultar el desglose" : "Ver el desglose"}<Icon n="chev" s={15} style={{ transform: desglose ? "rotate(180deg)" : "none" }} /></button>}
+        {desglose && <>
+          <div style={{ display: "grid", gridTemplateColumns: isMobile ? "repeat(2,minmax(0,1fr))" : "repeat(4,minmax(0,1fr))", gap: 8, marginTop: 10 }}>
+            <Mini l="Con tickets (TPV)" v={money(R.conTickets.recaudado)} />
+            <Mini l="Sin tickets" v={money(R.sinTickets.recaudado)} />
+            <Mini l="Pagado desde las cajas" v={money(R.sinTickets.gastos)} />
+            {R.descuadre == null
+              ? <Mini l="Beneficio sin tickets" v={money(R.sinTickets.beneficio)} c={colorBen(R.sinTickets.beneficio)} />
+              : <Mini l="Descuadre" v={signo(R.descuadre)} c={colorDesc(R.descuadre)} />}
+          </div>
+          {R.sinTickets.quedaEfectivo != null && <QuedaEfectivo total v={R.sinTickets.quedaEfectivo}
+            sub={`${R.sinTickets.cajasEfectivo === cajas.length ? "Todas las cajas" : `${R.sinTickets.cajasEfectivo} de ${cajas.length} cajas (las contadas o cerradas)`}${R.sinTickets.fondo > 0.004 ? ` · incluye ${money(R.sinTickets.fondo)} de fondo` : ""}`} />}
+        </>}
       </section>
 
       {/* ===== Comprobación con Ingresos ===== */}
-      {cajas.some(c => c.estado === "cerrada") || ingresos.some(i => i.origen === "caja") ? (
-        <section style={{ ...C.panel, borderColor: chk.ok ? "color-mix(in srgb, var(--green) 45%, var(--line))" : "color-mix(in srgb, var(--red) 55%, var(--line))", display: "flex", gap: 12, alignItems: "flex-start" }}>
-          <Tile n={chk.ok ? "check" : "alert"} c={chk.ok ? "var(--green)" : "var(--red)"} s={36} />
+      {chk.ok && cajas.some(c => c.estado === "cerrada") ? (
+        <button type="button" onClick={onIrIngresos} style={{ ...C.panel, padding: "10px 16px", minHeight: 48, display: "flex", alignItems: "center", gap: 10, width: "100%", cursor: "pointer", font: "inherit", textAlign: "left", color: "var(--text)" }}>
+          <Icon n="check" s={18} w={2.6} c="var(--green)" /><span style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 640 }}>Las cajas cerradas ya están en Ingresos</span><Icon n="right" s={16} c="var(--muted)" />
+        </button>) : null}
+      {!chk.ok ? (
+        <section style={{ ...C.panel, borderColor: "color-mix(in srgb, var(--red) 55%, var(--line))", display: "flex", gap: 12, alignItems: "flex-start" }}>
+          <Tile n="alert" c="var(--red)" s={36} />
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontWeight: 740 }}>{chk.ok ? "Cajas e Ingresos cuadran al céntimo" : "Cajas e Ingresos no cuadran"}</div>
-            <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 2 }}>{chk.ok ? `Las cajas sin tickets cerradas suman ${money(chk.esperado)} y en Ingresos hay exactamente eso.` : `Las cajas dicen ${money(chk.esperado)} y en Ingresos hay ${money(chk.enIngresos)}.`}</div>
-            {!chk.ok && chk.problemas.map((p, i) => <div key={i} style={{ fontSize: 13, color: "var(--red)", fontWeight: 640, marginTop: 4 }}>· {p.t}</div>)}
-            {!chk.ok && <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 6 }}>Para arreglarlo: reabre esa caja y ciérrala otra vez (los ingresos se rehacen solos).</div>}
-            {chk.ok && <button onClick={onIrIngresos} style={{ ...C.btnSm, marginTop: 8 }}><Icon n="wallet" s={14} />Ver en Ingresos</button>}
+            <div style={{ fontWeight: 740 }}>Cajas e Ingresos no cuadran</div>
+            <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 2 }}>Las cajas dicen {money(chk.esperado)} y en Ingresos hay {money(chk.enIngresos)}.</div>
+            {chk.problemas.map((p, i) => <div key={i} style={{ fontSize: 13, color: "var(--red)", fontWeight: 640, marginTop: 4 }}>· {p.t}</div>)}
+            {<div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 6 }}>Para arreglarlo: reabre esa caja y ciérrala otra vez (los ingresos se rehacen solos).</div>}
           </div>
         </section>
       ) : null}
 
       {/* ===== Sin tickets ===== */}
-      <Seccion id="cajas-sin" i="cash" c="var(--amber)" t="Sin tickets" sub="El camarero cobra directamente. Se apunta lo que sale y se cuadra al cierre." total={money(R.sinTickets.recaudado)}>
-        {cajas.length === 0 && <div style={C.empty}>Ninguna todavía. Toca «Nueva caja» y elige «Sin tickets».</div>}
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      {cajas.length > 0 && <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           {cajas.map((c, i) => <CajaCard key={c.id} c={c} color={colorCaja(i)} movs={movs} isMobile={isMobile} busy={busy} gastosCRM={gastosCRM}
             onApuntar={() => setMov({ caja: c })} onCambiar={(m) => setMov({ caja: c, editar: m })} onEditar={() => setEditar(c)}
             onContar={() => setCierre({ id: c.id, modo: "contar" })} onCerrar={() => setCierre({ id: c.id, modo: c.estado === "cerrada" ? "ver" : "cerrar" })}
             onApuntarCerrada={async () => { if (await confirmar(`«${c.nombre}» está cerrada. Para apuntar o cambiar un pago hay que reabrirla: sus ingresos salen del CRM hasta que la vuelvas a cerrar (lo contado se conserva). ¿Reabrir?`)) hacer(() => crm.reabrirCaja(c.id), "Caja reabierta: apunta el pago y vuelve a cerrarla").then(ok => ok && setMov({ caja: { ...c, estado: "abierta" } })); }}
             onAnular={async (m) => { if (await confirmar(`¿Eliminar «${m.concepto || "este pago"}» de ${money(m.importe)}? Deja de contar, pero queda en la lista tachado con quién y cuándo lo eliminó.`)) hacer(() => crm.anularMovCaja(m.id, quienGuardado()), "Pago eliminado (queda en el historial)"); }} />)}
-        </div>
-      </Seccion>
+      </div>}
+      <button onClick={() => setNueva(true)} style={{ ...(cajas.length ? C.btnGhost : C.btnPrimary), width: "100%", minHeight: 52, fontSize: 15.5 }}><Icon n="plus" s={18} w={2.6} />Nueva caja</button>
 
       {/* ===== Con tickets (TPV) ===== */}
       <Seccion id="cajas-tpv" i="pos" t="Con tickets (TPV)" sub="Salen solas de las ventas y de la Z de cada punto de venta." total={money(R.conTickets.recaudado)}
@@ -220,18 +213,19 @@ function CajaCard({ c, color, movs, isMobile, busy, gastosCRM, onApuntar, onCamb
         <button onClick={onEditar} aria-label={`Opciones de ${c.nombre}`} style={{ ...C.btnSm, width: 44, justifyContent: "center", padding: 0 }}><Icon n="gear" s={16} /></button>
       </div>
 
+      {!cerrada && <div style={{ marginTop: 14 }}><Pasos {...pasosCaja(c)} /></div>}
       {cerrada ? (<>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(104px,1fr))", gap: 6, marginTop: 10 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(118px,1fr))", gap: 6, marginTop: 10 }}>
           <Mini l="Ha entrado" v={money(a.recaudado)} />
-          <Mini l="Gastos" v={ef ? money(a.gastos) : "—"} />
+          {a.gastos > 0.004 && <Mini l="Gastos" v={money(a.gastos)} />}
           <Mini l={a.beneficio < -0.004 ? "Pérdida" : "Beneficio"} v={money(a.beneficio)} c={colorBen(a.beneficio)} />
         </div>
         {a.quedaEfectivo != null && <QuedaEfectivo v={a.quedaEfectivo}
           sub={a.queda != null ? "Contado al cerrar" : `${a.fondo > 0.004 ? `Fondo ${money(a.fondo)} + ` : ""}entró ${money(a.efectivo)} − pagado ${money(a.salidas)}`} />}
       </>) : recuento ? (<>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(104px,1fr))", gap: 6, marginTop: 10 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(118px,1fr))", gap: 6, marginTop: 10 }}>
           <Mini l="Contado" v={money(r2((ef ? a.contado || 0 : 0) + a.tarjeta))} />
-          <Mini l="Pagado" v={ef ? money(pagadoDesde) : "—"} />
+          {Math.abs(pagadoDesde) > 0.004 && <Mini l="Pagado" v={money(pagadoDesde)} />}
           <Mini l={a.beneficio < -0.004 ? "Pérdida" : "Beneficio"} v={money(a.beneficio)} c={colorBen(a.beneficio)} />
         </div>
         {ef && <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, marginTop: 8, padding: "10px 12px", borderRadius: 12, background: a.pagadoDeMas ? "color-mix(in srgb, var(--red) 12%, var(--surface2))" : "color-mix(in srgb, var(--green) 10%, var(--surface2))", border: `1px solid ${a.pagadoDeMas ? "var(--red)" : "color-mix(in srgb, var(--green) 40%, var(--line))"}` }}>
@@ -239,11 +233,7 @@ function CajaCard({ c, color, movs, isMobile, busy, gastosCRM, onApuntar, onCamb
           <b style={{ fontSize: 19, color: a.pagadoDeMas ? "var(--red)" : "var(--text)" }}>{money(a.quedaCajon)}</b>
         </div>}
       </>) : (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(104px,1fr))", gap: 6, marginTop: 10 }}>
-          <Mini l="Fondo" v={ef ? money(c.fondo) : "—"} />
-          <Mini l="Pagado" v={ef ? money(a.gastos) : "—"} />
-          <Mini l="Beneficio" v="Al contar" c="var(--muted)" />
-        </div>
+        ef && (c.fondo > 0.004 || a.gastos > 0.004) ? <div style={{ fontSize: 14, color: "var(--muted)", marginTop: 10, textAlign: "center" }}>Empezó con <b style={{ color: "var(--text)" }}>{money(c.fondo)}</b> de cambio{a.gastos > 0.004 ? <> · pagado <b style={{ color: "var(--text)" }}>{money(a.gastos)}</b></> : ""}</div> : null
       )}
 
       {lista.length > 0 && (
@@ -276,10 +266,10 @@ function CajaCard({ c, color, movs, isMobile, busy, gastosCRM, onApuntar, onCamb
           <button disabled={busy} onClick={onCerrar} style={{ ...C.btnGhost, minHeight: 46 }}><Icon n="eye" s={16} />Ver cierre</button>
         </div>
       ) : (
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 10 }}>
-          {ef && <button disabled={busy} onClick={onApuntar} style={{ ...C.btnGhost, minHeight: 46 }}><Icon n="minus" s={16} w={2.4} />Apuntar pago</button>}
-          <button disabled={busy} onClick={onContar} style={{ ...C.btnGhost, minHeight: 46, gridColumn: ef ? "auto" : "1 / -1" }}><Icon n="cash" s={16} />{recuento ? "Volver a contar" : "Contar"}</button>
-          <button disabled={busy} onClick={onCerrar} style={{ ...C.btnPrimary, minHeight: 46, gridColumn: "1 / -1" }}><Icon n="lock" s={16} />Cerrar caja</button>
+        <div style={{ display: "grid", gap: 8, marginTop: 14 }}>
+          <button disabled={busy} onClick={recuento ? onCerrar : onContar} style={{ ...C.btnPrimary, minHeight: 54, fontSize: 16.5 }}><Icon n={recuento ? "lock" : "cash"} s={18} />{recuento ? "Cerrar caja" : "Contar el dinero"}</button>
+          {ef && <button disabled={busy} onClick={onApuntar} style={{ ...C.btnGhost, minHeight: 50, fontSize: 15 }}><Icon n="minus" s={16} w={2.4} />Apuntar un pago</button>}
+          <button disabled={busy} onClick={recuento ? onContar : onCerrar} style={{ minHeight: 44, border: "none", background: "none", color: "var(--muted)", font: "inherit", fontSize: 14, fontWeight: 640, cursor: "pointer", textDecoration: "underline", textUnderlineOffset: 3 }}>{recuento ? "Volver a contar" : "Contar y cerrar a la vez"}</button>
         </div>
       )}
     </div>
@@ -478,7 +468,7 @@ function CierreSheet({ caja, color = "var(--accent)", modo, movs, socios, busy, 
       footer={m === "ver"
         ? <button disabled={busy} onClick={onReabrir} style={{ ...C.btnGhost, width: "100%", minHeight: 50 }}><Icon n="refresh" s={16} />Reabrir para corregir</button>
         : m === "contar"
-          ? <button disabled={busy || !listo} onClick={() => { guardarQuien(quien); onRecuento(datos); }} style={{ ...C.btnPrimary, width: "100%", minHeight: 50, opacity: listo ? 1 : .5 }}>Guardar recuento · la caja sigue abierta</button>
+          ? <button disabled={busy || !listo} onClick={() => { guardarQuien(quien); onRecuento(datos); }} style={{ ...C.btnPrimary, width: "100%", minHeight: 50, opacity: listo ? 1 : .5 }}>Guardar lo contado</button>
           : <button disabled={busy || !listo} onClick={() => { guardarQuien(quien); onCerrar(datos); }} style={{ ...C.btnPrimary, width: "100%", minHeight: 50, opacity: listo ? 1 : .5 }}>
               {faltaQueda ? "Pon el efectivo que queda" : a.faltan.length ? `Falta ${a.faltan.includes("efectivo") ? "el efectivo" : "el datáfono"}` : a.negativo ? "Revisa el efectivo" : "Cerrar caja"}
             </button>}>

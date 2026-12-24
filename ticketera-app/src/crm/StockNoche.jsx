@@ -45,10 +45,10 @@ export function CatalogoNoche({ ev, d, busy, run, isMobile, sala, guardarSala, i
   const sinPrecio = noche.filter(a => precios[a.id]?.precio == null);
   const valor = noche.reduce((t, a) => t + (entro[a.id] || 0) * (precios[a.id]?.precio || 0), 0);
   const filas = [...noche].sort((a, b) => (precios[a.id] ? 1 : 0) - (precios[b.id] ? 1 : 0) || compararArticulos(a, b));
-  if (!sala) return <section style={C.panel}><Vacio i="box" t="El catálogo de la noche es para fiestas en las que la bebida la pone la sala." sub="Elígelo en el resumen del stock: «La pone la sala»." /></section>;
+  if (!sala) return <section style={C.panel}><Vacio i="box" t="Esta pantalla es para fiestas en las que la bebida la pone la sala." sub="Elígelo en Stock: «La pone la sala»." /></section>;
   return (<>
     <section style={{ ...C.hero, padding: isMobile ? 16 : 22 }}>
-      <div style={C.label}>Catálogo de la noche · {ev.name}</div>
+      <div style={C.label}>Bebidas y precios · {ev.name}</div>
       <div style={{ fontSize: isMobile ? 34 : 44, fontWeight: 740, letterSpacing: "-.02em", lineHeight: 1.05, marginTop: 4 }}>{noche.length ? money(valor) : "Sin productos"}</div>
       <div style={{ marginTop: 8 }}><Badge c="var(--accent)"><Icon n="lock" s={12} w={2.2} />Solo de esta fiesta</Badge></div>
       <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 6 }}>{noche.length ? `Stock inicial a precio de la noche, sin IVA · ${noche.length} ${noche.length === 1 ? "producto" : "productos"}` : "Pega lo que hay al empezar y pon los precios de esta fiesta."}</div>
@@ -81,7 +81,7 @@ export function CatalogoNoche({ ev, d, busy, run, isMobile, sala, guardarSala, i
             : <button onClick={() => setPrecio(a)} style={{ ...C.btnSm, color: "var(--amber)", border: "1px solid var(--amber)", flexShrink: 0 }}><Icon n="plus" s={14} />Precio</button>}
         </div>); })}
     </section>
-    {noche.length > 0 && <button onClick={() => ir("recuento")} style={{ ...C.btnGhost, width: "100%", minHeight: 48 }}><Icon n="clipboard" s={16} />Al cerrar: recuento final</button>}
+    {noche.length > 0 && <button onClick={() => ir("resumen")} style={{ ...C.btnGhost, width: "100%", minHeight: 48 }}><Icon n="right" s={16} />Listo, volver a Stock</button>}
 
     {pegar && <PegarStock ev={ev} d={d} busy={busy} run={run} sala={sala} guardarSala={guardarSala} onClose={() => setPegar(false)} />}
     {importar && <ImportarPrecios modo={importar} ev={ev} d={d} busy={busy} run={run} sala={sala} guardarSala={guardarSala} onClose={() => setImportar(null)} />}
@@ -360,7 +360,7 @@ export function PegarNoche({ modo, ev, d, busy, run, sala, guardarSala, onClose 
       const alias = {};
       if (final) {
         const c = await crm.asegurarConteo(ev.id);
-        if (c.estado === "sellado") { const e = new Error("El recuento ya está sellado: reábrelo para cambiarlo."); e.mostrar = true; throw e; }
+        if (c.estado === "sellado") { const e = new Error("El recuento ya está terminado: toca «Corregir» para cambiarlo."); e.mostrar = true; throw e; }
         for (const x of porArt) {
           const antes = sumar ? (lineaDe[x.articuloId]?.total || 0) : 0;
           const total = Math.round((antes + x.unidades) * 1000) / 1000;
@@ -374,18 +374,18 @@ export function PegarNoche({ modo, ev, d, busy, run, sala, guardarSala, onClose 
       }
       listas.forEach(f => { if (f.tocado) alias[normalizar(f.nombre)] = f.articuloId; });
       if (sala && guardarSala && Object.keys(alias).length) await guardarNoche(sala, guardarSala, { alias });
-    }, final ? `Recuento final: ${porArt.length} ${porArt.length === 1 ? "bebida contada" : "bebidas contadas"}` : `Reposición apuntada: ${listas.length} ${listas.length === 1 ? "línea" : "líneas"}`);
+    }, final ? `Recuento: ${porArt.length} ${porArt.length === 1 ? "bebida contada" : "bebidas contadas"}` : `Reposición apuntada: ${listas.length} ${listas.length === 1 ? "línea" : "líneas"}`);
     if (ok) onClose();
   };
 
-  const titulo = final ? "Pegar recuento final" : "Pegar reposición";
+  const titulo = final ? "Pegar lo que queda" : "Pegar reposición";
   const n = final ? porArt.length : listas.length;
   return (
     <Sheet title={titulo} onClose={onClose}
       footer={filas
         ? <div style={{ display: "flex", gap: 8 }}><button onClick={() => setFilas(null)} style={{ ...C.btnGhost, minHeight: 52 }}>Editar texto</button><button disabled={!n || busy || (final && sellado)} onClick={guardar} style={{ ...C.btnPrimary, flex: 1, minHeight: 52, fontSize: 16, opacity: n && !busy && !(final && sellado) ? 1 : .45 }}>{busy ? "Guardando…" : final ? `Guardar ${n} ${n === 1 ? "bebida" : "bebidas"}` : `Reponer ${n} ${n === 1 ? "línea" : "líneas"}`}</button></div>
         : <button disabled={!texto.trim()} onClick={leer} style={{ ...C.btnPrimary, width: "100%", minHeight: 52, fontSize: 16, opacity: texto.trim() ? 1 : .45 }}><Icon n="search" s={18} />Leer el mensaje</button>}>
-      {final && sellado && <div style={{ ...C.panel, borderColor: "var(--amber)", color: "var(--amber)", fontWeight: 640, marginBottom: 10 }}>El recuento está sellado. Reábrelo en «Recuento final» para cambiarlo.</div>}
+      {final && sellado && <div style={{ ...C.panel, borderColor: "var(--amber)", color: "var(--amber)", fontWeight: 640, marginBottom: 10 }}>El recuento está terminado. Toca «Corregir» en el paso 3 para cambiarlo.</div>}
       {!filas ? (<>
         <div style={{ fontSize: 13.5, color: "var(--muted)", marginBottom: 10, lineHeight: 1.5 }}>{final
           ? <>Pega el mensaje con lo que queda, tal cual: «3 negrita, 2,5 jagger, 12 cocas pequeñas». Si escribís cada barra por separado, se suman. Las botellas abiertas con decimales: 0,5 es media.</>

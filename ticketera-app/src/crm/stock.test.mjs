@@ -295,4 +295,19 @@ ok("medias en el formato real de la fiesta: botellín, botella grande, mezcla y 
   assert.equal(S.mediasNoche([ron, larios], { sacoKg: 10 }).hielo.sacos, 3);   // 24 kg
 });
 
+ok("cantidades en cajas y botellas: 6 cajas de 24 se leen «6 cajas · 144 botellas»", () => {
+  const coca = { familia: "refresco", unidad: "botella", porCaja: 24 }, ron = { familia: "ron", unidad: "botella", porCaja: 6 };
+  assert.deepEqual(S.enCajas(coca, 144), { g: "6 cajas", p: "144 botellas" });
+  assert.equal(S.enCajasTxt(coca, 126), "5 cajas + 6 · 126 botellas"); assert.equal(S.enCajasTxt(coca, 24), "1 caja · 24 botellas");
+  assert.equal(S.enCajasTxt(coca, 23), "23 botellas"); assert.equal(S.enCajasTxt(coca, 0), "0 botellas");
+  assert.equal(S.enCajasTxt({ ...coca, porCaja: 1 }, 144), "144 botellas"); assert.equal(S.enCajasTxt(ron, 15), "15 botellas");
+});
+ok("pasos del stock: siempre dicen cuál toca", () => {
+  const p = (x) => S.pasosStock(x).actual;
+  assert.equal(p({}), 0); assert.equal(p({ hayStock: true }), 1); assert.equal(p({ hayStock: true, repuesto: true }), 2);
+  assert.equal(p({ hayStock: true, conteo: true }), 2); assert.equal(p({ hayStock: true, conteo: true, sellado: true }), 3);
+  assert.equal(p({ hayStock: true, conteo: true, sellado: true, cerrado: true }), -1); assert.equal(p({ hayStock: true, cerrado: true }), 1);
+  assert.equal(S.pasosStock({ sala: true }).pasos[3].k, "consumido"); assert.equal(S.pasosStock({}).pasos[3].k, "sobrante");
+});
+
 console.log(`\n${n} pruebas de stock correctas`);

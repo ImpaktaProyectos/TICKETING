@@ -2,7 +2,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { confirmar } from "../confirmar";
 import { Capa } from "../Capa";
-import { vidrio, VIDRIO_CLARO, VIDRIO_OSCURO } from "../vidrio";
+import { vidrio, HUECO_NAV, VIDRIO_CLARO, VIDRIO_OSCURO } from "../vidrio";
 
 // Siempre con separador de miles (1.380,00 €): más fácil de leer de un vistazo
 const FMT = (() => { try { return new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR", useGrouping: "always" }); } catch { return new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" }); } })();
@@ -155,6 +155,22 @@ export const Head = ({ i, t, sub, right, c }) => (
     {right}
   </div>
 );
+/* ===================== PASOS (1 → 2 → 3 → 4) =====================
+   Dice en qué paso se está: hechos con su marca, el actual en naranja. Con onIr, cada paso se puede tocar. */
+export function Pasos({ pasos, actual, onIr }) {
+  return (
+    <ol aria-label="Pasos" style={{ display: "grid", gridTemplateColumns: `repeat(${pasos.length},minmax(0,1fr))`, listStyle: "none", margin: 0, padding: 0 }}>
+      {pasos.map((p, i) => { const on = i === actual, ok = p.hecho && !on, Tag = onIr ? "button" : "span"; return (
+        <li key={p.k} aria-current={on ? "step" : undefined} style={{ position: "relative", minWidth: 0 }}>
+          {i > 0 && <span aria-hidden="true" style={{ position: "absolute", height: 3, borderRadius: 2, top: 18, right: "calc(50% + 21px)", width: "calc(100% - 42px)", background: pasos[i - 1].hecho ? "var(--green)" : "var(--line)" }} />}
+          <Tag {...(onIr ? { type: "button", onClick: () => onIr(p.k) } : {})} aria-label={`Paso ${i + 1}: ${p.t}${p.hecho ? ", hecho" : ""}`} style={{ position: "relative", display: "flex", flexDirection: "column", alignItems: "center", gap: 5, width: "100%", minHeight: 44, padding: "3px 0", background: "none", border: "none", font: "inherit", color: "inherit", cursor: onIr ? "pointer" : "default" }}>
+            <span style={{ width: 33, height: 33, borderRadius: 17, display: "grid", placeItems: "center", fontWeight: 740, fontSize: 15, background: on ? "var(--accent)" : ok ? "color-mix(in srgb, var(--green) 20%, transparent)" : "var(--surface2)", color: on ? "#fff" : ok ? "var(--green)" : "var(--muted)" }}>{ok ? <Icon n="check" s={17} w={2.8} /> : i + 1}</span>
+            <span style={{ maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 12.5, fontWeight: on ? 740 : 640, color: on ? "var(--text)" : "var(--muted)" }}>{p.t}</span>
+          </Tag>
+        </li>); })}
+    </ol>
+  );
+}
 /* ===================== SECCIÓN CON FRANJA DE MARCA (plegable) =====================
    Título con un degradado suave del coral de TIXFAST y el total a la derecha.
    Al tocar la franja se pliega: queda solo el título y su total (modo resumen).
@@ -210,6 +226,16 @@ export function Grupo({ id, i, c, t, n, total, totalColor, children }) {
   );
 }
 
+// Botón que se queda pegado abajo al hacer scroll: tapa la lista también en el hueco que queda detrás de la barra flotante
+export function PieFijo({ children, style }) {
+  const isMobile = useIsMobile();
+  return (
+    <div style={{ position: "sticky", bottom: 0, zIndex: 2, paddingTop: 12, paddingBottom: 4, background: "linear-gradient(transparent, var(--bg) 30%)", ...style }}>
+      <span aria-hidden="true" style={{ position: "absolute", top: "100%", left: 0, right: 0, height: isMobile ? HUECO_NAV : 40, background: "var(--bg)", pointerEvents: "none" }} />
+      {children}
+    </div>
+  );
+}
 // Hoja/modal con pie fijo (el botón de guardar siempre a mano en el móvil)
 // Movimiento de las hojas: en el móvil suben desde abajo; en el ordenador aparecen. Sin desplazamientos si el equipo pide menos movimiento.
 export const HOJA_CSS = `

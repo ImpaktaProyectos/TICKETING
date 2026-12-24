@@ -170,6 +170,25 @@ export function buscaArticulo(a, q) {
 }
 export const UNIDADES = [{ k: "botella", t: "Botella", pl: "botellas" }, { k: "lata", t: "Lata", pl: "latas" }, { k: "unidad", t: "Unidad", pl: "unidades" }, { k: "caja", t: "Caja", pl: "cajas" }, { k: "brik", t: "Brik", pl: "briks" }, { k: "barril", t: "Barril", pl: "barriles" }];
 export const uniTxt = (k, n) => { const u = UNIDADES.find(x => x.k === k) || UNIDADES[2]; return Math.abs(n) === 1 ? u.t.toLowerCase() : u.pl; };
+// Cantidad para leer de un vistazo. Refrescos, cervezas, aguas y energéticas: en cajas (grande) y en botellas (pequeño).
+// 144 de cajas de 24 → { g: "6 cajas", p: "144 botellas" }; 126 → { g: "5 cajas + 6", p: "126 botellas" }. Lo demás, solo botellas.
+export function enCajas(a, v) {
+  const q = Number(v) || 0, pc = a?.porCaja || 1, uds = `${num(q)} ${uniTxt(a?.unidad, q)}`;
+  if (pc <= 1 || q < pc || !POR_VACIOS.has(a?.familia)) return { g: uds, p: "" };
+  const cajas = Math.floor(q / pc + 1e-9), sueltas = r2(q - cajas * pc);
+  return { g: `${cajas} ${cajas === 1 ? "caja" : "cajas"}${sueltas ? ` + ${num(sueltas)}` : ""}`, p: uds };
+}
+export const enCajasTxt = (a, v) => { const x = enCajas(a, v); return x.p ? `${x.g} · ${x.p}` : x.g; };
+// Los cuatro pasos del stock y en cuál se está (actual = -1 cuando ya está todo). Reponer es opcional: no frena si ya se está contando.
+export function pasosStock({ sala = false, hayStock = false, repuesto = false, conteo = false, sellado = false, cerrado = false }) {
+  const pasos = [
+    { k: "entradas", t: "Empezar", hecho: hayStock },
+    { k: "reponer", t: "Reponer", hecho: hayStock && (repuesto || conteo || sellado) },
+    { k: "recuento", t: "Contar", hecho: sellado },
+    { k: sala ? "consumido" : "sobrante", t: sala ? "Pagar" : "Lo que sobra", hecho: sellado && cerrado },
+  ];
+  return { pasos, actual: pasos.findIndex(p => !p.hecho) };
+}
 export const TIPOS_MOV = [
   { k: "entrada", t: "Entrada", largo: "Entrada de mercancía", i: "plus", c: "var(--green)", ink: "#04241b" },
   // Reposición: bebida que se mete en las barras durante la noche (almacén de la sala, otra barra…).

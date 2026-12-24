@@ -33,6 +33,12 @@ export const usaDatafono = (cobro) => cobro !== "efectivo";
 // ¿Se contó la caja antes de cerrarla? (entonces al cerrar solo se pide lo que queda)
 export const conRecuento = (caja) => !!(caja && caja.contadoEn && caja.estado !== "cerrada");
 
+// Pasos de una caja sin tickets: abrir → pagos → contar → cerrar (sin «Pagos» si solo hay datáfono: de ahí no se paga nada)
+export function pasosCaja(caja) {
+  const contada = conRecuento(caja), cerrada = caja?.estado === "cerrada";
+  const pasos = [{ k: "abrir", t: "Abrir", hecho: true }, ...(usaEfectivo(caja?.cobro) ? [{ k: "pagos", t: "Pagos", hecho: true }] : []), { k: "contar", t: "Contar", hecho: contada || cerrada }, { k: "cerrar", t: "Cerrar", hecho: cerrada }];
+  return { pasos, actual: pasos.findIndex(p => !p.hecho) };
+}
 export const CAT_INGRESO_CAJA = "Barras sin tickets";
 export const refCaja = (id, metodo) => `caja:${id}:${metodo === "tarjeta" ? "tarjeta" : "efectivo"}`;
 
