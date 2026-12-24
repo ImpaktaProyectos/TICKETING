@@ -29,9 +29,11 @@
       @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
       /* Foco visible al usar el teclado */
       :focus-visible { outline: 2px solid #ff5a3c; outline-offset: 2px; }
-      /* App instalada en el iPhone con la barra de la hora transparente (iconos añadidos antes del 24/12/2026): iOS deja de dibujar
-         unos 60 px antes del final. Estirar la app hacia ahí CORTA lo de abajo, así que no se estira nada: todo queda dentro de lo
-         que se ve y la barra de abajo se pega al borde visible (el margen del gesto de inicio ya cae fuera). */
+      /* App instalada en el iPhone (iOS 26): si la PÁGINA mide menos que la pantalla, iOS deja de dibujar justo el alto de la barra
+         de la hora antes del final (fallo de WebKit 301108) y recorta lo fijo. No sirve estirar ni encoger lo de dentro: hay que hacer
+         más alta la página, y entonces iOS da la pantalla entera. El tope de 100lvh evita que sobre sitio donde el fallo no existe. */
+      @media (display-mode: standalone) { html { min-height: min(100lvh, calc(100% + env(safe-area-inset-top, 0px))) !important; } }
+      /* Red de seguridad: si aun así faltara un trozo (lo mide ios-hueco.js), la barra se pega al borde que sí se ve */
       html.ios-hueco { --nav-abajo: 6px; }
     </style>
     <!-- En archivo aparte: las reglas de seguridad (CSP) no dejan ejecutar código escrito dentro de la página -->

@@ -76,8 +76,16 @@ const fechaHora = (v) => { if (!v) return ""; const d = new Date(v); if (isNaN(d
 // Movimientos de caja: "gasto" = dinero que sale del cajón · "entrada" = cambio que se añade
 const isEntrada = (g) => g && g.tipo === "entrada";
 const sumMov = (arr, tipo) => round2((arr || []).filter(g => !g.voided && (tipo === "entrada" ? isEntrada(g) : !isEntrada(g))).reduce((t, g) => t + g.importe, 0));
-const APP_VERSION = "2026.12.24c";   // súbela al publicar cambios para verificar la actualización
+const APP_VERSION = "2026.12.24d";   // súbela al publicar cambios para verificar la actualización
 globalThis.TIXFAST_VERSION = APP_VERSION;
+// App instalada en iPhone: medidas junto a la versión, para ver en una captura si iOS da la pantalla entera
+// (alto real / alto que da iOS / margen de arriba-abajo)
+const medidasPantalla = () => {
+  if (!window.navigator.standalone) return "";
+  const d = document.createElement("div"); d.style.cssText = "position:fixed;visibility:hidden;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)"; document.body.appendChild(d);
+  const c = getComputedStyle(d), m = `${parseInt(c.paddingTop)}-${parseInt(c.paddingBottom)}`; d.remove();
+  return ` · pantalla ${screen.height}/${window.innerHeight}/${m}`;
+};
 
 // Detecta pantalla pequeña (móvil) para adaptar el layout
 function useIsMobile(bp = 720) {
@@ -1424,7 +1432,7 @@ export default function App() {
               <MenuRow big icon="swap" label="Cambiar de rol" onClick={() => { setMenuOpen(false); exitToLogin(); }} right={<span style={{ color: "var(--muted)" }}><Ic n="chev" s={16} /></span>} />
               <MenuRow big icon="logout" label="Cerrar sesión" onClick={() => { setMenuOpen(false); logout(); }} tone="danger" />
             </div>
-            <div style={{ textAlign: "center", fontSize: 12, color: "var(--muted)", marginTop: 14 }}>TIXFAST · versión {APP_VERSION}</div>
+            <div style={{ textAlign: "center", fontSize: 12, color: "var(--muted)", marginTop: 14 }}>TIXFAST · versión {APP_VERSION}{medidasPantalla()}</div>
           </div>
         </div>
         </Capa>

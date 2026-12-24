@@ -40,4 +40,9 @@ ok("toda ventana a pantalla completa se abre dentro de <Capa>", () => {
   });
   assert.deepEqual(sin, [], "Ventanas fuera de <Capa>:\n" + sin.join("\n"));
 });
+ok("iPhone (iOS 26): la página crece para que la app llegue hasta abajo", () => {
+  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(html, /display-mode: standalone\) \{ html \{ min-height: min\(100lvh, calc\(100% \+ env\(safe-area-inset-top, 0px\)\)\) !important/);
+  assert.doesNotMatch(html, /bottom:\s*calc\(-1/, "estirar lo fijo hacia abajo lo corta: iOS no dibuja ahí");
+});
 console.log(`\n${n} comprobaciones de estilo correctas`);
