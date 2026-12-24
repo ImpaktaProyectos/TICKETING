@@ -14,7 +14,7 @@ import { MediasNoche, Dato, mediaCfg, nombreGrupo } from "./StockMedias";
 
 const QUIEN = "Admin";
 const horaMov = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }); };
-const SUB_TIPO = { entrada: "Llega mercancía", reposicion: "Metéis más bebida en las barras durante la noche (almacén, otra barra…)", devolucion: "Vuelve al proveedor", merma: "Rotura o derrame", interno: "Personal, artistas" };
+const SUB_TIPO = { entrada: "Llega mercancía", reposicion: "Bebida añadida a las barras durante el evento (almacén, otra barra…)", devolucion: "Vuelve al proveedor", merma: "Rotura o derrame", interno: "Personal, artistas" };
 const ESTADO_FAM = {
   cuadra: { t: "Cuadra", c: "var(--green)", i: "check" },
   falta: { t: "Revisar", c: "var(--amber)", i: "alert" },
@@ -131,10 +131,10 @@ function Resumen({ ev, d, S, cfg, isMobile, ir, alm, sala, guardarSala, Cn, busy
     opciones={[{ k: "yo", t: "La compro yo" }, { k: "sala", t: "La pone la sala" }]} />;
   // Lo que toca ahora: un título, una frase y un botón
   const ahora = actual === 0 ? {
-      t: "Apunta lo que hay al empezar", s: sala ? "Pega el mensaje de WhatsApp tal cual, o apúntalo a mano." : activos.length ? "Sube la factura del proveedor o apúntalo a mano." : "Primero hay que crear tu lista de bebidas.",
+      t: "Apunta lo que hay al empezar", s: sala ? "Añade la lista de bebidas completa o apúntalas una a una." : activos.length ? "Sube la factura del proveedor o apúntalo a mano." : "Primero hay que crear tu lista de bebidas.",
       b: !sala && !activos.length ? "Crear la lista" : "Empezar", f: () => ir(!sala && !activos.length ? "catalogo" : "entradas") }
-    : actual === 1 ? { t: "¿Metéis más bebida?", s: "Apunta lo que se reponga durante la noche. Si no hace falta, pasa a contar cuando acabe la fiesta.", b: "Apuntar lo repuesto", f: () => ir("reponer"), b2: "No hace falta, contar ya", f2: contar }
-    : actual === 2 ? (!d.conteo ? { t: "Cuenta la bebida", s: `Cuando acabe la fiesta. Son ${porContar.length} ${porContar.length === 1 ? "bebida" : "bebidas"}, de una en una.`, b: "Empezar a contar", f: contar }
+    : actual === 1 ? { t: "¿Se ha repuesto bebida?", s: "Apunta lo que se reponga durante el evento. Si no se repone nada, pasa a contar cuando acabe el evento.", b: "Apuntar lo repuesto", f: () => ir("reponer"), b2: "No se ha repuesto, contar", f2: contar }
+    : actual === 2 ? (!d.conteo ? { t: "Cuenta la bebida", s: `Cuando acabe el evento. Son ${porContar.length} ${porContar.length === 1 ? "bebida" : "bebidas"}, de una en una.`, b: "Empezar a contar", f: contar }
       : sinContar.length ? { t: "Cuenta la bebida", s: `Llevas ${porContar.length - sinContar.length} de ${porContar.length}. ${porContar.length === sinContar.length ? "Empiezas" : "Sigues"} con ${sinContar[0].nombre}.`, b: porContar.length === sinContar.length ? "Empezar a contar" : "Seguir contando", f: contar }
       : { t: "Ya está todo contado", s: "Dale un repaso y termina el recuento.", b: "Repasar y terminar", f: () => ir("recuento") })
     : actual === 3 ? (sala ? { t: "Revisa lo que hay que pagar", n: money(aPagar), s: falta ? `Aún no es el total: ${falta}.` : "Está todo contado y con precio.", b: "Ver la cuenta", f: () => ir("consumido") }
@@ -143,7 +143,7 @@ function Resumen({ ev, d, S, cfg, isMobile, ir, alm, sala, guardarSala, Cn, busy
   const estado = [
     ["Lo que había al empezar", nBebidas ? `${nBebidas} ${nBebidas === 1 ? "bebida" : "bebidas"}` : "Sin apuntar"],
     ["Lo que se ha repuesto", nReps ? `${nReps} ${nReps === 1 ? "vez" : "veces"}` : "Nada por ahora"],
-    ["Lo que has contado", sellado ? (sinContar.length ? `Terminado, con ${sinContar.length} sin contar` : "Terminado") : d.conteo ? `${porContar.length - sinContar.length} de ${porContar.length}` : "Al acabar la fiesta"],
+    ["Lo que has contado", sellado ? (sinContar.length ? `Terminado, con ${sinContar.length} sin contar` : "Terminado") : d.conteo ? `${porContar.length - sinContar.length} de ${porContar.length}` : "Al acabar el evento"],
     sala ? ["Lo que hay que pagar", sellado ? money(aPagar) : "Sale solo al terminar de contar"] : ["Lo que sobra", !sellado ? "Después de contar" : sobraPend ? `${sobraPend} por decidir` : "Todo decidido"],
   ];
   const Opcion = ({ i, c, t, sub, f }) => (
@@ -189,7 +189,7 @@ function Resumen({ ev, d, S, cfg, isMobile, ir, alm, sala, guardarSala, Cn, busy
 
     <Seccion id="stock-mas" inicial i="gear" c="var(--muted)" t="Más opciones">
       {actual !== 0 && <div style={{ paddingBottom: 14 }}><b style={{ display: "block", fontSize: 14, marginBottom: 8 }}>¿Quién pone la bebida?</b>{quien}</div>}
-      {sala && <Opcion i="euro" c="#a855f7" t="Bebidas y precios" sub={nocheSinPrecio ? `${nocheSinPrecio} sin precio` : "Los precios de esta fiesta"} f={() => ir("noche")} />}
+      {sala && <Opcion i="euro" c="#a855f7" t="Bebidas y precios" sub={nocheSinPrecio ? `${nocheSinPrecio} sin precio` : "Los precios de este evento"} f={() => ir("noche")} />}
       <Opcion i="box" c="#3b82f6" t="Lista de bebidas" sub={activos.length ? `${activos.length} bebidas para todos tus eventos` : "Aún no hay ninguna"} f={() => ir("catalogo")} />
       <Opcion i="crate" c="#14b8a6" t="Almacén" sub={guardados.length ? `${guardados.length} ${guardados.length === 1 ? "bebida guardada" : "bebidas guardadas"} · ${money(guardados.reduce((t, a) => t + (alm.saldo[a.id] || 0) * (alm.costeMedio[a.id] ?? a.coste ?? 0), 0))}` : "Lo que guardas para otro evento"} f={() => ir("almacen")} />
       <Opcion i="glass" c="var(--accent)" t="Recetas" sub={hayVentas ? `${prodOk} de ${prodVendidos.length} confirmadas` : "Qué bebida lleva cada producto del TPV"} f={() => ir("recetas")} />
@@ -304,18 +304,18 @@ function Entradas({ ev, d, S, busy, run, isMobile, ir, alm, recargarAlm, onRecar
   const activos = d.articulos.filter(a => a.activo);
   const pegarSheet = pegar && <PegarStock ev={ev} d={d} busy={busy} run={run} sala={sala} guardarSala={guardarSala} onClose={() => setPegar(false)} />;
   const deLaNoche = sala && !reponer && (<div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 8 }}>
-    <Accion i="clipboard" c="var(--accent)" solid t="Pegar stock inicial" sub="El mensaje tal cual: «9 eristoff, 15 jagger…»" onClick={() => setPegar(true)} />
-    <Accion i="box" c="#a855f7" t="Bebidas y precios" sub="Los precios de esta fiesta: a mano, pegados o desde la tarifa" onClick={() => ir("noche")} />
+    <Accion i="clipboard" c="var(--accent)" solid t="Añadir stock inicial" sub="Escribe o pega la lista de bebidas con sus cantidades" onClick={() => setPegar(true)} />
+    <Accion i="box" c="#a855f7" t="Bebidas y precios" sub="Precios de este evento: a mano, en lista o desde una tarifa" onClick={() => ir("noche")} />
   </div>);
-  if (!activos.length && sala) return <>{deLaNoche}<section style={C.panel}><Vacio i="clipboard" t="Aún no hay stock en esta fiesta." sub="Pega el mensaje con lo que hay al empezar o sube el albarán de la sala." /></section>
+  if (!activos.length && sala) return <>{deLaNoche}<section style={C.panel}><Vacio i="clipboard" t="Aún no hay stock en este evento." sub="Añade la lista de bebidas con sus cantidades o sube el albarán de la sala." /></section>
     <button onClick={() => setSubir(true)} style={{ ...C.btnGhost, width: "100%", minHeight: 48 }}><Icon n="file" s={16} />Subir albarán o factura (PDF)</button>
     {pegarSheet}{subir && <SubirFactura ev={ev} d={d} busy={busy} run={run} pagoConsumo onClose={() => setSubir(false)} onAplicada={(conGasto) => { if (conGasto) onRecargarCRM?.(); }} />}</>;
-  if (!activos.length) return <section style={C.panel}><Vacio i="box" t="Primero necesitas tu lista de bebidas." sub="Carga la de Monteagudo con un toque o crea las tuyas." /><div style={{ display: "flex", justifyContent: "center", marginTop: 12 }}><button onClick={() => ir("catalogo")} style={C.btnPrimary}><Icon n="box" s={16} />Ir a la lista</button></div></section>;
+  if (!activos.length) return <section style={C.panel}><Vacio i="box" t="Primero necesitas tu lista de bebidas." sub="Empieza con el catálogo inicial o crea las tuyas." /><div style={{ display: "flex", justifyContent: "center", marginTop: 12 }}><button onClick={() => ir("catalogo")} style={C.btnPrimary}><Icon n="box" s={16} />Ir a la lista</button></div></section>;
   return (<>
     {deLaNoche}
     {reponer && <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 8 }}>
       <Accion i="plus" c="var(--accent)" solid t="Apuntar lo repuesto" sub="Elige la bebida y pon cuántas cajas o botellas" onClick={() => setForm({ tipo: "reposicion" })} />
-      <Accion i="clipboard" c="#14b8a6" t="Pegar mensaje de WhatsApp" sub="Lo repuesto, tal cual te lo mandan" onClick={() => setPegarRepo(true)} />
+      <Accion i="clipboard" c="#14b8a6" t="Añadir lista de reposición" sub="Escribe o pega varias bebidas a la vez" onClick={() => setPegarRepo(true)} />
     </div>}
     <div style={{ display: "grid", gridTemplateColumns: isMobile || !enAlmacen || reponer ? "1fr" : "1fr 1fr", gap: 8 }}>
       {!reponer && <Accion i="file" c={sala ? "#3b82f6" : "var(--accent)"} solid={!sala} t="Subir factura (PDF)" sub="Facturas, devoluciones y abonos: se leen solos y los revisas antes de guardar" onClick={() => setSubir(true)} />}
@@ -325,7 +325,7 @@ function Entradas({ ev, d, S, busy, run, isMobile, ir, alm, recargarAlm, onRecar
       </button>}
     </div>
     <section style={C.panel}>
-      <Head i="receipt" t={reponer ? "Lo que hay en total" : "Bebidas de esta fiesta"} sub={vista === "totales" ? reponer ? "Toca una bebida para sumarle lo que habéis metido de más." : "Toca una bebida para corregir lo que había al empezar." : "Toca el lápiz para cambiar un apunte o anularlo. Nada se borra: el cambio queda en la lista."} right={<b style={{ fontSize: 17 }}>{money(S.valorEntrada)}</b>} />
+      <Head i="receipt" t={reponer ? "Lo que hay en total" : "Bebidas de este evento"} sub={vista === "totales" ? reponer ? "Toca una bebida para sumarle lo que se ha repuesto." : "Toca una bebida para corregir lo que había al empezar." : "Toca el lápiz para cambiar un apunte o anularlo. Nada se borra: el cambio queda en la lista."} right={<b style={{ fontSize: 17 }}>{money(S.valorEntrada)}</b>} />
       {d.movimientos.length > 0 && <>
         <Buscar q={q} setQ={setQ} />
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 6 }}>
@@ -333,7 +333,7 @@ function Entradas({ ev, d, S, busy, run, isMobile, ir, alm, recargarAlm, onRecar
         </div>
         {vista !== "totales" && <div style={{ marginBottom: 6 }}><Seg size="sm" valor={filtro} onChange={setFiltro} opciones={[{ k: "todos", t: "Todos" }, ...TIPOS_MOV.map(t => ({ k: t.k, t: t.t }))]} /></div>}
       </>}
-      {lista.length === 0 && <Vacio i="plus" t="Todavía no hay nada apuntado." sub="Empieza por lo que hay al empezar: lo que pone la factura, el albarán o el mensaje." />}
+      {lista.length === 0 && <Vacio i="plus" t="Todavía no hay nada apuntado." sub="Empieza por lo que hay al empezar: lo que pone la factura, el albarán o tu lista." />}
       {lista.length > 0 && vista === "totales" ? (() => {
         // Por bebida: stock inicial + reposiciones = lo que ha entrado en la noche
         const arts = d.articulos.filter(a => E[a.id] && (E[a.id].total > 0 || E[a.id].devuelto || E[a.id].merma || E[a.id].interno) && buscaArticulo(a, q));
@@ -374,7 +374,7 @@ function Entradas({ ev, d, S, busy, run, isMobile, ir, alm, recargarAlm, onRecar
     </div>
     {!reponer && <Documentos ev={ev} d={d} busy={busy} run={run} onRecargarCRM={onRecargarCRM} />}
     {P.actual >= 0 && P.actual < 3 && d.movimientos.length > 0 && (reponer
-      ? <button onClick={() => ir("recuento")} style={{ ...C.btnGhost, width: "100%", minHeight: 52, fontSize: 15.5 }}>Fiesta terminada: ir a contar<Icon n="right" s={17} /></button>
+      ? <button onClick={() => ir("recuento")} style={{ ...C.btnGhost, width: "100%", minHeight: 52, fontSize: 15.5 }}>Evento terminado: ir a contar<Icon n="right" s={17} /></button>
       : <button onClick={() => ir("resumen")} style={{ ...C.btnGhost, width: "100%", minHeight: 52, fontSize: 15.5 }}>Ya está todo, seguir<Icon n="right" s={17} /></button>)}
     {bebida && artById[bebida] && <BebidaSheet a={artById[bebida]} inicio={reponer ? "reponer" : "inicial"} ev={ev} e={E[bebida]} movs={d.movimientos.filter(m => m.articuloId === bebida)} sellado={d.conteo?.estado === "sellado"} busy={busy} run={run} onClose={() => setBebida(null)}
       onMov={(f) => { setBebida(null); setForm(f); }} />}
@@ -499,7 +499,7 @@ function BebidaSheet({ a, inicio = "reponer", ev, e, movs, sellado, busy, run, o
     </div>);
   return (
     <Sheet title={a.nombre} onClose={onClose}
-      footer={<button disabled={!puede || busy} onClick={guardar} style={{ ...C.btnPrimary, width: "100%", minHeight: 54, fontSize: 16, opacity: puede && !busy ? 1 : .45 }}>{busy ? "Guardando…" : reponer ? (mas > 0 ? `Sumar ${ut(mas)} de reposición` : "Pon cuántas has metido") : iniciales.length > 1 ? "Elige abajo cuál corregir" : puede ? `Dejar el inicial en ${ut(ini)}` : ini > 0 ? "Sin cambios" : "Pon la cantidad"}</button>}>
+      footer={<button disabled={!puede || busy} onClick={guardar} style={{ ...C.btnPrimary, width: "100%", minHeight: 54, fontSize: 16, opacity: puede && !busy ? 1 : .45 }}>{busy ? "Guardando…" : reponer ? (mas > 0 ? `Sumar ${ut(mas)} de reposición` : "Indica cuántas se han repuesto") : iniciales.length > 1 ? "Elige abajo cuál corregir" : puede ? `Dejar el inicial en ${ut(ini)}` : ini > 0 ? "Sin cambios" : "Indica la cantidad"}</button>}>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 8, marginBottom: 14 }}>
         <Dato l="Inicial" v={num(!reponer && iniciales.length < 2 ? r2(inicial - (uno?.cantidad || 0) + ini) : inicial)} />
         <Dato l="Repuesto" v={reponer && mas > 0 ? `${num(repuesto)} + ${num(mas)}` : num(repuesto)} c={rep.c} />
@@ -507,13 +507,13 @@ function BebidaSheet({ a, inicio = "reponer", ev, e, movs, sellado, busy, run, o
       </div>
       <div style={{ marginBottom: 14 }}><Seg full valor={modo} onChange={setModo} opciones={[{ k: "reponer", t: "Reponer", i: "plus", c: rep.c, ink: rep.ink }, { k: "inicial", t: "Corregir inicial", i: "edit" }]} /></div>
       {reponer ? <>
-        <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 12 }}>Lo que habéis metido de más durante la noche. Se anota aparte del stock inicial.</div>
+        <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 12 }}>Bebida añadida durante el evento. Se anota aparte del stock inicial.</div>
         {steppers(rc, setRc, rs, setRs)}
         <div style={{ height: 14 }} />
         <Field l="¿De dónde viene? (opcional)"><input value={nota} maxLength={300} onChange={x => setNota(x.target.value)} placeholder="Ej.: almacén de la sala, a la barra 1" style={C.input} /></Field>
       </> : iniciales.length > 1
         ? <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 14 }}>El stock inicial de esta bebida son {iniciales.length} apuntes. Toca abajo el lápiz del que esté mal.</div>
-        : <><div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 12 }}>Solo si te equivocaste al apuntar lo que había al empezar. Si habéis metido más durante la noche, usa «Reponer».</div>{steppers(ic, setIc, is, setIs)}<div style={{ height: 14 }} /></>}
+        : <><div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 12 }}>Solo si te equivocaste al apuntar lo que había al empezar. Si se ha añadido más durante el evento, usa «Reponer».</div>{steppers(ic, setIc, is, setIs)}<div style={{ height: 14 }} /></>}
       {sellado && <div style={{ fontSize: 13, fontWeight: 640, color: "var(--amber)", marginBottom: 14 }}>El recuento ya está terminado: este cambio modifica lo consumido y lo que se paga.</div>}
       {vivos.length > 0 && <Field l="Sus apuntes">
         {[...vivos].reverse().map(m => { const t = tipoInfo(claseMov(m)); return (
@@ -569,11 +569,11 @@ function MovForm({ tipo0, art0, editar, articulos, busy, onClose, onSave, onAnul
     <Sheet title={E ? `Editar · ${t.t}` : t.largo} onClose={onClose}
       footer={<div style={{ display: "flex", gap: 8 }}>
         {!E && <button disabled={!ok || busy} onClick={() => guardar(true)} style={{ ...C.btnGhost, opacity: ok && !busy ? 1 : .45 }}><Icon n="plus" s={16} />{isMobile ? "Y otro" : "Guardar y otro"}</button>}
-        <button disabled={!ok || busy} onClick={() => guardar(false)} style={{ ...C.btnPrimary, flex: 1, minHeight: 52, fontSize: 16, opacity: ok && !busy ? 1 : .45 }}>{busy ? "Guardando…" : !a ? "Elige el artículo" : total <= 0 ? "Pon la cantidad" : E ? (cambia ? `Guardar: ${num(total)} ${uniTxt(a.unidad, total)}` : "Sin cambios") : `Guardar ${num(total)} ${uniTxt(a.unidad, total)}`}</button>
+        <button disabled={!ok || busy} onClick={() => guardar(false)} style={{ ...C.btnPrimary, flex: 1, minHeight: 52, fontSize: 16, opacity: ok && !busy ? 1 : .45 }}>{busy ? "Guardando…" : !a ? "Elige el artículo" : total <= 0 ? "Indica la cantidad" : E ? (cambia ? `Guardar: ${num(total)} ${uniTxt(a.unidad, total)}` : "Sin cambios") : `Guardar ${num(total)} ${uniTxt(a.unidad, total)}`}</button>
       </div>}>
-      {E ? <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 12 }}>Antes: <b style={{ color: "var(--text)" }}>{cantTxt(a0, E.cantidad)}</b>. Pon la cantidad buena con + y −. El apunte de antes queda en el historial como «Cambiado».</div>
+      {E ? <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 12 }}>Antes: <b style={{ color: "var(--text)" }}>{cantTxt(a0, E.cantidad)}</b>. Corrige la cantidad con + y −. El apunte de antes queda en el historial como «Cambiado».</div>
         : <Field l="Tipo"><Seg full size="sm" valor={tipo} onChange={setTipo} opciones={TIPOS_MOV.map(x => ({ k: x.k, t: isMobile ? x.t.replace("Consumo interno", "Interno") : x.t, c: x.c, ink: x.ink }))} /></Field>}
-      {tipo === "reposicion" && !E && <div style={{ fontSize: 12.5, color: "var(--muted)", margin: "-6px 0 12px" }}>Bebida que metéis en las barras durante la noche: del almacén de la sala, de otra barra o comprada en el momento. Suma al stock igual que una entrada.</div>}
+      {tipo === "reposicion" && !E && <div style={{ fontSize: 12.5, color: "var(--muted)", margin: "-6px 0 12px" }}>Bebida que se añade a las barras durante el evento: del almacén de la sala, de otra barra o comprada en el momento. Suma al stock igual que una entrada.</div>}
       <Field l="Artículo">{E ? <ArtPicker articulos={articulos} valor={artId} onChange={() => {}} fijo /> : <ArtPicker articulos={articulos} valor={artId} onChange={setArtId} />}</Field>
       {a && <>
         <div style={{ display: "grid", gridTemplateColumns: porCaja > 1 ? "1fr 1fr" : "1fr", gap: 12, marginBottom: 12 }}>
@@ -595,7 +595,7 @@ function MovForm({ tipo0, art0, editar, articulos, busy, onClose, onSave, onAnul
             ? <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}><span style={{ flex: "1 1 160px", fontSize: 13 }}>Deja de contar, pero queda en la lista tachado.</span><button disabled={busy} onClick={onAnular} style={{ ...C.btnSm, minHeight: 44, color: "var(--red)", borderColor: "var(--red)" }}>Sí, anular</button><button onClick={() => setSeguroAnular(false)} style={{ ...C.btnSm, minHeight: 44 }}>No</button></div>
             : <button onClick={() => setSeguroAnular(true)} style={{ ...C.btnSm, minHeight: 44, color: "var(--red)" }}><Icon n="trash" s={14} />Anular este apunte entero</button>}
         </div>}
-        <Field l={tipo === "reposicion" ? "¿De dónde viene? (opcional)" : "Nota (opcional)"} mb={4}><input value={nota} maxLength={300} onChange={e => setNota(e.target.value)} placeholder={tipo === "merma" ? "Ej.: se cayó una botella en barra 2" : tipo === "reposicion" ? "Ej.: almacén de la sala, a la barra 1" : ""} style={C.input} /></Field>
+        <Field l={tipo === "reposicion" ? "¿De dónde viene? (opcional)" : "Nota (opcional)"} mb={4}><input value={nota} maxLength={300} onChange={e => setNota(e.target.value)} placeholder={tipo === "merma" ? "Ej.: rotura en la barra 2" : tipo === "reposicion" ? "Ej.: almacén de la sala, a la barra 1" : ""} style={C.input} /></Field>
       </>}
     </Sheet>
   );
@@ -818,10 +818,10 @@ function Recuento({ ev, d, S, busy, run, isMobile, ir, opcion, sala, guardarSala
   if (!c) return (
     <section style={{ ...C.hero, padding: isMobile ? 18 : 26 }}>
       <Tile n="clipboard" s={52} />
-      <div style={{ fontWeight: 740, fontSize: 23, marginTop: 12 }}>Cuenta cuando acabe la fiesta</div>
-      <div style={{ fontSize: 14.5, color: "var(--muted)", marginTop: 6, lineHeight: 1.5, maxWidth: 560 }}>Te las pido de una en una. En refrescos, cervezas y aguas puedes contar las cajas vacías o lo que queda, lo que te sea más fácil.</div>
+      <div style={{ fontWeight: 740, fontSize: 23, marginTop: 12 }}>Cuenta cuando acabe el evento</div>
+      <div style={{ fontSize: 14.5, color: "var(--muted)", marginTop: 6, lineHeight: 1.5, maxWidth: 560 }}>Las bebidas se cuentan de una en una. En refrescos, cervezas y aguas puedes contar las cajas vacías o lo que queda, lo que te sea más fácil.</div>
       <button disabled={busy || lista.length === 0} onClick={empezar} style={{ ...C.btnPrimary, width: "100%", marginTop: 16, minHeight: 54, fontSize: 16.5, opacity: lista.length ? 1 : .45 }}>Empezar a contar{lista.length ? ` (${lista.length})` : ""}</button>
-      {lista.length > 0 && <button disabled={busy} onClick={() => setPegarFin(true)} style={{ ...C.btnGhost, width: "100%", marginTop: 8, minHeight: 50 }}><Icon n="clipboard" s={17} />Pegar mensaje de WhatsApp</button>}
+      {lista.length > 0 && <button disabled={busy} onClick={() => setPegarFin(true)} style={{ ...C.btnGhost, width: "100%", marginTop: 8, minHeight: 50 }}><Icon n="clipboard" s={17} />Añadir lista de sobrantes</button>}
       {lista.length === 0 && <div style={{ fontSize: 12.5, color: "var(--amber)", marginTop: 10, fontWeight: 640 }}>Primero apunta lo que había al empezar.</div>}
       {pegarFinSheet}
     </section>
@@ -841,7 +841,7 @@ function Recuento({ ev, d, S, busy, run, isMobile, ir, opcion, sala, guardarSala
     </section>
 
     <section style={C.panel}>
-      {!sellado && <button disabled={busy} onClick={() => setPegarFin(true)} style={{ ...C.btnGhost, width: "100%", minHeight: 50, marginBottom: 10 }}><Icon n="clipboard" s={17} />Pegar mensaje de WhatsApp</button>}
+      {!sellado && <button disabled={busy} onClick={() => setPegarFin(true)} style={{ ...C.btnGhost, width: "100%", minHeight: 50, marginBottom: 10 }}><Icon n="clipboard" s={17} />Añadir lista de sobrantes</button>}
       <Buscar q={q} setQ={setQ} />
       <div style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 8 }}>
         <button onClick={() => setFam("")} style={{ ...C.seg, ...(fam === "" ? C.segOn : {}) }}>Todos · {lista.length}</button>
@@ -938,7 +938,7 @@ function ContarSheet({ a, linea, hay, orden, ultima, porVacios, setPorVacios, bu
         {!otra ? <button type="button" onClick={() => setOtra(true)} style={{ ...C.btnGhost, width: "100%", minHeight: 46 }}><Icon n="crate" s={16} />Contar por cajas</button>
           : <><b style={{ display: "block", fontSize: 14, marginBottom: 8 }}>¿Cuántas {uds} trae cada caja?</b>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(4,minmax(0,1fr))", gap: 6 }}>{[24, 20, 12, 6].map(n => <button key={n} type="button" disabled={busy} onClick={async () => { if (await onPorCaja(n)) { setCajas(Math.floor(sueltas / n)); setSueltas(r2(sueltas - Math.floor(sueltas / n) * n)); } }} style={{ ...C.btnGhost, minHeight: 48, padding: 0, fontSize: 16 }}>{n}</button>)}</div>
-            <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 6 }}>Se guarda para las próximas fiestas.</div></>}
+            <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 6 }}>Se guarda para los próximos eventos.</div></>}
       </div>}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 14 }}>
         {(vacios || contado > 0) && <button type="button" disabled={busy} onClick={() => onSave({ cajas: 0, sueltas: 0, abierta: 0, total: 0 }, true)} style={{ ...C.btnSm, flex: "1 1 140px", justifyContent: "center", fontSize: 13.5 }}>No queda nada</button>}
@@ -1055,7 +1055,7 @@ function Consumido({ ev, d, cfg, busy, run, isMobile, ir, sala, guardarSala, Cn,
     </section>
 
     <section style={C.panel}>
-      <label style={C.toggleRow}><span><b style={{ display: "block" }}>La sala me cobra el IVA</b><span style={{ fontSize: 12.5, color: "var(--muted)", fontWeight: 600 }}>{conIva ? "10 % en refrescos y agua, 21 % en alcohol (o el de su albarán)" : "Se paga el precio tal cual"}</span></span><Switch on={conIva} onClick={() => !busy && run(() => guardarSala({ conIva: !conIva }))} /></label>
+      <label style={C.toggleRow}><span><b style={{ display: "block" }}>La sala me cobra el IVA</b><span style={{ fontSize: 12.5, color: "var(--muted)", fontWeight: 600 }}>{conIva ? "10 % en refrescos y agua, 21 % en alcohol (o el de su albarán)" : "Se paga el precio sin añadir IVA"}</span></span><Switch on={conIva} onClick={() => !busy && run(() => guardarSala({ conIva: !conIva }))} /></label>
     </section>
 
     {d.conteo && <MediasNoche ev={ev} filas={Cn.filas} coste={aPagar} conIva={conIva} cfg={cfg} ajustes={ajustes} onGuardarAjustes={onGuardarAjustes} cajas={cajas} busy={busy} run={run} isMobile={isMobile} />}
@@ -1071,15 +1071,15 @@ function Catalogo({ d, busy, run, isMobile, ajustes, onGuardarAjustes }) {
   const activos = d.articulos.filter(a => a.activo), ocultos = d.articulos.filter(a => !a.activo);
   const tieneMonteagudo = d.articulos.some(a => a.proveedor === "Monteagudo");
   // Los de Monteagudo que ya están (por código o porque ya tienes esa misma bebida) no se vuelven a crear
-  const sembrar = () => run(() => crm.sembrarCatalogo(CATALOGO_MONTEAGUDO.filter(x => !d.articulos.some(a => a.codigo === x.codigo && a.proveedor === x.proveedor) && !bebidaExistente(x, d.articulos))), "Catálogo de Monteagudo cargado");
+  const sembrar = () => run(() => crm.sembrarCatalogo(CATALOGO_MONTEAGUDO.filter(x => !d.articulos.some(a => a.codigo === x.codigo && a.proveedor === x.proveedor) && !bebidaExistente(x, d.articulos))), "Catálogo inicial cargado");
   const nuevo = () => setEdit({ nombre: "", familia: "destilado", unidad: "botella", ml: 700, porCaja: 1, coste: null, retornable: false, activo: true });
   if (!d.articulos.length) return (
     <section style={{ ...C.hero, padding: isMobile ? 18 : 26 }}>
       <Tile n="box" s={52} />
-      <div style={{ fontWeight: 740, fontSize: 22, marginTop: 12 }}>Empieza con tu catálogo</div>
-      <div style={{ fontSize: 14, color: "var(--muted)", marginTop: 6, lineHeight: 1.5, maxWidth: 580 }}>He preparado los <b style={{ color: "var(--text)" }}>32 artículos de Distribuciones Monteagudo</b> que salen en tus facturas, con su código, formato (70 cl, 1 L, caja de 24…) y el coste por botella sin IVA. Después puedes cambiar lo que quieras.</div>
+      <div style={{ fontWeight: 740, fontSize: 22, marginTop: 12 }}>Crea tu lista de bebidas</div>
+      <div style={{ fontSize: 14, color: "var(--muted)", marginTop: 6, lineHeight: 1.5, maxWidth: 580 }}>El catálogo inicial incluye <b style={{ color: "var(--text)" }}>32 bebidas habituales</b> con su formato (70 cl, 1 L, caja de 24…) y un coste por botella sin IVA. Puedes cambiarlo todo después.</div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 16 }}>
-        <button disabled={busy} onClick={sembrar} style={{ ...C.btnPrimary, minHeight: 50, padding: "0 20px" }}><Icon n="box" s={18} />Cargar catálogo de Monteagudo</button>
+        <button disabled={busy} onClick={sembrar} style={{ ...C.btnPrimary, minHeight: 50, padding: "0 20px" }}><Icon n="box" s={18} />Cargar catálogo inicial</button>
         <button onClick={nuevo} style={C.btnGhost}><Icon n="plus" s={16} />Crear a mano</button>
       </div>
     </section>
@@ -1088,7 +1088,7 @@ function Catalogo({ d, busy, run, isMobile, ajustes, onGuardarAjustes }) {
     <BebidasRepetidas d={d} busy={busy} run={run} ajustes={ajustes} onGuardarAjustes={onGuardarAjustes} />
     <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
       <button onClick={nuevo} style={C.btnPrimary}><Icon n="plus" s={16} w={2.4} />Nuevo artículo</button>
-      {!tieneMonteagudo && <button disabled={busy} onClick={sembrar} style={C.btnGhost}><Icon n="box" s={16} />Añadir los de Monteagudo</button>}
+      {!tieneMonteagudo && <button disabled={busy} onClick={sembrar} style={C.btnGhost}><Icon n="box" s={16} />Añadir catálogo inicial</button>}
     </div>
     {FAMILIAS.map(f => { const xs = ordenarPorBebida(activos.filter(a => a.familia === f.k)); if (!xs.length) return null; return (
       <section key={f.k} style={C.panel}>

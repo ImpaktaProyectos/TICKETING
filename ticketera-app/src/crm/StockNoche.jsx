@@ -45,28 +45,28 @@ export function CatalogoNoche({ ev, d, busy, run, isMobile, sala, guardarSala, i
   const sinPrecio = noche.filter(a => precios[a.id]?.precio == null);
   const valor = noche.reduce((t, a) => t + (entro[a.id] || 0) * (precios[a.id]?.precio || 0), 0);
   const filas = [...noche].sort((a, b) => (precios[a.id] ? 1 : 0) - (precios[b.id] ? 1 : 0) || compararArticulos(a, b));
-  if (!sala) return <section style={C.panel}><Vacio i="box" t="Esta pantalla es para fiestas en las que la bebida la pone la sala." sub="Elígelo en Stock: «La pone la sala»." /></section>;
+  if (!sala) return <section style={C.panel}><Vacio i="box" t="Esta pantalla es para eventos en los que la bebida la pone la sala." sub="Elígelo en Stock: «La pone la sala»." /></section>;
   return (<>
     <section style={{ ...C.hero, padding: isMobile ? 16 : 22 }}>
       <div style={C.label}>Bebidas y precios · {ev.name}</div>
       <div style={{ fontSize: isMobile ? 34 : 44, fontWeight: 740, letterSpacing: "-.02em", lineHeight: 1.05, marginTop: 4 }}>{noche.length ? money(valor) : "Sin productos"}</div>
-      <div style={{ marginTop: 8 }}><Badge c="var(--accent)"><Icon n="lock" s={12} w={2.2} />Solo de esta fiesta</Badge></div>
-      <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 6 }}>{noche.length ? `Stock inicial a precio de la noche, sin IVA · ${noche.length} ${noche.length === 1 ? "producto" : "productos"}` : "Pega lo que hay al empezar y pon los precios de esta fiesta."}</div>
-      <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 4 }}>Este stock y estos precios son solo de <b style={{ color: "var(--text)" }}>{ev.name}</b>: no cambian los de otras fiestas.</div>
+      <div style={{ marginTop: 8 }}><Badge c="var(--accent)"><Icon n="lock" s={12} w={2.2} />Solo de este evento</Badge></div>
+      <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 6 }}>{noche.length ? `Stock inicial a precio de la noche, sin IVA · ${noche.length} ${noche.length === 1 ? "producto" : "productos"}` : "Añade el stock inicial y los precios de este evento."}</div>
+      <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 4 }}>Este stock y estos precios son solo de <b style={{ color: "var(--text)" }}>{ev.name}</b>: no cambian los de otros eventos.</div>
       {sinPrecio.length > 0 && <div style={{ fontSize: 13, color: "var(--amber)", fontWeight: 680, marginTop: 6 }}>{sinPrecio.length} sin precio: sin él no se puede calcular lo consumido.</div>}
     </section>
 
     <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(3,minmax(0,1fr))", gap: 8 }}>
-      <Accion i="clipboard" c="var(--accent)" solid t="Pegar stock inicial" sub="El mensaje tal cual: «9 eristoff, 15 jagger…»" onClick={() => setPegar(true)} />
-      <Accion i="file" c="#3b82f6" t="Importar precios" sub="Tarifa de esta fiesta en PDF, Excel o CSV" onClick={() => setImportar("archivo")} />
-      <Accion i="copy" c="#a855f7" t="Pegar precios" sub="Columnas de Excel o «Brugal 13,20»" onClick={() => setImportar("pegar")} />
+      <Accion i="clipboard" c="var(--accent)" solid t="Añadir stock inicial" sub="Escribe o pega la lista de bebidas con sus cantidades" onClick={() => setPegar(true)} />
+      <Accion i="file" c="#3b82f6" t="Importar precios" sub="Tarifa de este evento en PDF, Excel o CSV" onClick={() => setImportar("archivo")} />
+      <Accion i="copy" c="#a855f7" t="Añadir lista de precios" sub="Escríbela o pégala desde Excel" onClick={() => setImportar("pegar")} />
     </div>
 
     <BebidasRepetidas d={d} busy={busy} run={run} ajustes={ajustes} onGuardarAjustes={onGuardarAjustes} />
 
     <section style={C.panel}>
-      <Head i="box" t="Productos y precios" sub="Toca un precio para cambiarlo. Es el precio por unidad sin IVA y solo vale para esta fiesta." />
-      {filas.length === 0 && <Vacio i="clipboard" t="Aún no hay productos en esta fiesta." sub="Empieza pegando el stock inicial. Los precios los puedes poner antes o después." />}
+      <Head i="box" t="Productos y precios" sub="Toca un precio para cambiarlo. Es el precio por unidad sin IVA y solo vale para este evento." />
+      {filas.length === 0 && <Vacio i="clipboard" t="Aún no hay productos en este evento." sub="Empieza añadiendo el stock inicial. Los precios los puedes poner antes o después." />}
       {filas.map(a => { const fam = famInfo(a.familia), p = precios[a.id]; return (
         <div key={a.id} style={{ ...C.row, alignItems: "center", gap: 10 }}>
           <span style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0, flex: 1 }}>
@@ -110,8 +110,8 @@ export function PrecioNoche({ a, actual, busy, onClose, onSave }) {
     <Sheet title={`Precio de ${a.nombre}`} onClose={onClose}
       footer={<button disabled={!ok || busy} onClick={() => onSave(base)} style={{ ...C.btnPrimary, width: "100%", minHeight: 52, fontSize: 16, opacity: ok && !busy ? 1 : .45 }}>{busy ? "Guardando…" : "Guardar precio de la noche"}</button>}>
       <Field l={`Precio por ${uniTxt(a.unidad, 1)}`}><MoneyInput value={v} onChange={setV} autoFocus big /></Field>
-      <label style={{ ...C.toggleRow, marginBottom: 12 }}><span><b style={{ display: "block" }}>Este precio lleva IVA</b><span style={{ fontSize: 12, color: "var(--muted)", fontWeight: 600 }}>{conIva ? `Se guarda sin el ${iva} %: ${pTxt(base)}` : "Se guarda tal cual, sin IVA"}</span></span><Switch on={conIva} onClick={() => setConIva(x => !x)} /></label>
-      <div style={{ fontSize: 12.5, color: "var(--muted)" }}>Solo vale para esta fiesta: en otra fiesta este producto puede tener otro precio.</div>
+      <label style={{ ...C.toggleRow, marginBottom: 12 }}><span><b style={{ display: "block" }}>Este precio lleva IVA</b><span style={{ fontSize: 12, color: "var(--muted)", fontWeight: 600 }}>{conIva ? `Se guarda sin el ${iva} %: ${pTxt(base)}` : "Se guarda sin añadir IVA"}</span></span><Switch on={conIva} onClick={() => setConIva(x => !x)} /></label>
+      <div style={{ fontSize: 12.5, color: "var(--muted)" }}>Solo vale para este evento: en otro evento este producto puede tener otro precio.</div>
     </Sheet>
   );
 }
@@ -125,11 +125,11 @@ function ElegirProducto({ texto, noche, onClose, onElegir }) {
   return (
     <Sheet title="¿Qué producto es?" onClose={onClose}>
       <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 8 }}>Escrito: <b style={{ color: "var(--text)" }}>{texto}</b></div>
-      <input value={q} onChange={e => setQ(e.target.value)} placeholder="Busca: brugal, larios 12, tónica…" style={{ ...C.input, minHeight: 48, fontSize: 16, marginBottom: 10 }} autoFocus />
+      <input value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar por nombre o tipo de bebida" style={{ ...C.input, minHeight: 48, fontSize: 16, marginBottom: 10 }} autoFocus />
       {lista.filter(p => !yaEsta(p)).map(p => { const fam = famInfo(p.familia); return (
         <button key={p.id} onClick={() => onElegir(p)} style={{ ...C.row, width: "100%", background: "none", border: "none", borderBottom: "1px solid var(--line)", cursor: "pointer", color: "var(--text)", textAlign: "left", alignItems: "center", minHeight: 52 }}>
           <span style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}><Tile n={fam.i} c={fam.c} s={32} /><b style={{ minWidth: 0 }}>{p.nombre}</b></span>
-          {p.deLaNoche ? <Badge c="var(--green)">De esta fiesta</Badge> : <Icon n="right" s={16} c="var(--muted)" />}
+          {p.deLaNoche ? <Badge c="var(--green)">De este evento</Badge> : <Icon n="right" s={16} c="var(--muted)" />}
         </button>); })}
       {q.trim() && <button onClick={() => onElegir({ id: null, nombre: nombreLibre(q), nuevo: true })} style={{ ...C.btnGhost, width: "100%", minHeight: 48, marginTop: 10 }}><Icon n="plus" s={16} />Crear «{nombreLibre(q)}»</button>}
     </Sheet>
@@ -163,7 +163,7 @@ export function PegarStock({ ev, d, busy, run, sala, guardarSala, onClose }) {
           if (!creados[clave]) creados[clave] = (await crearArticulo({ nombre: f.nombreNuevo, familia: f.familia, unidad: f.unidad, ml: f.ml, porCaja: f.cajas ? f.cajaDe : 1, confirmar: f.confianza !== "alta" }, d.articulos)).id;
           id = creados[clave];
         }
-        await crm.addMovimiento({ eventoId: ev.id, articuloId: id, tipo: "entrada", cantidad: f.unidades, cajas: f.cajas ? f.cantidad : null, documento: "Stock inicial", nota: `Pegado: ${f.texto}`.slice(0, 300), creadoPor: QUIEN, clave: `pegar-${sesion}-${f.i}` });
+        await crm.addMovimiento({ eventoId: ev.id, articuloId: id, tipo: "entrada", cantidad: f.unidades, cajas: f.cajas ? f.cantidad : null, documento: "Stock inicial", nota: `Lista: ${f.texto}`.slice(0, 300), creadoPor: QUIEN, clave: `pegar-${sesion}-${f.i}` });
         if (f.precio != null) precios[id] = { ...((sala?.precios || {})[id] || {}), precio: precioUnidad({ precio: f.precio, conIva, iva: IVA_FAMILIA[f.familia] ?? 21 }) };
         if (f.tocado) alias[normalizar(f.nombre)] = id;
       }
@@ -173,16 +173,16 @@ export function PegarStock({ ev, d, busy, run, sala, guardarSala, onClose }) {
   };
 
   return (
-    <Sheet title="Pegar stock inicial" onClose={onClose}
+    <Sheet title="Añadir stock inicial" onClose={onClose}
       footer={filas
         ? <div style={{ display: "flex", gap: 8 }}><button onClick={() => setFilas(null)} style={{ ...C.btnGhost, minHeight: 52 }}>Editar texto</button><button disabled={!validas.length || busy} onClick={apuntar} style={{ ...C.btnPrimary, flex: 1, minHeight: 52, fontSize: 16, opacity: validas.length && !busy ? 1 : .45 }}>{busy ? "Apuntando…" : `Apuntar ${validas.length} ${validas.length === 1 ? "producto" : "productos"}`}</button></div>
-        : <button disabled={!texto.trim()} onClick={leer} style={{ ...C.btnPrimary, width: "100%", minHeight: 52, fontSize: 16, opacity: texto.trim() ? 1 : .45 }}><Icon n="search" s={18} />Leer la lista</button>}>
+        : <button disabled={!texto.trim()} onClick={leer} style={{ ...C.btnPrimary, width: "100%", minHeight: 52, fontSize: 16, opacity: texto.trim() ? 1 : .45 }}><Icon n="search" s={18} />Revisar la lista</button>}>
       {!filas ? (<>
-        <div style={{ fontSize: 13.5, color: "var(--muted)", marginBottom: 10, lineHeight: 1.5 }}>Pega el mensaje tal cual te lo han pasado. Una línea por producto, o separados por comas. Entiende «9 eristoff», «eristoff: 9», «4 cajas de red bull» y, si quieres, el precio: «9 eristoff a 11,50».</div>
-        <textarea value={texto} onChange={e => setTexto(e.target.value)} rows={isMobile ? 10 : 12} placeholder={"9 eristoff\n15 jagger\n7 extra viejo\n4 cajas de red bull"} style={{ ...C.input, fontSize: 16, lineHeight: 1.5, resize: "vertical", fontFamily: "inherit" }} autoFocus />
+        <div style={{ fontSize: 13.5, color: "var(--muted)", marginBottom: 10, lineHeight: 1.5 }}>Escribe o pega aquí la lista, con una bebida por línea y su cantidad. Puedes indicar cajas («4 cajas de Red Bull») y añadir el precio («9 Ron Barceló a 11,50»). Antes de guardar podrás revisarlo todo.</div>
+        <textarea value={texto} onChange={e => setTexto(e.target.value)} rows={isMobile ? 10 : 12} placeholder={"9 Ron Barceló\n12 Ginebra Larios\n6 Vodka Absolut\n4 cajas de Red Bull"} style={{ ...C.input, fontSize: 16, lineHeight: 1.5, resize: "vertical", fontFamily: "inherit" }} autoFocus />
       </>) : (<>
         <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 8 }}>Revisa antes de apuntar. Lo marcado en ámbar es una suposición: tócalo para cambiarlo.{pendientes.length ? ` ${pendientes.length} sin resolver no se apuntarán.` : ""}</div>
-        {hayPrecios && <label style={{ ...C.toggleRow, marginBottom: 10 }}><span><b style={{ display: "block" }}>Los precios escritos llevan IVA</b><span style={{ fontSize: 12, color: "var(--muted)", fontWeight: 600 }}>{conIva ? "Se guardan sin IVA" : "Se guardan tal cual"}</span></span><Switch on={conIva} onClick={() => setConIva(x => !x)} /></label>}
+        {hayPrecios && <label style={{ ...C.toggleRow, marginBottom: 10 }}><span><b style={{ display: "block" }}>Los precios escritos llevan IVA</b><span style={{ fontSize: 12, color: "var(--muted)", fontWeight: 600 }}>{conIva ? "Se guardan sin IVA" : "Se guardan sin cambios"}</span></span><Switch on={conIva} onClick={() => setConIva(x => !x)} /></label>}
         {filas.map((f, i) => (
           <div key={i} style={{ padding: "10px 0", borderBottom: "1px solid var(--line)", opacity: f.quitar ? .4 : 1 }}>
             <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 4 }}>«{f.texto}»</div>
@@ -230,7 +230,7 @@ export function ImportarPrecios({ modo, ev, d, busy, run, sala, guardarSala, onC
   const precios = sala?.precios || {};
   const noche = useMemo(() => articulosNoche({ articulos: d.articulos, movimientos: d.movimientos, precios }), [d, sala]);
   const preparar = (filas) => {
-    if (!filas.length) { setEstado("error"); setError("No he encontrado precios. Necesito una línea por producto con su precio (por ejemplo «RON BRUGAL AÑEJO 13,20»)."); return; }
+    if (!filas.length) { setEstado("error"); setError("No se han encontrado precios. Escribe una línea por producto con su precio (por ejemplo «RON BRUGAL AÑEJO 13,20»)."); return; }
     setLineas(emparejarTarifa(filas, noche, { alias: sala?.alias || {} }).map(l => ({ ...l, precioTxt: l.precio != null ? l.precio.toFixed(Math.abs(l.precio * 100 - Math.round(l.precio * 100)) > 1e-6 ? 4 : 2).replace(".", ",") : "", destino: l.articuloId || (l.confianza === "fuera" ? "ignorar" : ""), tocado: false })));
     setEstado("revisar");
   };
@@ -243,10 +243,10 @@ export function ImportarPrecios({ modo, ev, d, busy, run, sala, guardarSala, onC
       if (n.endsWith(".pdf") || file.type === "application/pdf") {
         const pdfjs = await cargarPdfjs();
         const paginas = await leerPdf(buf, pdfjs);
-        if (!paginas.some(p => p.items.length > 3)) { setEstado("error"); setError("Este PDF no tiene texto: parece una foto o un escaneo y no se puede leer. Pega los precios o ponlos a mano."); return; }
+        if (!paginas.some(p => p.items.length > 3)) { setEstado("error"); setError("Este PDF no tiene texto: parece una foto o un escaneo y no se puede leer. Añade los precios en una lista o a mano."); return; }
         preparar(tarifaDePdf(paginas));
       } else if (n.endsWith(".xlsx")) preparar(tarifaDeXlsx(new Uint8Array(buf)));
-      else if (n.endsWith(".xls")) { setEstado("error"); setError("Ese Excel es del formato antiguo (.xls). Ábrelo y guárdalo como .xlsx o CSV, o copia las columnas y usa «Pegar precios»."); }
+      else if (n.endsWith(".xls")) { setEstado("error"); setError("Ese Excel es del formato antiguo (.xls). Ábrelo y guárdalo como .xlsx o CSV, o copia las columnas y usa «Añadir lista de precios»."); }
       else preparar(tarifaDeCsv(new TextDecoder().decode(buf)));
     } catch (e) { setEstado("error"); setError("No se ha podido leer el archivo. Prueba a copiar las columnas y pegarlas."); }
   };
@@ -274,18 +274,18 @@ export function ImportarPrecios({ modo, ev, d, busy, run, sala, guardarSala, onC
   };
 
   return (
-    <Sheet title={modo === "pegar" ? "Pegar precios" : "Importar precios"} onClose={onClose}
+    <Sheet title={modo === "pegar" ? "Añadir lista de precios" : "Importar precios"} onClose={onClose}
       footer={estado === "revisar"
         ? <button disabled={!aGuardar.length || busy || repetidos.length > 0} onClick={guardar} style={{ ...C.btnPrimary, width: "100%", minHeight: 52, fontSize: 16, opacity: aGuardar.length && !busy && !repetidos.length ? 1 : .45 }}>{busy ? "Guardando…" : repetidos.length ? "Hay un producto con dos precios" : `Guardar ${aGuardar.length} ${aGuardar.length === 1 ? "precio" : "precios"}`}</button>
         : estado === "pegar" ? <button disabled={!texto.trim()} onClick={() => preparar(tarifaDeTexto(texto))} style={{ ...C.btnPrimary, width: "100%", minHeight: 52, fontSize: 16, opacity: texto.trim() ? 1 : .45 }}><Icon n="search" s={18} />Leer los precios</button> : null}>
       {estado === "elegir" && (<>
         <label style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10, padding: "26px 16px", border: "2px dashed var(--line)", borderRadius: 18, cursor: "pointer", textAlign: "center" }}>
           <Tile n="upload" s={48} c="#3b82f6" />
-          <b style={{ fontSize: 16 }}>Elegir la tarifa de esta fiesta</b>
+          <b style={{ fontSize: 16 }}>Elegir la tarifa de este evento</b>
           <span style={{ fontSize: 13, color: "var(--muted)" }}>PDF (no escaneado), Excel .xlsx o CSV</span>
           <input type="file" accept=".pdf,.xlsx,.xls,.csv,.txt,application/pdf,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={e => leerArchivo(e.target.files?.[0])} style={{ display: "none" }} />
         </label>
-        <button onClick={() => setEstado("pegar")} style={{ ...C.btnGhost, width: "100%", minHeight: 48, marginTop: 10 }}><Icon n="copy" s={16} />Prefiero pegar los precios</button>
+        <button onClick={() => setEstado("pegar")} style={{ ...C.btnGhost, width: "100%", minHeight: 48, marginTop: 10 }}><Icon n="copy" s={16} />Añadir una lista de precios</button>
       </>)}
       {estado === "leyendo" && <div style={{ padding: 30, textAlign: "center", color: "var(--muted)" }}>Leyendo {archivo}…</div>}
       {estado === "error" && (<>
@@ -297,7 +297,7 @@ export function ImportarPrecios({ modo, ev, d, busy, run, sala, guardarSala, onC
         <textarea value={texto} onChange={e => setTexto(e.target.value)} rows={isMobile ? 10 : 12} placeholder={"RON BRUGAL AÑEJO\t13,20\nBRUGAL EXTRA VIEJO\t16,80\nRED BULL CAJA 24\t30,00"} style={{ ...C.input, fontSize: 16, lineHeight: 1.5, resize: "vertical", fontFamily: "inherit" }} autoFocus />
       </>)}
       {estado === "revisar" && (<>
-        <label style={{ ...C.toggleRow, marginBottom: 10 }}><span><b style={{ display: "block" }}>Los precios de la tarifa llevan IVA</b><span style={{ fontSize: 12, color: "var(--muted)", fontWeight: 600 }}>{conIva ? "Se les quita el IVA (21 % alcohol, 10 % refrescos y agua)" : "Se guardan tal cual, sin IVA"}</span></span><Switch on={conIva} onClick={() => setConIva(x => !x)} /></label>
+        <label style={{ ...C.toggleRow, marginBottom: 10 }}><span><b style={{ display: "block" }}>Los precios de la tarifa llevan IVA</b><span style={{ fontSize: 12, color: "var(--muted)", fontWeight: 600 }}>{conIva ? "Se les quita el IVA (21 % alcohol, 10 % refrescos y agua)" : "Se guardan sin cambios, sin IVA"}</span></span><Switch on={conIva} onClick={() => setConIva(x => !x)} /></label>
         <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 6 }}>{lineas.length} líneas leídas{lineas[0]?.columna ? <> · precios de la columna <b style={{ color: "var(--text)" }}>«{lineas[0].columna}»</b></> : ""}. Toca un precio para cambiarlo, y el producto si no es el correcto.</div>
         {lineas.map((l, i) => { const dest = d.articulos.find(a => a.id === l.destino); const fam = dest?.familia || l.producto?.familia; const base = l.precio > 0 ? precioUnidad({ precio: l.precio, cajaDe: l.cajaDe, conIva, iva: IVA_FAMILIA[fam] ?? 21 }) : null; return (
           <div key={i} style={{ padding: "10px 0", borderBottom: "1px solid var(--line)", opacity: l.destino === "ignorar" ? .55 : 1 }}>
@@ -370,7 +370,7 @@ export function PegarNoche({ modo, ev, d, busy, run, sala, guardarSala, onClose 
           await crm.saveLinea(c.id, x.articuloId, { cajas: 0, sueltas, abierta, total }, QUIEN);
         }
       } else {
-        for (const f of listas) await crm.addMovimiento({ eventoId: ev.id, articuloId: f.articuloId, tipo: "reposicion", cantidad: f.unidades, cajas: f.cajas ? f.cantidad : null, nota: `Pegado: ${f.texto}`.slice(0, 300), creadoPor: QUIEN, clave: `repo-${sesion}-${f.i}` });
+        for (const f of listas) await crm.addMovimiento({ eventoId: ev.id, articuloId: f.articuloId, tipo: "reposicion", cantidad: f.unidades, cajas: f.cajas ? f.cantidad : null, nota: `Lista: ${f.texto}`.slice(0, 300), creadoPor: QUIEN, clave: `repo-${sesion}-${f.i}` });
       }
       listas.forEach(f => { if (f.tocado) alias[normalizar(f.nombre)] = f.articuloId; });
       if (sala && guardarSala && Object.keys(alias).length) await guardarNoche(sala, guardarSala, { alias });
@@ -378,22 +378,22 @@ export function PegarNoche({ modo, ev, d, busy, run, sala, guardarSala, onClose 
     if (ok) onClose();
   };
 
-  const titulo = final ? "Pegar lo que queda" : "Pegar reposición";
+  const titulo = final ? "Añadir lista de sobrantes" : "Añadir lista de reposición";
   const n = final ? porArt.length : listas.length;
   return (
     <Sheet title={titulo} onClose={onClose}
       footer={filas
         ? <div style={{ display: "flex", gap: 8 }}><button onClick={() => setFilas(null)} style={{ ...C.btnGhost, minHeight: 52 }}>Editar texto</button><button disabled={!n || busy || (final && sellado)} onClick={guardar} style={{ ...C.btnPrimary, flex: 1, minHeight: 52, fontSize: 16, opacity: n && !busy && !(final && sellado) ? 1 : .45 }}>{busy ? "Guardando…" : final ? `Guardar ${n} ${n === 1 ? "bebida" : "bebidas"}` : `Reponer ${n} ${n === 1 ? "línea" : "líneas"}`}</button></div>
-        : <button disabled={!texto.trim()} onClick={leer} style={{ ...C.btnPrimary, width: "100%", minHeight: 52, fontSize: 16, opacity: texto.trim() ? 1 : .45 }}><Icon n="search" s={18} />Leer el mensaje</button>}>
+        : <button disabled={!texto.trim()} onClick={leer} style={{ ...C.btnPrimary, width: "100%", minHeight: 52, fontSize: 16, opacity: texto.trim() ? 1 : .45 }}><Icon n="search" s={18} />Revisar la lista</button>}>
       {final && sellado && <div style={{ ...C.panel, borderColor: "var(--amber)", color: "var(--amber)", fontWeight: 640, marginBottom: 10 }}>El recuento está terminado. Toca «Corregir» en el paso 3 para cambiarlo.</div>}
       {!filas ? (<>
         <div style={{ fontSize: 13.5, color: "var(--muted)", marginBottom: 10, lineHeight: 1.5 }}>{final
-          ? <>Pega el mensaje con lo que queda, tal cual: «3 negrita, 2,5 jagger, 12 cocas pequeñas». Si escribís cada barra por separado, se suman. Las botellas abiertas con decimales: 0,5 es media.</>
-          : <>Pega el mensaje de lo que habéis metido en las barras, tal cual: «2 negrita, 1 caja red bull, 6 cocas». No hace falta escribir el nombre exacto: se cruza con las bebidas de esta noche y, si hay duda, te pregunta.</>}</div>
-        <textarea value={texto} onChange={e => setTexto(e.target.value)} rows={isMobile ? 9 : 12} placeholder={final ? "Barra 1\n3 negrita\n2,5 jagger\n12 cocas pequeñas" : "2 negrita\n3 jagger\n1 caja red bull\n6 cocas"} style={{ ...C.input, fontSize: 16, lineHeight: 1.5, resize: "vertical", fontFamily: "inherit" }} autoFocus />
+          ? <>Escribe o pega aquí la lista de bebida sobrante, con una bebida por línea y su cantidad. Las botellas abiertas se indican con decimales (0,5 es media botella). Si una bebida aparece en varias barras, se suma.</>
+          : <>Escribe o pega aquí la lista de lo repuesto, con una bebida por línea y su cantidad. No hace falta el nombre exacto: se compara con las bebidas del evento y, si hay dudas, podrás elegir la correcta.</>}</div>
+        <textarea value={texto} onChange={e => setTexto(e.target.value)} rows={isMobile ? 9 : 12} placeholder={final ? "Barra 1\n3 Ron Barceló\n2,5 Ginebra Larios\n12 Coca-Cola" : "2 Ron Barceló\n3 Ginebra Larios\n1 caja de Red Bull\n6 Coca-Cola"} style={{ ...C.input, fontSize: 16, lineHeight: 1.5, resize: "vertical", fontFamily: "inherit" }} autoFocus />
       </>) : (<>
         <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 8 }}>Revisa antes de guardar. En ámbar lo que es una suposición o una duda: toca la bebida para elegirla a mano.{sinResolver.length ? ` ${sinResolver.length} sin resolver no se guardarán.` : ""}</div>
-        {final && Object.keys(lineaDe).length > 0 && <label style={{ ...C.toggleRow, marginBottom: 10 }}><span><b style={{ display: "block" }}>Sumar a lo que ya estaba contado</b><span style={{ fontSize: 12, color: "var(--muted)", fontWeight: 600 }}>{sumar ? "Se suma (por ejemplo, otra barra)" : "Lo pegado sustituye a lo contado"}</span></span><Switch on={sumar} onClick={() => setSumar(x => !x)} /></label>}
+        {final && Object.keys(lineaDe).length > 0 && <label style={{ ...C.toggleRow, marginBottom: 10 }}><span><b style={{ display: "block" }}>Sumar a lo que ya estaba contado</b><span style={{ fontSize: 12, color: "var(--muted)", fontWeight: 600 }}>{sumar ? "Se suma (por ejemplo, otra barra)" : "La lista sustituye a lo contado"}</span></span><Switch on={sumar} onClick={() => setSumar(x => !x)} /></label>}
         {filas.map((f, i) => { const a = f.articuloId ? artDe(f.articuloId) : null; const e = a ? E[a.id] : null; const l = a ? lineaDe[a.id] : null; const duda = !a; return (
           <div key={i} style={{ padding: "10px 0", borderBottom: "1px solid var(--line)", opacity: f.quitar ? .4 : 1 }}>
             <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 4 }}>«{f.texto}»</div>
@@ -436,7 +436,7 @@ function ElegirBebida({ texto, articulos, enNoche, candidatos, onClose, onElegir
   return (
     <Sheet title="¿Qué bebida es?" onClose={onClose}>
       <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 8 }}>Escrito: <b style={{ color: "var(--text)" }}>{texto}</b></div>
-      <input value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar: negrita, larios 12, tónica…" aria-label="Buscar bebida" style={{ ...C.input, minHeight: 48, fontSize: 16, marginBottom: 10 }} />
+      <input value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar por nombre o tipo de bebida" aria-label="Buscar bebida" style={{ ...C.input, minHeight: 48, fontSize: 16, marginBottom: 10 }} />
       {candidatos.length > 0 && !q && <><div style={{ ...C.label, margin: "4px 0" }}>Puede ser</div>{candidatos.map(a => fila(a, <Badge c="var(--amber)">Posible</Badge>))}</>}
       {deNoche.length > 0 && <><div style={{ ...C.label, margin: "12px 0 4px" }}>De esta noche</div>{deNoche.map(a => fila(a, <Badge c="var(--green)">De esta noche</Badge>))}</>}
       {resto.length > 0 && <><div style={{ ...C.label, margin: "12px 0 4px" }}>Resto del catálogo</div>{resto.slice(0, 40).map(a => fila(a, <Icon n="right" s={16} c="var(--muted)" />))}</>}

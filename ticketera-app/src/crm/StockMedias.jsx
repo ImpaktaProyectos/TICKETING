@@ -85,7 +85,7 @@ export function MediasNoche({ ev, filas, coste, conIva = true, cfg, ajustes, onG
             <Icon n={R.veredicto === "cuadra" ? "check" : "alert"} s={16} w={2.4} style={{ flexShrink: 0, marginTop: 1 }} />
             <span>{`Ese refresco da para ≈ ${n0(R.copas)} copas y por el alcohol salen ≈ ${n0(M.copas)}. `}{R.veredicto === "cuadra" ? "Cuadra." : R.veredicto === "menos" ? "Se ha gastado menos refresco del normal: puede ser por copas muy cargadas, copas solas o refrescos sin apuntar." : "Se ha gastado más refresco del normal: puede ser por refrescos o energéticas servidos solos, o por copas cortas de alcohol."}</span></div>}
           {R.alcoholPorCopa >= 25 && R.alcoholPorCopa <= 120 && <div style={{ ...C.row, gap: 10, marginTop: 8, fontSize: 14 }}><span style={{ minWidth: 0, fontWeight: 640 }}>Alcohol por copa, de media<span style={{ display: "block", fontSize: 12.5, fontWeight: 500, color: "var(--muted)" }}>Si todo el refresco fue a copas</span></span><b style={{ flexShrink: 0 }}>≈ {n0(R.alcoholPorCopa)} ml</b></div>}
-          {!R.veredicto && <div style={{ fontSize: 12.5, color: "var(--amber)", fontWeight: 640, marginTop: 8 }}>{!R.hay ? "No hay refrescos en el stock de esta fiesta: apúntalos y saldrá cuánto tocaba, en su formato." : R.sinMl.length ? `Pon el tamaño en el catálogo: ${R.sinMl.map(a => a.nombre).join(", ")}.` : R.sinContar.length ? "Cuenta los refrescos que faltan para ver si cuadra con las copas." : "Se compara cuando todo el alcohol esté contado."}</div>}
+          {!R.veredicto && <div style={{ fontSize: 12.5, color: "var(--amber)", fontWeight: 640, marginTop: 8 }}>{!R.hay ? "No hay refrescos en el stock de este evento: apúntalos para ver la cantidad recomendada." : R.sinMl.length ? `Indica el tamaño en la lista de bebidas: ${R.sinMl.map(a => a.nombre).join(", ")}.` : R.sinContar.length ? "Cuenta los refrescos que faltan para ver si cuadra con las copas." : "Se compara cuando todo el alcohol esté contado."}</div>}
         </div>
         <div style={{ border: "1px solid var(--line)", borderRadius: 14, padding: 14, minWidth: 0 }}>
           <div style={C.label}>Hielo</div>
@@ -101,7 +101,7 @@ export function MediasNoche({ ev, filas, coste, conIva = true, cfg, ajustes, onG
     {V.lineas.length > 0 && <section style={{ ...C.panel, ...(V.venta ? { borderColor: "color-mix(in srgb, var(--green) 45%, var(--line))" } : {}) }}>
       <Head i="cash" c="var(--green)" t="Lo que se ha podido ganar" sub="Para las noches sin tickets: la bebida consumida × tus precios de venta. Orientativo." />
       {!V.venta ? <>
-        <div style={{ fontSize: 14, lineHeight: 1.5 }}>Pon a cuánto vendes la copa{V.lineas.some(l => l.k === "chupito") ? ", el chupito" : ""}{V.lineas.length > 1 ? "…" : ""} y verás cuánto se ha podido vender y ganar esta noche.</div>
+        <div style={{ fontSize: 14, lineHeight: 1.5 }}>Indica el precio de venta de la copa{V.lineas.some(l => l.k === "chupito") ? ", el chupito" : ""}{V.lineas.length > 1 ? "…" : ""} y verás cuánto se ha podido vender y ganar esta noche.</div>
         <button onClick={() => setEditar("precios")} style={{ ...C.btnPrimary, marginTop: 12, minHeight: 50, width: isMobile ? "100%" : "auto" }}><Icon n="cash" s={17} />Poner los precios de venta</button>
       </> : <>
         <div style={C.label}>Ventas posibles</div>
@@ -138,7 +138,7 @@ function MedidasSheet({ medidas, hayPeq, hayGrande, busy, onClose, onSave }) {
   const vaso = VASOS.find(v => v.refrescoMl === m.refrescoMl && v.hielos === m.hielos);
   return (
     <Sheet title="Medidas de la copa" onClose={onClose} footer={<button disabled={busy} onClick={() => onSave(m)} style={{ ...C.btnPrimary, width: "100%", minHeight: 52, fontSize: 16 }}>{busy ? "Guardando…" : "Guardar"}</button>}>
-      <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 12 }}>Valen para esta fiesta y serán las de partida en la siguiente. Solo cambian las cifras orientativas, nunca el stock ni lo que se paga.</div>
+      <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 12 }}>Valen para este evento y serán las de partida en la siguiente. Solo cambian las cifras orientativas, nunca el stock ni lo que se paga.</div>
       <Field l="Vaso"><Seg full size="sm" valor={vaso?.k || ""} onChange={(k) => { const v = VASOS.find(x => x.k === k); setM(x => ({ ...x, refrescoMl: v.refrescoMl, hielos: v.hielos })); }} opciones={VASOS.map(v => ({ k: v.k, t: v.t }))} /></Field>
       {fila("Alcohol por copa", "copaMl", [40, 50, 60, 70, 80], ml)}
       {(hayPeq || !hayGrande) && fila("Botellines o latas", "copasBotellin", [1, 2], (v) => v === 1 ? "1 por copa" : "1 para 2 copas")}
@@ -157,7 +157,7 @@ function PreciosSheet({ lineas, precios, busy, onClose, onSave }) {
   const guardar = () => onSave(Object.fromEntries(Object.entries(p).map(([k, v]) => [k, v === "" ? null : parseImporte(v)])));
   return (
     <Sheet title="Precios de venta" onClose={onClose} footer={<button disabled={busy} onClick={guardar} style={{ ...C.btnPrimary, width: "100%", minHeight: 52, fontSize: 16 }}>{busy ? "Guardando…" : "Guardar"}</button>}>
-      <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 12 }}>A cuánto lo vendes en barra, con IVA. Si hay varios precios, pon el más habitual o la media. Se quedan guardados para la próxima fiesta.</div>
+      <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 12 }}>A cuánto lo vendes en barra, con IVA. Si hay varios precios, indica el más habitual o la media. Se quedan guardados para el próximo evento.</div>
       {lineas.map(l => <Field key={l.k} l={uno[l.k]}><MoneyInput value={p[l.k]} onChange={(v) => setP(x => ({ ...x, [l.k]: v }))} placeholder="0,00" /></Field>)}
     </Sheet>
   );

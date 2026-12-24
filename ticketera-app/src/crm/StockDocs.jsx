@@ -154,7 +154,7 @@ export function SubirFactura({ ev, d, busy, run, onClose, onAplicada, pagoConsum
         <input type="file" accept="application/pdf,.pdf" disabled={estado === "leyendo"} onChange={e => leer(e.target.files?.[0])} style={{ display: "none" }} />
       </label>
       {error && <div style={{ display: "flex", gap: 8, color: "var(--amber)", fontWeight: 640, fontSize: 13.5, lineHeight: 1.45 }}><Icon n="alert" s={18} style={{ marginTop: 1 }} />{error}</div>}
-      <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 12, lineHeight: 1.5 }}>Sirve para facturas, facturas con devoluciones, abonos y albaranes. Las de Distribuciones Monteagudo se leen al céntimo; las de otros proveedores, con un lector general que hay que revisar línea a línea. Las fotos o escaneos no se pueden leer. Las cajas se convierten solas en botellas (por ejemplo, 10,583 cajas de 12 = 127 botellas).</div>
+      <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 12, lineHeight: 1.5 }}>Sirve para facturas, facturas con devoluciones, abonos y albaranes. Se leen automáticamente: revisa cada línea antes de guardar. Las fotos o escaneos no se pueden leer. Las cajas se convierten solas en botellas (por ejemplo, 10,583 cajas de 12 = 127 botellas).</div>
     </Sheet>
   );
 
@@ -183,7 +183,7 @@ export function SubirFactura({ ev, d, busy, run, onClose, onAplicada, pagoConsum
         </div>
         {doc.generico && <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 10, lineHeight: 1.45 }}>Leída con el lector general: comprueba el proveedor, cada artículo y las cantidades antes de aplicar.</div>}
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 10, fontSize: 13, fontWeight: 680, color: cuadra && !sinComprobar ? "var(--green)" : "var(--amber)" }}>
-          <Icon n={cuadra && !sinComprobar ? "check" : "alert"} s={16} w={2.4} />{sinComprobar ? "No he podido leer el total impreso: compáralo tú con la base de arriba" : cuadra ? "Las líneas suman exactamente el total de la factura" : "Las líneas no suman el total impreso: revisa antes de aplicar"}
+          <Icon n={cuadra && !sinComprobar ? "check" : "alert"} s={16} w={2.4} />{sinComprobar ? "No se ha podido leer el total impreso: compáralo con la base de arriba" : cuadra ? "Las líneas suman exactamente el total de la factura" : "Las líneas no suman el total impreso: revisa antes de aplicar"}
         </div>
         {doc.avisos.length > 0 && <div style={{ fontSize: 12, color: "var(--amber)", marginTop: 6 }}>{doc.avisos.join(" · ")}</div>}
       </div>
@@ -207,7 +207,7 @@ export function SubirFactura({ ev, d, busy, run, onClose, onAplicada, pagoConsum
       <div style={{ borderTop: "1px solid var(--line)", paddingTop: 12, marginTop: 4 }}>
         {ivas.length > 0
           ? <label style={{ ...C.toggleRow, marginBottom: 10 }}><span><b style={{ display: "block" }}>Crear el gasto en Gastos</b><span style={{ fontSize: 12, color: "var(--muted)", fontWeight: 600 }}>{pagoConsumo ? "En este evento la bebida la pone la sala: el gasto se crea al final, solo con lo consumido. Déjalo desactivado." : <>{ivas.map(v => `${eur(r2((v.base || 0) + (v.cuota || 0)))} con IVA ${v.pct} %`).join(" + ")} · con factura{doc.tipo === "abono" ? " (resta)" : ""}</>}</span></span><Switch on={conGasto} onClick={() => setConGasto(v => !v)} /></label>
-          : <div style={{ fontSize: 12.5, color: "var(--muted)", marginBottom: 10 }}>{doc.albaran ? "Es un albarán: el gasto se apunta cuando llegue la factura." : "No he leído el IVA de este documento: apunta el gasto a mano en Gastos."}</div>}
+          : <div style={{ fontSize: 12.5, color: "var(--muted)", marginBottom: 10 }}>{doc.albaran ? "Es un albarán: el gasto se apunta cuando llegue la factura." : "No se ha podido leer el IVA de este documento: apunta el gasto a mano en Gastos."}</div>}
         {nEntra > 0 && <label style={C.toggleRow}><span><b style={{ display: "block" }}>Actualizar el coste del catálogo</b><span style={{ fontSize: 12, color: "var(--muted)", fontWeight: 600 }}>Con el precio de esta factura, ya con su descuento</span></span><Switch on={actCoste} onClick={() => setActCoste(v => !v)} /></label>}
       </div>
     </Sheet>
@@ -253,7 +253,7 @@ function LineaSheet({ l, articulos, pendAbono, sellado, onClose, onSave, decidir
     <Sheet title={l.codigo ? `Línea · código ${l.codigo}` : "Línea de la factura"} onClose={onClose}
       footer={<button disabled={!ok} onClick={() => onSave(x.articuloId || x.accion === "ignorar" ? x : { ...x, accion: "pendiente" })} style={{ ...C.btnPrimary, width: "100%", minHeight: 52, fontSize: 16, opacity: ok ? 1 : .45 }}>Listo</button>}>
       <div style={{ padding: 12, borderRadius: 12, background: "var(--surface2)", border: "1px solid var(--line)", marginBottom: 14 }}>
-        <div style={{ fontSize: 12, color: "var(--muted)", fontWeight: 680 }}>Tal cual en la factura (página {l.pagina})</div>
+        <div style={{ fontSize: 12, color: "var(--muted)", fontWeight: 680 }}>Texto original de la factura (página {l.pagina})</div>
         <div style={{ fontWeight: 680, marginTop: 4 }}>{l.descripcion}</div>
         <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 4 }}>Cantidad {num(l.cantidad, 3)} · precio {money(l.precio || 0)}{l.dto ? ` · dto. ${num(l.dto)} %` : ""} · IVA {l.iva ?? "—"} % · importe <b style={{ color: "var(--text)" }}>{money(l.importe || 0)}</b></div>
       </div>
@@ -378,7 +378,7 @@ export function Sobrante({ ev, d, busy, run, isMobile, ir }) {
   }, aDevolver.length && aAlmacen.length ? "Devolución y almacén apuntados" : aAlmacen.length ? "Guardado en el almacén" : "Devolución apuntada");
 
   if (!sellado) return (
-    <section style={C.panel}><Vacio i="clipboard" t="Primero termina de contar." sub="Así sé exactamente qué ha sobrado cerrado." /><div style={{ display: "flex", justifyContent: "center", marginTop: 12 }}><button onClick={() => ir("recuento")} style={C.btnPrimary}><Icon n="clipboard" s={16} />Ir al recuento</button></div></section>
+    <section style={C.panel}><Vacio i="clipboard" t="Primero termina de contar." sub="Así se sabe exactamente qué ha sobrado sin abrir." /><div style={{ display: "flex", justifyContent: "center", marginTop: 12 }}><button onClick={() => ir("recuento")} style={C.btnPrimary}><Icon n="clipboard" s={16} />Ir al recuento</button></div></section>
   );
   return (<>
     {devs.map(x => { const e = ESTADO_DOC[x.estado], abono = x.vinculoId ? d.documentos.find(y => y.id === x.vinculoId) : null; return (

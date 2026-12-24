@@ -3,6 +3,7 @@
 App de TPV para eventos (ventas, tickets, cierres Z, reservados VIP) con CRM (ingresos, gastos, socios, entradas, facturación).
 Código en `ticketera-app/` (React + Vite, sin framework de estilos: estilos en línea y bloques CSS). Base de datos: Supabase (`supabase/migrations/`).
 Todo en español de España, para usuarios no técnicos: textos claros, sin jerga.
+Es un producto para muchos clientes: textos profesionales y neutros. Nada de notas personales, primera persona («no he encontrado»), «vosotros», jerga ni marcas escritas a medias en los ejemplos.
 
 ## Diseño: que siempre parezca la misma aplicación
 - **Tipografía**: solo **Inter** en toda la interfaz. **Roboto Mono** solo en tickets impresos y en el cierre Z. Nunca otra.

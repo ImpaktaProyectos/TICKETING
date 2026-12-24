@@ -371,7 +371,7 @@ function MovSheet({ caja, editar, ev, socios, gastosCRM, gastosCajaTodos, busy, 
           {prev && <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 6 }}>Quedará pagado en Gastos con el importe real{prev.previsto != null && importe > 0 && Math.abs(importe - prev.previsto) > 0.004 ? ` (${money(importe)} en vez de ${money(prev.previsto)})` : ""}. No se cuenta dos veces.</div>}
         </Field>
       )}
-      {!prev && <Field l="Concepto"><input value={concepto} onChange={e => setConcepto(e.target.value.slice(0, 120))} placeholder={tipo === "retirada" ? "A la caja fuerte" : "Hielo, taxi del DJ…"} style={C.input} /></Field>}
+      {!prev && <Field l="Concepto"><input value={concepto} onChange={e => setConcepto(e.target.value.slice(0, 120))} placeholder={tipo === "retirada" ? "A la caja fuerte" : "Hielo, transporte, personal…"} style={C.input} /></Field>}
       {tipo === "gasto" && !prev && (
         <Field l="Tipo de gasto">
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
@@ -470,7 +470,7 @@ function CierreSheet({ caja, color = "var(--accent)", modo, movs, socios, busy, 
         : m === "contar"
           ? <button disabled={busy || !listo} onClick={() => { guardarQuien(quien); onRecuento(datos); }} style={{ ...C.btnPrimary, width: "100%", minHeight: 50, opacity: listo ? 1 : .5 }}>Guardar lo contado</button>
           : <button disabled={busy || !listo} onClick={() => { guardarQuien(quien); onCerrar(datos); }} style={{ ...C.btnPrimary, width: "100%", minHeight: 50, opacity: listo ? 1 : .5 }}>
-              {faltaQueda ? "Pon el efectivo que queda" : a.faltan.length ? `Falta ${a.faltan.includes("efectivo") ? "el efectivo" : "el datáfono"}` : a.negativo ? "Revisa el efectivo" : "Cerrar caja"}
+              {faltaQueda ? "Indica el efectivo que queda" : a.faltan.length ? `Falta ${a.faltan.includes("efectivo") ? "el efectivo" : "el datáfono"}` : a.negativo ? "Revisa el efectivo" : "Cerrar caja"}
             </button>}>
 
       {/* Resumen en directo */}
