@@ -423,42 +423,43 @@ export function calcularStock({ ev, sales, articulos, movimientos, recetas, cont
   return { filas, enJuego, familias, productos, fiabilidad: { contadosPct, recetaPct, sellado, nivel, sinReceta, conEntrada: conEntrada.length }, faltaCoste, sobraCoste, valorEntrada, consumidoCoste, incompletas, nMovs: validos.length };
 }
 
-// ---- Catálogo de partida: Distribuciones Monteagudo (códigos y costes por unidad sacados de sus facturas, sin IVA) ----
-export const CATALOGO_MONTEAGUDO = [
-  ["3675", "Ginebra Larios Rosé 70 cl", "destilado", "botella", 700, 1, 12.014],
-  ["1013", "Ginebra Larios 1 L", "destilado", "botella", 1000, 1, 10.3572],
-  ["1660", "Ron Barceló Añejo 70 cl", "destilado", "botella", 700, 1, 12.365],
-  ["1686", "Ron Negrita 70 cl", "destilado", "botella", 700, 1, 7.9],
-  ["2015", "Vodka Absolut 70 cl", "destilado", "botella", 700, 1, 11.4558],
-  ["2028", "Vodka Smirnoff 70 cl", "destilado", "botella", 700, 1, 9.5567],
-  ["2054", "Whisky J&B 70 cl", "destilado", "botella", 700, 1, 10.573],
-  ["2032", "Whisky Ballantine's 70 cl", "destilado", "botella", 700, 1, 11.3493],
-  ["2038", "Whisky Cutty Sark 70 cl", "destilado", "botella", 700, 1, 10.4359],
-  ["1822", "Tequila José Cuervo Reposado 70 cl", "destilado", "botella", 700, 1, 13.14],
-  ["4577", "Tequila Maxica Fresa 70 cl", "destilado", "botella", 700, 1, 7.1933],
-  ["97", "Jägermeister 70 cl", "destilado", "botella", 700, 1, 11.5733],
-  ["3246", "Coca-Cola 237 ml retornable", "refresco", "botella", 237, 24, 0.8544, true, "784"],
-  ["4346", "Fanta Limón 237 ml retornable", "refresco", "botella", 237, 24, 0.7471, true, "784"],
-  ["4345", "Fanta Naranja 237 ml retornable", "refresco", "botella", 237, 24, 0.7471, true, "784"],
-  ["1787", "Sprite 200 ml retornable", "refresco", "botella", 200, 24, 0.6232, true, "784"],
-  ["2169", "Schweppes Tónica 200 ml", "refresco", "botella", 200, 24, 0.6875],
-  ["2143", "Schweppes Tónica 1 L PET", "refresco", "botella", 1000, 12, 1.5042],
-  ["707994", "Schweppes Limón 1,5 L PET", "refresco", "botella", 1500, 6, 2.2507],
-  ["640", "Coca-Cola 2 L PET", "refresco", "botella", 2000, 6, 1.7229],
-  ["924", "Fanta Naranja 2 L PET", "refresco", "botella", 2000, 6, 1.4633],
-  ["916", "Fanta Limón 2 L PET", "refresco", "botella", 2000, 6, 1.4633],
-  ["1785", "Sprite 2 L PET", "refresco", "botella", 2000, 6, 1.3375],
-  ["0210", "Estrella Galicia 1/3 retornable", "cerveza", "botella", 330, 24, 0.8734, true, "707662"],
-  ["700198", "Estrella Galicia lata 33 cl", "cerveza", "lata", 330, 24, 0.6354],
-  ["701732", "Agua Fontarel 33 cl", "agua", "botella", 330, 12, 0.1879],
-  ["708057", "Contact energética 25 cl", "energetica", "lata", 250, 1, 0.37],
-  ["1898", "Vaso chupito (paquete)", "vaso", "unidad", null, 1, 0.89, false, null, true],
-  ["1911", "Vaso tubo irrompible (paquete)", "vaso", "unidad", null, 1, 0.79, false, null, true],
-  ["6523", "Vaso cristal tubo 31 cl", "vaso", "unidad", null, 1, 0.5849, false, null, true],
-  ["784", "Envase Coca-Cola / Fanta / Sprite", "envase", "caja", null, 1, 4.8049, true],
-  ["707662", "Envase Estrella Galicia 1/3", "envase", "caja", null, 1, 2.57, true],
-].map(([codigo, nombre, familia, unidad, ml, porCaja, coste, retornable = false, envaseCodigo = null, confirmar = false], i) =>
-  ({ codigo, nombre, familia, unidad, ml, porCaja, coste, retornable, envaseCodigo, confirmar, proveedor: "Monteagudo", orden: i }));
+// ---- Catálogo inicial: bebidas habituales con su formato, sin precio ni proveedor (cada cliente pone los suyos).
+// Este archivo llega al navegador de todos los clientes: aquí no puede haber costes ni datos de facturas de nadie.
+export const CATALOGO_INICIAL = [
+  ["Ginebra Larios Rosé 70 cl", "destilado", "botella", 700, 1],
+  ["Ginebra Larios 1 L", "destilado", "botella", 1000, 1],
+  ["Ron Barceló Añejo 70 cl", "destilado", "botella", 700, 1],
+  ["Ron Negrita 70 cl", "destilado", "botella", 700, 1],
+  ["Vodka Absolut 70 cl", "destilado", "botella", 700, 1],
+  ["Vodka Smirnoff 70 cl", "destilado", "botella", 700, 1],
+  ["Whisky J&B 70 cl", "destilado", "botella", 700, 1],
+  ["Whisky Ballantine's 70 cl", "destilado", "botella", 700, 1],
+  ["Whisky Cutty Sark 70 cl", "destilado", "botella", 700, 1],
+  ["Tequila José Cuervo Reposado 70 cl", "destilado", "botella", 700, 1],
+  ["Tequila Maxica Fresa 70 cl", "destilado", "botella", 700, 1],
+  ["Jägermeister 70 cl", "destilado", "botella", 700, 1],
+  ["Coca-Cola 237 ml retornable", "refresco", "botella", 237, 24, true],
+  ["Fanta Limón 237 ml retornable", "refresco", "botella", 237, 24, true],
+  ["Fanta Naranja 237 ml retornable", "refresco", "botella", 237, 24, true],
+  ["Sprite 200 ml retornable", "refresco", "botella", 200, 24, true],
+  ["Schweppes Tónica 200 ml", "refresco", "botella", 200, 24],
+  ["Schweppes Tónica 1 L PET", "refresco", "botella", 1000, 12],
+  ["Schweppes Limón 1,5 L PET", "refresco", "botella", 1500, 6],
+  ["Coca-Cola 2 L PET", "refresco", "botella", 2000, 6],
+  ["Fanta Naranja 2 L PET", "refresco", "botella", 2000, 6],
+  ["Fanta Limón 2 L PET", "refresco", "botella", 2000, 6],
+  ["Sprite 2 L PET", "refresco", "botella", 2000, 6],
+  ["Estrella Galicia 1/3 retornable", "cerveza", "botella", 330, 24, true],
+  ["Estrella Galicia lata 33 cl", "cerveza", "lata", 330, 24],
+  ["Agua Fontarel 33 cl", "agua", "botella", 330, 12],
+  ["Contact energética 25 cl", "energetica", "lata", 250, 1],
+  ["Vaso chupito (paquete)", "vaso", "unidad", null, 1],
+  ["Vaso tubo irrompible (paquete)", "vaso", "unidad", null, 1],
+  ["Vaso cristal tubo 31 cl", "vaso", "unidad", null, 1],
+  ["Envase Coca-Cola / Fanta / Sprite", "envase", "caja", null, 1, true],
+  ["Envase Estrella Galicia 1/3", "envase", "caja", null, 1, true],
+].map(([nombre, familia, unidad, ml, porCaja, retornable = false], i) =>
+  ({ codigo: null, nombre, familia, unidad, ml, porCaja, coste: null, retornable, envaseCodigo: null, confirmar: false, proveedor: null, orden: i }));
 
 // ---- Artículo sugerido a partir de la descripción de una línea de factura ----
 export function articuloDesdeLinea(desc, codigo, proveedor) {

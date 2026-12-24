@@ -310,4 +310,10 @@ ok("pasos del stock: siempre dicen cuál toca", () => {
   assert.equal(S.pasosStock({ sala: true }).pasos[3].k, "consumido"); assert.equal(S.pasosStock({}).pasos[3].k, "sobrante");
 });
 
+ok("catálogo inicial: sin precios, códigos ni proveedor de nadie, y sin repetidos", () => {
+  const xs = S.CATALOGO_INICIAL;
+  assert.equal(xs.length, 32); assert.ok(xs.every(a => a.coste === null && !a.proveedor && !a.codigo));
+  assert.ok(xs.every(a => a.nombre && a.porCaja >= 1 && !S.bebidaExistente(a, xs.filter(b => b !== a))));
+});
+
 console.log(`\n${n} pruebas de stock correctas`);

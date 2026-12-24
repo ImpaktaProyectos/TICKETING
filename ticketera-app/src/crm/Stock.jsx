@@ -6,7 +6,7 @@ import * as crm from "./crmdb";
 import { money, r2, parseImporte, fechaCorta, useIsMobile, C, Icon, Tile, Badge, Seg, Head, Sheet, Field, IconGrid, MoneyInput, Pasos, Seccion, PieFijo } from "./ui";
 import { Vacio, Switch } from "./Ingresos";
 import { confirmar } from "../confirmar";
-import { repartoSobrante, FAMILIAS, famInfo, UNIDADES, uniTxt, TIPOS_MOV, tipoInfo, claseMov, agruparPorBebida, ordenarPorBebida, buscaArticulo, compararArticulos, bebidaExistente, mediasNoche, entreLlenasYVacias, POR_VACIOS, entradasNoche, stockCfg, num, enCajas, enCajasTxt, pasosStock, medidaTxt, cantTxt, factor, formato, materialDe, FORMATOS_TIPICOS, sugerirReceta, recetaTxt, calcularStock, CATALOGO_MONTEAGUDO, cuentasPedido, mezclaDe, normalizarMezcla, recomendarMezcla, botellasPorMezcla, costeMlMezcla, propuestaDevolucion, consumoPorArticulo } from "./stockModelo";
+import { repartoSobrante, FAMILIAS, famInfo, UNIDADES, uniTxt, TIPOS_MOV, tipoInfo, claseMov, agruparPorBebida, ordenarPorBebida, buscaArticulo, compararArticulos, bebidaExistente, mediasNoche, entreLlenasYVacias, POR_VACIOS, entradasNoche, stockCfg, num, enCajas, enCajasTxt, pasosStock, medidaTxt, cantTxt, factor, formato, materialDe, FORMATOS_TIPICOS, sugerirReceta, recetaTxt, calcularStock, CATALOGO_INICIAL, cuentasPedido, mezclaDe, normalizarMezcla, recomendarMezcla, botellasPorMezcla, costeMlMezcla, propuestaDevolucion, consumoPorArticulo } from "./stockModelo";
 import { SubirFactura, Documentos, Sobrante, Almacen, TraerAlmacen, useAlmacen, CuentasPedido } from "./StockDocs";
 import { CatalogoNoche, PegarStock, PegarNoche, Accion, PrecioNoche, BebidasRepetidas } from "./StockNoche";
 import { articulosNoche } from "./stockNoche";
@@ -1069,15 +1069,15 @@ function Catalogo({ d, busy, run, isMobile, ajustes, onGuardarAjustes }) {
   const [edit, setEdit] = useState(null);
   const [verOcultos, setVerOcultos] = useState(false);
   const activos = d.articulos.filter(a => a.activo), ocultos = d.articulos.filter(a => !a.activo);
-  const tieneMonteagudo = d.articulos.some(a => a.proveedor === "Monteagudo");
-  // Los de Monteagudo que ya están (por código o porque ya tienes esa misma bebida) no se vuelven a crear
-  const sembrar = () => run(() => crm.sembrarCatalogo(CATALOGO_MONTEAGUDO.filter(x => !d.articulos.some(a => a.codigo === x.codigo && a.proveedor === x.proveedor) && !bebidaExistente(x, d.articulos))), "Catálogo inicial cargado");
+  // Las del catálogo inicial que ya están en la lista (aunque estén ocultas) no se vuelven a crear
+  const porCargar = CATALOGO_INICIAL.filter(x => !bebidaExistente(x, d.articulos.map(a => ({ ...a, activo: true }))));
+  const sembrar = () => run(() => crm.sembrarCatalogo(porCargar), "Catálogo inicial cargado");
   const nuevo = () => setEdit({ nombre: "", familia: "destilado", unidad: "botella", ml: 700, porCaja: 1, coste: null, retornable: false, activo: true });
   if (!d.articulos.length) return (
     <section style={{ ...C.hero, padding: isMobile ? 18 : 26 }}>
       <Tile n="box" s={52} />
       <div style={{ fontWeight: 740, fontSize: 22, marginTop: 12 }}>Crea tu lista de bebidas</div>
-      <div style={{ fontSize: 14, color: "var(--muted)", marginTop: 6, lineHeight: 1.5, maxWidth: 580 }}>El catálogo inicial incluye <b style={{ color: "var(--text)" }}>32 bebidas habituales</b> con su formato (70 cl, 1 L, caja de 24…) y un coste por botella sin IVA. Puedes cambiarlo todo después.</div>
+      <div style={{ fontSize: 14, color: "var(--muted)", marginTop: 6, lineHeight: 1.5, maxWidth: 580 }}>El catálogo inicial incluye <b style={{ color: "var(--text)" }}>{CATALOGO_INICIAL.length} artículos habituales</b> con su formato (70 cl, 1 L, caja de 24…). Los precios los pones tú o se rellenan al subir tus facturas.</div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 16 }}>
         <button disabled={busy} onClick={sembrar} style={{ ...C.btnPrimary, minHeight: 50, padding: "0 20px" }}><Icon n="box" s={18} />Cargar catálogo inicial</button>
         <button onClick={nuevo} style={C.btnGhost}><Icon n="plus" s={16} />Crear a mano</button>
@@ -1088,7 +1088,7 @@ function Catalogo({ d, busy, run, isMobile, ajustes, onGuardarAjustes }) {
     <BebidasRepetidas d={d} busy={busy} run={run} ajustes={ajustes} onGuardarAjustes={onGuardarAjustes} />
     <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
       <button onClick={nuevo} style={C.btnPrimary}><Icon n="plus" s={16} w={2.4} />Nuevo artículo</button>
-      {!tieneMonteagudo && <button disabled={busy} onClick={sembrar} style={C.btnGhost}><Icon n="box" s={16} />Añadir catálogo inicial</button>}
+      {porCargar.length > CATALOGO_INICIAL.length / 2 && <button disabled={busy} onClick={sembrar} style={C.btnGhost}><Icon n="box" s={16} />Añadir catálogo inicial</button>}
     </div>
     {FAMILIAS.map(f => { const xs = ordenarPorBebida(activos.filter(a => a.familia === f.k)); if (!xs.length) return null; return (
       <section key={f.k} style={C.panel}>
