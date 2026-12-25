@@ -25,13 +25,6 @@ export function eventoInicial(events = [], recordado = null, ahora = new Date())
   return e && estadoFecha(e, ahora).k !== "pasado" ? e : eventoPorDefecto(events, ahora);
 }
 
-// Lista para elegir evento, por grupos. Los vacíos no salen
-export function gruposEventos(events = [], ahora = new Date()) {
-  const g = { hoy: [], proximos: [], pasados: [], sin: [] };
-  ordenarEventos(events, ahora).forEach(e => { const k = estadoFecha(e, ahora).k; g[k === "curso" || k === "hoy" ? "hoy" : k === "pasado" ? "pasados" : k === "sin" ? "sin" : "proximos"].push(e); });
-  return [["hoy", "Hoy"], ["proximos", "Próximos"], ["sin", "Sin fecha"], ["pasados", "Pasados"]].map(([k, t]) => ({ k, t, lista: g[k] })).filter(x => x.lista.length);
-}
-
 // Etiqueta para saber de un vistazo en qué evento estás
 export function estadoFecha(ev, ahora = new Date()) {
   const { ini, fin } = rangoEvento(ev);

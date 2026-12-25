@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { eventoInicial, gruposEventos, eventoPorDefecto, estadoFecha, ordenarEventos, copiaDeEvento } from "./eventos.js";
+import { eventoInicial, eventoPorDefecto, estadoFecha, ordenarEventos, copiaDeEvento } from "./eventos.js";
 let n = 0; const ok = (name, f) => { f(); n++; console.log("✓", name); };
 const E = (id, date, extra = {}) => ({ id, name: id, date, puntos: [], ...extra });
 const hall = E("halloween", "2026-10-31"), aula = E("aula69", "2026-11-12", { startsAt: "2026-11-12T23:00", endsAt: "2026-11-13T06:00:00" }), nav = E("navidad", "2026-12-20"), dic = E("caserio", "2026-12-12");
@@ -33,10 +33,6 @@ ok("al abrir: el evento elegido en el equipo; si ya pasó o no existe, el de por
   assert.equal(eventoInicial(todos, "halloween", t).id, def);
   assert.equal(eventoInicial(todos, "borrado", t).id, def);
   assert.equal(eventoInicial(todos, null, t).id, def);
-});
-ok("lista por grupos: sin grupos vacíos ni eventos perdidos", () => {
-  const g = gruposEventos([...todos, { id: "x", name: "X" }], new Date("2026-11-14T12:00"));
-  assert.deepEqual(g.map(x => [x.k, x.lista.map(e => e.id)]), [["proximos", ["caserio", "navidad"]], ["sin", ["x"]], ["pasados", ["aula69", "halloween"]]]);
 });
 ok("copia: barras, productos, combos con ids nuevos; reservados sin perder tarifas; nada de ventas", () => {
   let i = 0; const uid = () => "n" + (++i);
