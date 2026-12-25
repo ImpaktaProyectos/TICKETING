@@ -77,7 +77,7 @@ const fechaHora = (v) => { if (!v) return ""; const d = new Date(v); if (isNaN(d
 // Movimientos de caja: "gasto" = dinero que sale del cajón · "entrada" = cambio que se añade
 const isEntrada = (g) => g && g.tipo === "entrada";
 const sumMov = (arr, tipo) => round2((arr || []).filter(g => !g.voided && (tipo === "entrada" ? isEntrada(g) : !isEntrada(g))).reduce((t, g) => t + g.importe, 0));
-const APP_VERSION = "2026.12.25b";   // súbela al publicar cambios para verificar la actualización
+const APP_VERSION = "2026.12.25c";   // súbela al publicar cambios para verificar la actualización
 globalThis.TIXFAST_VERSION = APP_VERSION;
 // App instalada en iPhone: medidas junto a la versión, para ver en una captura si iOS da la pantalla entera
 // (alto real / alto que da iOS / margen de arriba-abajo)
@@ -1156,7 +1156,7 @@ export default function App() {
   const verFacturacion = () => { if (role === "admin") setShowRevenue(true); else setAskRevenue(true); };
   const avisoPin = role === "admin" && pinsDeFabrica(ev) ? (
     <div role="alert" style={S.pinAviso}>
-      <span style={{ flex: 1, minWidth: 0 }}><b>PIN de fábrica.</b> Este evento aún usa {estadoDe(ev, "admin").fabrica ? "1234 (admin)" : ""}{estadoDe(ev, "admin").fabrica && estadoDe(ev, "supervisor").fabrica ? " y " : ""}{estadoDe(ev, "supervisor").fabrica ? "0000 (supervisor)" : ""}. Cualquiera puede adivinarlo.</span>
+      <span style={{ flex: 1, minWidth: 0 }}><b>PIN de fábrica.</b> Este evento aún usa {estadoDe(ev, "admin").fabrica ? "1234 (admin)" : ""}{estadoDe(ev, "admin").fabrica && estadoDe(ev, "supervisor").fabrica ? " y " : ""}{estadoDe(ev, "supervisor").fabrica ? "0000 (anulaciones)" : ""}. Cualquiera puede adivinarlo.</span>
       {view !== "config" && <button onClick={() => setView("config")} style={{ ...S.smallBtn, flexShrink: 0, background: "rgba(0,0,0,.2)", color: "inherit", borderColor: "rgba(0,0,0,.25)" }}>Cambiar ahora</button>}
     </div>
   ) : null;
@@ -1456,7 +1456,7 @@ export default function App() {
         socios={aportaciones ? resCfg(ev).socios.map(x => String(x.nombre || "").trim()).filter(Boolean) : null}
         aportPendientes={(aportaciones || []).filter(a => !a.devueltoEn)}
         onVoid={(g) => { if (role === "cajero") setAskGastoVoid(g); else anularGasto(g); }} />}
-      {askGastoVoid && <PinModal secreto={secretoDe(ev, "supervisor")} onClose={() => setAskGastoVoid(null)} onOk={() => { const g = askGastoVoid; setAskGastoVoid(null); anularGasto(g); }} label="PIN de supervisor para anular el movimiento" />}
+      {askGastoVoid && <PinModal secreto={secretoDe(ev, "supervisor")} onClose={() => setAskGastoVoid(null)} onOk={() => { const g = askGastoVoid; setAskGastoVoid(null); anularGasto(g); }} label="PIN de anulaciones para anular el movimiento" />}
 
       {/* ===== Reservados VIP: cobro y mapa ===== */}
       {resCobro && <CobrarReservado ev={ev} item={resCobro.item} res={res} sales={evSales} fijo={resCobro.fijo} onCobrar={cobrarRes} onClose={() => setResCobro(null)} />}
@@ -1513,7 +1513,7 @@ export default function App() {
         </div></Capa>
       )}
       {imp.fallidos.length > 0 && <Capa><div style={{ position: "fixed", inset: 0, zIndex: 90, background: "var(--velo)", ...vidrio, display: "grid", placeItems: "center", padding: 18 }}><AvisoSinImprimir imp={imp} Ic={Ic} /></div></Capa>}
-      {askVoidPin && <PinModal secreto={secretoDe(ev, "supervisor")} onClose={() => setAskVoidPin(false)} onOk={() => { setAskVoidPin(false); voidLast(punto.name); }} label="PIN de supervisor para anular" />}
+      {askVoidPin && <PinModal secreto={secretoDe(ev, "supervisor")} onClose={() => setAskVoidPin(false)} onOk={() => { setAskVoidPin(false); voidLast(punto.name); }} label="PIN de anulaciones" />}
       {showRevenue && (
         <Capa>
         <div style={isMobile ? S.sheetWrap : S.overlay} onClick={() => setShowRevenue(false)}>
@@ -1739,7 +1739,9 @@ export function RoleGate({ ev, events, onSelectEvent, onRole, online = true, pen
   useEffect(() => { esperarAltaTrasPago().then(v => { if (v === "ok") flash?.("✓ Suscripción activada. ¡Bienvenido a TIXFAST!"); else if (v === "cancelada") flash?.("No se ha completado el alta. Puedes intentarlo cuando quieras.", "warn"); }); }, []);
   const isMobile = useIsMobile();
   const flyers = useFlyers();
-  const [mode, setMode] = useState(null);            // null | cajero | validador | admin | supervisor | crm
+  const [mode, setMode] = useState(null);            // null | cajero | validador | admin | crm
+  const [flyerMal, setFlyerMal] = useState(null);
+  const flyer = flyers[ev.id] && flyers[ev.id] !== flyerMal && mode !== "cajero" && mode !== "validador" ? flyers[ev.id] : null;   // en grande, en lugar del título
   const [verEventos, setVerEventos] = useState(false);
   const puntos = ev.puntos.filter(p => !p.archivado);
   const claveUltima = "tixfast_ultima_barra_" + ev.id;
@@ -1750,10 +1752,9 @@ export function RoleGate({ ev, events, onSelectEvent, onRole, online = true, pen
   const fechaEv = (() => { if (!ev.startsAt && !ev.date) return "Sin fecha"; const d = new Date(ev.startsAt || ev.date + "T12:00"); return isNaN(d) ? (ev.date || "Sin fecha") : d.toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" }); })();
   const horaEv = ev.startsAt && ev.startsAt.length > 10 ? ev.startsAt.slice(11, 16) : "";
   const roles = [
-    { k: "supervisor", icon: "eye", t: "Supervisor", d: "Informes, cierres y anulaciones", pin: true },
-    { k: "admin", icon: "shield", t: "Administrador", d: "Configura el evento", pin: true },
-    { k: "crm", icon: "crm", t: "CRM", d: "Entradas, cuentas y socios", pin: true },
     ...(ev.qrActivo || ev.qrClave ? [{ k: "validador", icon: "scan", t: "Validar QR", d: "Escanea al servir" }] : []),
+    { k: "crm", icon: "crm", t: "CRM", d: "Entradas y cuentas", pin: true },
+    { k: "admin", icon: "shield", t: "Administrador", d: "Barras, precios, informes y ajustes", pin: true },
   ];
   const estadoBarra = (p) => p.estado === "abierta" ? ["Abierta", "var(--green)"] : p.estado === "cerrada" ? ["Cerrada (Z hecho)", "var(--red)"] : ["En pruebas", "var(--amber)"];
   const hoy = new Date().toISOString().slice(0, 10);
@@ -1775,12 +1776,14 @@ export function RoleGate({ ev, events, onSelectEvent, onRole, online = true, pen
 
       <div className="tg-main">
         <section className="tg-izq">
+          {flyer ? <h1 className="tg-oculto">Evento: {ev.name}</h1> : <>
           <div className="tg-eyebrow">{mode === "cajero" || mode === "validador" ? "Paso 2 de 2" : "Bienvenido"}</div>
-          <h1 className="tg-h1">{mode === "cajero" ? "¿En qué barra trabajas?" : mode === "validador" ? "¿En qué barra validas?" : "Estás trabajando en…"}</h1>
-          <button type="button" className="tg-evento" onClick={() => setVerEventos(true)} aria-label={`Evento: ${ev.name}. Cambiar de evento`}>
-            <Flyer url={flyers[ev.id]} w={isMobile ? 84 : 112} radio={16} reserva={<span className="tg-ev-ico" aria-hidden="true">{ev.logo ? <img src={ev.logo} alt="" /> : <Ic n="store" s={22} />}</span>} />
+          <h1 className="tg-h1">{mode === "cajero" ? "¿En qué barra trabajas?" : mode === "validador" ? "¿En qué barra validas?" : "Estás trabajando en…"}</h1></>}
+          <button type="button" className={"tg-evento" + (flyer ? " tg-conflyer" : "")} onClick={() => setVerEventos(true)} aria-label={`Evento: ${ev.name}. Cambiar de evento`}>
+            {flyer ? <span className="tg-flyer" aria-hidden="true"><img className="tg-flyer-f" src={flyer} alt="" /><img className="tg-flyer-i" src={flyer} alt="" onError={() => setFlyerMal(flyer)} /></span>
+              : <Flyer url={flyers[ev.id]} w={56} reserva={<span className="tg-ev-ico" aria-hidden="true">{ev.logo ? <img src={ev.logo} alt="" /> : <Ic n="store" s={22} />}</span>} />}
             <span style={{ flex: 1, minWidth: 0 }}>
-              <span className="tg-ev-label">Evento <span className="tg-ev-chip" style={{ color: est.c, borderColor: est.c }}>{est.t}</span></span>
+              <span className="tg-ev-label">{flyer ? "" : "Evento "}<span className="tg-ev-chip" style={{ color: est.c, borderColor: est.c }}>{est.t}</span></span>
               <span className="tg-ev-nombre">{ev.name}</span>
               <span className="tg-ev-meta">{cap1(fechaEv)}{horaEv ? ` · ${horaEv}` : ""}{ev.venue ? ` · ${ev.venue}` : ""}</span>
             </span>
@@ -1820,12 +1823,12 @@ export function RoleGate({ ev, events, onSelectEvent, onRole, online = true, pen
               <Suscripcion flash={flash} compacto />
               <button onClick={() => setVerSusc(false)} style={{ width: "100%", minHeight: 48, marginTop: 10, borderRadius: 14, border: "1px solid var(--line)", background: "var(--surface2)", color: "var(--text)", fontWeight: 680, fontSize: 15, cursor: "pointer" }}>Ahora no</button>
             </div></div></Capa>}
-          {(mode === null || mode === "admin" || mode === "supervisor" || mode === "crm") && (<>
+          {(mode === null || mode === "admin" || mode === "crm") && (<>
             <button type="button" className="tg-cajero" onClick={() => puntos.length === 1 ? entrarBarra("cajero", puntos[0].id) : setMode("cajero")}>
               <span className="tg-cajero-ico" aria-hidden="true"><Ic n="receipt" s={28} w={2.1} /></span>
               <span style={{ flex: 1, minWidth: 0 }}>
                 <span className="tg-cajero-t">Vender</span>
-                <span className="tg-cajero-d">Cajero · TPV e impresión de tickets</span>
+                <span className="tg-cajero-d">TPV e impresión de tickets</span>
               </span>
               <span className="tg-flecha" aria-hidden="true"><Ic n="chev" s={20} w={2.4} /></span>
             </button>
@@ -1897,7 +1900,6 @@ export function RoleGate({ ev, events, onSelectEvent, onRole, online = true, pen
         </Capa>
       )}
 
-      {mode === "supervisor" && <PinModal secreto={secretoDe(ev, "supervisor")} onOk={() => onRole("supervisor")} onClose={() => setMode(null)} label="PIN de supervisor" />}
       {mode === "admin" && <PinModal secreto={secretoDe(ev, "admin")} onOk={() => onRole("admin")} onClose={() => setMode(null)} label="PIN de administrador" />}
       {mode === "crm" && <PinModal secreto={secretoDe(ev, "admin")} onOk={() => onRole("admin", null, "crm")} onClose={() => setMode(null)} label="PIN de administrador para el CRM" />}
     </div>
@@ -1943,6 +1945,14 @@ const TG_CSS = `
 .tg-nuevo-ev{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:999px;border:1px dashed rgba(255,255,255,.25);background:transparent;color:var(--text);font-weight:680;font-size:13px;cursor:pointer}
 .tg-nuevo-ev:hover{border-color:var(--accent);color:var(--accent)}
 .tg-nuevo-ev:focus-visible,.tg-aviso-ev:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* El flyer del evento, entero y en grande; detrás, el mismo flyer desenfocado rellena los lados */
+.tg-evento.tg-conflyer{flex-wrap:wrap;align-items:center;padding:0;gap:0;overflow:hidden;isolation:isolate}
+.tg-flyer{position:relative;width:100%;height:clamp(180px,27dvh,300px);overflow:hidden;border-radius:25px 25px 0 0}
+.tg-flyer-f{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(24px) brightness(.55) saturate(1.3);transform:scale(1.25)}
+.tg-flyer-i{position:absolute;inset:0;width:100%;height:100%;padding:12px;box-sizing:border-box;object-fit:contain;filter:drop-shadow(0 10px 18px rgba(0,0,0,.45))}
+.tg-conflyer>span:nth-child(2){padding:12px 12px 14px 16px}.tg-conflyer .tg-ev-chip{margin-left:0}.tg-conflyer .tg-cambiar{margin-right:14px}
+.tg-oculto{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}
+@media (min-width:900px){.tg-flyer{height:min(46dvh,440px)}.tg-conflyer>span:nth-child(2){padding:16px 14px 18px 20px}}
 .tg-ev-ico{width:52px;height:52px;border-radius:14px;display:grid;place-items:center;flex-shrink:0;background:rgba(255,90,60,.14);color:var(--accent);overflow:hidden}
 .tg-ev-ico img{width:100%;height:100%;object-fit:cover}
 .tg-ev-label{display:block;font-size:11px;font-weight:740;color:var(--muted)}
@@ -1972,6 +1982,9 @@ const TG_CSS = `
 .tg-rol-t{font-size:16px;font-weight:740;letter-spacing:-.01em}
 .tg-rol-d{font-size:12.5px;color:var(--muted);line-height:1.35}
 .tg-pin{position:absolute;top:12px;right:12px;display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:740;letter-spacing:.06em;color:var(--muted);padding:3px 7px;border-radius:999px;border:1px solid rgba(255,255,255,.12)}
+/* Tres accesos: el último ocupa la fila entera, más bajo */
+.tg-rol:nth-child(3){grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:12px;row-gap:1px;align-items:center;min-height:0;padding:12px 14px}
+.tg-rol:nth-child(3) .tg-rol-ico{grid-row:1/3;margin:0}.tg-rol:nth-child(3) .tg-rol-t{align-self:end}.tg-rol:nth-child(3) .tg-rol-d{grid-column:2;align-self:start}.tg-rol:nth-child(3) .tg-pin{position:static;grid-column:3;grid-row:1/3}
 .tg-volver{display:inline-flex;align-items:center;gap:6px;background:none;border:none;padding:6px 2px;margin-bottom:10px;font-size:14px;font-weight:680;color:var(--muted)}
 .tg-barras{display:flex;flex-direction:column;gap:10px}
 .tg-barra{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:16px;border-radius:24px;background:linear-gradient(160deg,rgba(255,255,255,.095),rgba(255,255,255,.035));border:1px solid rgba(255,255,255,.12);backdrop-filter:blur(20px) saturate(1.5);transition:border-color .15s,transform .1s;min-height:76px}
@@ -1986,7 +1999,7 @@ const TG_CSS = `
 /* Al abrir la app (una vez al turno) las piezas entran en cascada */
 .tg-izq>*,.tg-cajero,.tg-rol,.tg-barra{animation:tgSube 420ms cubic-bezier(.23,1,.32,1) backwards}
 .tg-izq>:nth-child(2){animation-delay:40ms}.tg-izq>:nth-child(3){animation-delay:80ms}.tg-izq>:nth-child(n+4){animation-delay:120ms}
-.tg-cajero{animation-delay:100ms}.tg-rol:nth-child(1){animation-delay:150ms}.tg-rol:nth-child(2){animation-delay:190ms}.tg-rol:nth-child(3){animation-delay:225ms}.tg-rol:nth-child(4){animation-delay:255ms}
+.tg-cajero{animation-delay:100ms}.tg-rol:nth-child(1){animation-delay:150ms}.tg-rol:nth-child(2){animation-delay:190ms}.tg-rol:nth-child(3){animation-delay:225ms}
 .tg-barra:nth-child(2){animation-delay:40ms}.tg-barra:nth-child(3){animation-delay:75ms}.tg-barra:nth-child(n+4){animation-delay:105ms}
 @keyframes tgSube{from{opacity:0;transform:translateY(14px)}}
 @media (max-width:520px){.tg-evento{align-items:flex-start;padding:14px}.tg-ev-ico{width:44px;height:44px}.tg-cambiar{padding:7px 8px;font-size:12.5px}}
@@ -2927,7 +2940,7 @@ function EventConfig({ state, ev, punto, evSales, role, onReset, onBorrar, onRes
           {ev.startsAt && ev.endsAt && new Date(ev.endsAt) <= new Date(ev.startsAt) && <div style={{ fontSize: 12.5, color: "var(--red)", margin: "-4px 0 10px" }}><Ic n="alert" s={15} style={II} />La hora de fin es anterior al inicio. Revisa el día (si acaba de madrugada, es el día siguiente).</div>}
           <Field label="Recinto"><input style={S.input} value={ev.venue} onChange={e => dispatch({ type: "UPDATE_EVENT", id: ev.id, patch: { venue: e.target.value } })} /></Field>
           <AccesoSeguro ev={ev} dispatch={dispatch} flash={flash} />
-          <label style={S.toggleRow}><span>Anular ticket en caja exige PIN de supervisor</span><button onClick={() => dispatch({ type: "UPDATE_EVENT", id: ev.id, patch: { anularPin: !ev.anularPin } })} style={{ ...S.switch, background: ev.anularPin ? "var(--green)" : "var(--line)" }}><span style={{ ...S.knob, transform: ev.anularPin ? "translateX(20px)" : "translateX(2px)" }} /></button></label>
+          <label style={S.toggleRow}><span>Anular ticket en caja exige el PIN de anulaciones</span><button onClick={() => dispatch({ type: "UPDATE_EVENT", id: ev.id, patch: { anularPin: !ev.anularPin } })} style={{ ...S.switch, background: ev.anularPin ? "var(--green)" : "var(--line)" }}><span style={{ ...S.knob, transform: ev.anularPin ? "translateX(20px)" : "translateX(2px)" }} /></button></label>
           <label style={S.toggleRow}><span><b>Venta avanzada</b> · pedir efectivo/tarjeta y calcular el cambio{modoCobroBloqueado(ev, evSales) && <span style={{ display: "block", fontSize: 12, color: "var(--muted)", marginTop: 2 }}><Ic n="lock" s={15} style={II} />Fijo: la venta ya ha empezado en este evento</span>}</span><button disabled={modoCobroBloqueado(ev, evSales)} aria-label="Venta avanzada" onClick={() => { if (modoCobroBloqueado(ev, evSales)) return; dispatch({ type: "UPDATE_EVENT", id: ev.id, patch: ev.advanced ? { advanced: false } : { advanced: true, changeHelp: true } }); }} style={{ ...S.switch, flexShrink: 0, opacity: modoCobroBloqueado(ev, evSales) ? .45 : 1, cursor: modoCobroBloqueado(ev, evSales) ? "not-allowed" : "pointer", background: ev.advanced ? "var(--green)" : "var(--line)" }}><span style={{ ...S.knob, transform: ev.advanced ? "translateX(20px)" : "translateX(2px)" }} /></button></label>
           {ev.advanced && <label style={S.toggleRow}><span>Ayuda con el cambio · billetes y cálculo de devolución</span><button onClick={() => dispatch({ type: "UPDATE_EVENT", id: ev.id, patch: { changeHelp: !(ev.changeHelp !== false) } })} style={{ ...S.switch, background: ev.changeHelp !== false ? "var(--green)" : "var(--line)" }}><span style={{ ...S.knob, transform: ev.changeHelp !== false ? "translateX(20px)" : "translateX(2px)" }} /></button></label>}
           {ev.advanced && <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 6 }}>Al vender, el camarero elegirá <b>Efectivo</b> o <b>Tarjeta</b>. {ev.changeHelp !== false ? "Con efectivo verá los billetes y el cambio a devolver." : "Con efectivo cobrará directo, sin pedir billetes."} El cierre Z mostrará el arqueo separado.</div>}
@@ -3959,10 +3972,10 @@ function csvCell(x) { if (x == null) return ""; if (typeof x === "number") retur
    Se guardan como huella cifrada: no se pueden leer, solo comprobar. Necesita internet para cambiarlos. */
 function AccesoSeguro({ ev, dispatch, flash }) {
   const [edit, setEdit] = useState(null);   // "admin" | "supervisor"
-  const filas = [["admin", "Administrador", "Configura todo"], ["supervisor", "Supervisor", "Informes, cierres y anulaciones"]];
+  const filas = [["admin", "Administrador", "Configura todo"], ["supervisor", "Anulaciones en caja", "Lo pide el cajero para anular"]];
   return (
     <div style={{ margin: "4px 0 12px" }}>
-      <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 6 }}>Acceso de administrador y supervisor</div>
+      <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 6 }}>PIN de administrador y de anulaciones</div>
       {filas.map(([rol, t, d]) => {
         const e = estadoDe(ev, rol);
         const desc = e.protegido ? (e.tipo === "clave" ? "Contraseña · protegida" : `PIN de ${e.largo} números · protegido`) : e.fabrica ? "PIN de fábrica" : "PIN sin proteger";
@@ -3978,7 +3991,7 @@ function AccesoSeguro({ ev, dispatch, flash }) {
           </div>
         );
       })}
-      {edit && <EditorAcceso ev={ev} rol={edit} onClose={() => setEdit(null)} onGuardado={(patch) => { dispatch({ type: "LOCAL_EVENT_PATCH", id: ev.id, patch }); setEdit(null); flash(edit === "admin" ? "Acceso de administrador protegido" : "Acceso de supervisor protegido"); }} flash={flash} />}
+      {edit && <EditorAcceso ev={ev} rol={edit} onClose={() => setEdit(null)} onGuardado={(patch) => { dispatch({ type: "LOCAL_EVENT_PATCH", id: ev.id, patch }); setEdit(null); flash(edit === "admin" ? "Acceso de administrador protegido" : "PIN de anulaciones protegido"); }} flash={flash} />}
     </div>
   );
 }
@@ -4001,7 +4014,7 @@ function EditorAcceso({ ev, rol, onClose, onGuardado, flash }) {
     if (!navigator.onLine) { setErr("Sin internet: el cambio tiene que llegar a todos los equipos. Conéctate y vuelve a intentarlo."); return; }
     setBusy(true);
     try {
-      if (await comprobarPin(v1, secretoDe(ev, otro))) { setErr(`Tiene que ser distinto al del ${otro === "admin" ? "administrador" : "supervisor"}`); setBusy(false); return; }
+      if (await comprobarPin(v1, secretoDe(ev, otro))) { setErr(`Tiene que ser distinto al ${otro === "admin" ? "de administrador" : "de anulaciones"}`); setBusy(false); return; }
       const huella = await crearHuella(v1, tipo);
       await db.guardarAcceso(ev.id, rol, huella);
       onGuardado({ [`pin_${rol}_huella`]: huella, [`pin_${rol}`]: null });
@@ -4017,9 +4030,9 @@ function EditorAcceso({ ev, rol, onClose, onGuardado, flash }) {
   return (
     <Capa>
     <div style={isMobile ? S.sheetWrap : S.overlay} onClick={busy ? undefined : onClose}>
-      <div role="dialog" aria-label={`Acceso de ${rol}`} className={isMobile ? "sheet-anim" : ""} style={isMobile ? S.sheet : { ...S.pinCard, width: 400, textAlign: "left" }} onClick={e => e.stopPropagation()}>
+      <div role="dialog" aria-label={rol === "admin" ? "Acceso de administrador" : "PIN de anulaciones"} className={isMobile ? "sheet-anim" : ""} style={isMobile ? S.sheet : { ...S.pinCard, width: 400, textAlign: "left" }} onClick={e => e.stopPropagation()}>
         {isMobile && <div style={S.grab} />}
-        <div style={{ fontWeight: 740, fontSize: 18 }}><IcoUI n="candado" s={16} style={ikUI} />Acceso de {rol === "admin" ? "administrador" : "supervisor"}</div>
+        <div style={{ fontWeight: 740, fontSize: 18 }}><IcoUI n="candado" s={16} style={ikUI} />{rol === "admin" ? "Acceso de administrador" : "PIN de anulaciones"}</div>
         <div style={{ fontSize: 13, color: "var(--muted)", margin: "4px 0 14px" }}>Se guarda cifrado: nadie puede leerlo, ni desde la base de datos. Funciona también sin internet.</div>
         <div role="radiogroup" aria-label="Tipo de acceso" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, marginBottom: 12 }}>
           {[["pin", "PIN numérico", "Rápido en la barra"], ["clave", "Contraseña", "Letras y números"]].map(([k, t, d]) => (
@@ -4034,7 +4047,7 @@ function EditorAcceso({ ev, rol, onClose, onGuardado, flash }) {
           <button type="button" onClick={() => setVer(!ver)} style={{ ...S.smallBtn, padding: "4px 10px" }} aria-label={ver ? "Ocultar" : "Mostrar"}><IcoUI n={ver ? "ojoNo" : "ojo"} s={18} /></button>
         </div>
         <div style={{ fontSize: 12.5, color: err || prob ? "var(--red)" : "var(--muted)", minHeight: 18, fontWeight: err || prob ? 640 : 400 }}>{err || prob || (tipo === "pin" ? "Consejo: 6 números o más. Nada de fechas ni series." : "Consejo: una frase corta con algún número, fácil de recordar.")}</div>
-        <div style={{ fontSize: 12, color: "var(--muted)", margin: "10px 0 12px", background: "var(--surface2, rgba(127,127,127,.08))", borderRadius: 10, padding: "8px 10px" }}>Antes de cambiarlo, actualiza la app en todos los equipos del evento (Menú → Buscar actualización). Un equipo con una versión antigua no podrá entrar como {rol === "admin" ? "administrador" : "supervisor"} hasta actualizarse.</div>
+        <div style={{ fontSize: 12, color: "var(--muted)", margin: "10px 0 12px", background: "var(--surface2, rgba(127,127,127,.08))", borderRadius: 10, padding: "8px 10px" }}>Antes de cambiarlo, actualiza la app en todos los equipos del evento (Menú → Buscar actualización). Un equipo con una versión antigua no podrá {rol === "admin" ? "entrar como administrador" : "anular en caja"} hasta actualizarse.</div>
         <div style={{ display: "flex", gap: 8 }}>
           <button onClick={onClose} disabled={busy} style={{ ...S.btnGhost, flex: "0 0 auto" }}>Cancelar</button>
           <button onClick={guardar} disabled={busy || !v1 || !v2} style={{ ...S.btnPrimary, flex: 1, opacity: busy || !v1 || !v2 ? .5 : 1 }}>{busy ? "Protegiendo…" : "Guardar"}</button>

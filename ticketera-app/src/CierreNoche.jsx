@@ -161,7 +161,7 @@ export function CierreNoche({ ev, evSales, evGastos, res, role, flash }) {
                 </div>))}</div>
               {puedeConfirmar && pend.length > 1 && <button onClick={() => setConfirmar({ socio: s.socio, items: pend })} disabled={busy} style={{ ...K.btn, width: "100%", marginTop: 8, background: "var(--green)", borderColor: "var(--green)", color: "#04231a" }}>{P(ICO.ok)}Ha devuelto todo · {money(s.pendiente)}</button>}
             </div>); })}</div>}
-        {!puedeConfirmar && R.sociosPendiente > 0 && <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 8 }}>Las devoluciones las confirma un administrador o supervisor.</div>}
+        {!puedeConfirmar && R.sociosPendiente > 0 && <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 8 }}>Las devoluciones las confirma un administrador.</div>}
       </div>
 
       {/* ---------- Cambio que han puesto los socios (hay que devolvérselo) ---------- */}

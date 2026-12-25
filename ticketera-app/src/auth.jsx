@@ -432,10 +432,10 @@ const FEATURES = [
   },
   {
     k: "CONTROL", t: "Caja y equipo bajo control",
-    d: "Fondo de caja, cierre con descuadre, anulaciones con PIN y accesos de administrador, supervisor y cajero.",
+    d: "Fondo de caja, cierre con descuadre, anulaciones con PIN y accesos separados de administrador y cajero.",
     viz: (
       <div className="v-roles">
-        <div className="v-chips"><span>Administrador</span><span>Supervisor</span><span className="on">Cajero</span></div>
+        <div className="v-chips"><span>Administrador</span><span>CRM</span><span className="on">Cajero</span></div>
         <div className="v-pin"><i /><i /><i /><i className="o" /></div>
       </div>
     ),
