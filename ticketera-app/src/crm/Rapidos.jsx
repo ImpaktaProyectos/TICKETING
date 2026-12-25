@@ -50,7 +50,7 @@ export function ListaEventos({ titulo = "¿En qué evento estás?", vacio = "Nin
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             {l.map(e => { const on = e.id === actual; return (
               <button key={e.id} type="button" onClick={() => onElegir(e.id)} aria-current={on ? "true" : undefined} style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", minHeight: 76, padding: 8, borderRadius: 14, border: `2px solid ${on ? "var(--accent)" : "var(--line)"}`, background: "var(--surface2)", color: "var(--text)", font: "inherit", textAlign: "left", cursor: "pointer" }}>
-                <Flyer url={flyers[e.id]} w={60} reserva={<span style={{ width: 60, height: 75, borderRadius: 12, flexShrink: 0, background: "var(--surface)", display: "grid", placeItems: "center" }}><Icon n="calendar" s={24} c="var(--muted)" /></span>} />
+                <Flyer url={flyers[e.id]} w={60} />
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <b style={{ display: "block", fontSize: 15.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.name}</b>
                   <span style={{ display: "block", fontSize: 13, color: "var(--muted)", margin: "2px 0 4px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{fechaLarga(e)}{e.venue ? ` · ${e.venue}` : ""}</span>

@@ -539,7 +539,7 @@ export async function webSubir(eventoId, tipo, file) {
 // Nuevo evento desde el CRM (con una barra por defecto para que el TPV lo pueda abrir)
 export async function webNuevoEvento(nombre, inicio) {
   const id = crypto.randomUUID(), fecha = (inicio || new Date().toISOString()).slice(0, 10);
-  ok(await supabase.from("ticket_eventos").insert({ id, nombre: nombre.toUpperCase(), fecha, inicio: inicio || null, recinto: "", plantilla: "festival", papel: 80, pie: "", mostrar_evento: true, mostrar_fecha: true, mostrar_hora: true, mostrar_precio: true, anular_pin: false, pin_admin: "1234", pin_supervisor: "0000" }));
+  ok(await supabase.from("ticket_eventos").insert({ id, nombre: nombre.toUpperCase(), fecha, inicio: inicio || null, recinto: "", plantilla: "festival", papel: 80, pie: "", mostrar_evento: true, mostrar_fecha: true, mostrar_hora: true, mostrar_precio: true, anular_pin: false, pin_admin: "1234" }));
   ok(await supabase.from("ticket_puntos").insert({ id: crypto.randomUUID(), evento_id: id, nombre: "Barra", archivado: false }));
   return id;
 }

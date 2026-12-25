@@ -61,7 +61,7 @@ const Validador = lazy(() => import("./qr/Validador.jsx"));
    8. Numeración correlativa de tickets (Nº por evento)
    9. Logo en el ticket: imagen subida por el usuario
    11. Curva de ventas por hora + ranking de productos
-   12. Rol intermedio Supervisor (ve TPV+informes, anula y cierra; no toca config)
+   12. Accesos: cajero (vende) y administrador (todo lo demás, con PIN)
    ========================================================================== */
 
 const PALETTE = ["#ff5a5f", "#ffb400", "#22d3a6", "#3b82f6", "#a855f7", "#ec4899", "#f97316", "#14b8a6", "#eab308", "#6366f1"];
@@ -77,7 +77,7 @@ const fechaHora = (v) => { if (!v) return ""; const d = new Date(v); if (isNaN(d
 // Movimientos de caja: "gasto" = dinero que sale del cajón · "entrada" = cambio que se añade
 const isEntrada = (g) => g && g.tipo === "entrada";
 const sumMov = (arr, tipo) => round2((arr || []).filter(g => !g.voided && (tipo === "entrada" ? isEntrada(g) : !isEntrada(g))).reduce((t, g) => t + g.importe, 0));
-const APP_VERSION = "2026.12.25c";   // súbela al publicar cambios para verificar la actualización
+const APP_VERSION = "2026.12.25d";   // súbela al publicar cambios para verificar la actualización
 globalThis.TIXFAST_VERSION = APP_VERSION;
 // App instalada en iPhone: medidas junto a la versión, para ver en una captura si iOS da la pantalla entera
 // (alto real / alto que da iOS / margen de arriba-abajo)
@@ -96,8 +96,8 @@ function useIsMobile(bp = 720) {
 }
 
 /* ---------------------- Estado inicial (se hidrata desde Supabase) ---------------------- */
-const emptyState = () => ({ events: [], currentEventId: null, currentPuntoId: null, sales: [], closures: [], gastos: [], adminPin: "1234", supervisorPin: "0000", online: typeof navigator !== "undefined" ? navigator.onLine : true });
-const EMPTY_EV = { id: null, name: "", date: "", venue: "", template: "festival", paper: 80, footer: "", logo: "", showEventName: true, showDate: true, showTime: true, showPrice: true, anularPin: false, closed: false, startsAt: "", advanced: false, changeHelp: true, style: {}, pin_admin: "1234", pin_supervisor: "0000", puntos: [{ id: null, name: "", archivado: false, products: [] }] };
+const emptyState = () => ({ events: [], currentEventId: null, currentPuntoId: null, sales: [], closures: [], gastos: [], adminPin: "1234", online: typeof navigator !== "undefined" ? navigator.onLine : true });
+const EMPTY_EV = { id: null, name: "", date: "", venue: "", template: "festival", paper: 80, footer: "", logo: "", showEventName: true, showDate: true, showTime: true, showPrice: true, anularPin: false, closed: false, startsAt: "", advanced: false, changeHelp: true, style: {}, pin_admin: "1234", puntos: [{ id: null, name: "", archivado: false, products: [] }] };
 
 /* ---------------------- Reducer ---------------------- */
 function reducer(state, a) {
@@ -151,7 +151,6 @@ function reducer(state, a) {
     case "SYNC_ALL": return { ...state, sales: state.sales.map(s => s.synced ? s : { ...s, synced: true }) };
     case "ADD_CLOSURE": return { ...state, closures: [...state.closures, a.closure] };
     case "SET_ADMIN_PIN": return { ...state, adminPin: a.pin };
-    case "SET_SUPERVISOR_PIN": return { ...state, supervisorPin: a.pin };
     case "HYDRATE": return { ...state, ...a.payload };
     case "HYDRATE_SALES": return { ...state, sales: a.sales };
     default: return state;
@@ -422,9 +421,7 @@ export default function App() {
   const [printJob, setPrintJob] = useState(null);
   const [ultimaVenta, setUltimaVenta] = useState(null);   // para la copia de pago del cliente
   const [showRevenue, setShowRevenue] = useState(false);
-  const [askRevenue, setAskRevenue] = useState(false);
   const [askVoidPin, setAskVoidPin] = useState(false);
-  const [askImportes, setAskImportes] = useState(false);
   const [verDestino, setVerDestino] = useState(false);
   const [printer, setPrinter] = useState("live");
   const [online, setOnline] = useState(typeof navigator !== "undefined" ? navigator.onLine : true);
@@ -433,7 +430,6 @@ export default function App() {
   const isMobile = useIsMobile();
   const [menuOpen, setMenuOpen] = useState(false);
   const [verCaja, setVerCaja] = useState(null);       // TPV en el móvil: null (todas las cajas) | "detalle" | "vender"
-  const [importesVistos, setImportesVistos] = useState(false);   // supervisor: importes autorizados con el PIN de administrador
   const [masNav, setMasNav] = useState(false);   // «Más» de la barra de abajo
   const [updateReady, setUpdateReady] = useState(false);
   useEffect(() => { const h = () => setUpdateReady(true); window.addEventListener("tixfast-update", h); if (window.__tixfastUpdate) setUpdateReady(true); return () => window.removeEventListener("tixfast-update", h); }, []);
@@ -907,7 +903,7 @@ export default function App() {
   const guardarCfgRes = (cfg) => dispatch({ type: "UPDATE_EVENT", id: ev.id, patch: { style: { ...(ev.style || {}), reservados: cfg } } });
   const lineaRes = <LineaReservados ev={ev} punto={punto} res={res} testMode={testMode} isMobile={isMobile} onElegir={(it) => abrirCobroRes(it)} onVerMapa={() => { if (role === "cajero") setResMapa(true); else setView("reservados"); }} />;
   const accApp = useAcceso();
-  const vistaRes = (extra = {}) => <ReservadosVista ev={ev} punto={punto} role={role} res={res} sales={evSales} isMobile={isMobile} flash={flash} onGuardarCfg={guardarCfgRes} onCobrarTarifa={(t, r) => abrirCobroRes({ ...t, tipo: "tarifa" }, r.id)} onVentaSocio={(role === "admin" || role === "supervisor") ? (fijo) => setResSocio({ fijo }) : null} {...extra} />;
+  const vistaRes = (extra = {}) => <ReservadosVista ev={ev} punto={punto} role={role} res={res} sales={evSales} isMobile={isMobile} flash={flash} onGuardarCfg={guardarCfgRes} onCobrarTarifa={(t, r) => abrirCobroRes({ ...t, tipo: "tarifa" }, r.id)} onVentaSocio={role === "admin" ? (fijo) => setResSocio({ fijo }) : null} {...extra} />;
 
   const voidOne = async (sale, by) => { baseDispatch({ type: "VOID_ONE", saleId: sale.id, by }); const r = await db.anularVenta(sale.clientUuid || sale.id, by); trasGuardar(r); };
 
@@ -929,7 +925,7 @@ export default function App() {
     const imp = round2(Number(importe) || 0);
     if (!(imp > 0) || imp >= 1000000) { flash("Escribe el importe del gasto", "warn"); return false; }
     const id = uid();
-    const por = extra.por || (role === "cajero" ? P.name : role === "admin" ? "Admin" : "Supervisor");
+    const por = extra.por || (role === "cajero" ? P.name : "Admin");
     const g = { id, tipo: tipo === "entrada" ? "entrada" : "gasto", eventId: ev.id, puntoId: P.id, importe: imp, concepto: String(concepto || "").trim().slice(0, 120), categoria: tipo === "entrada" ? "" : String(categoria || ""), crmGastoId: tipo === "entrada" ? null : crmGastoId || null, por, ts: Date.now(), voided: false, closureId: null, synced: false };
     // Cambio de un socio: primero se apunta su aportación o su devolución (necesita conexión); si falla, no se mueve nada
     if (extra.aportSocio || extra.devolverAport) {
@@ -957,7 +953,7 @@ export default function App() {
   const anularGasto = async (g) => {
     baseDispatch({ type: "VOID_GASTO", id: g.id });
     flash(`${isEntrada(g) ? "Entrada de cambio" : "Gasto"} anulado · ${money(g.importe)}`, "warn");
-    const por = role === "cajero" ? punto.name : role === "admin" ? "Admin" : "Supervisor";
+    const por = role === "cajero" ? punto.name : "Admin";
     const r = await db.anularGasto(g.id, ev.id, por);
     trasGuardar(r);
     // Si ese movimiento era el cambio de un socio o su devolución, se deshace también la aportación
@@ -1130,7 +1126,7 @@ export default function App() {
   const [opening, setOpening] = useState(false);          // pantalla "Iniciar venta" (fondo del cajón)
   useEffect(() => { setOpening(false); }, [punto?.id]);
   const ultimoFondo = useMemo(() => { const c = state.closures.filter(x => x.puntoId === punto?.id && x.fondo != null && !x.revertidoEn).sort((a, b) => (a.ts || 0) - (b.ts || 0)); return c.length ? Number(c[c.length - 1].fondo) : null; }, [state.closures, punto?.id]);
-  const quien = () => role === "cajero" ? punto.name : role === "admin" ? "Admin" : "Supervisor";
+  const quien = () => role === "cajero" ? punto.name : "Admin";
   // Iniciar la venta (una vez por barra): deja el modo prueba y guarda el fondo. Optimista y sin conexión.
   const iniciarVenta = async (amount = null) => {
     if (!ev.id || !punto?.id) return;
@@ -1153,14 +1149,13 @@ export default function App() {
   };
 
   // Quien ya entró como administrador ve la facturación sin volver a poner el PIN
-  const verFacturacion = () => { if (role === "admin") setShowRevenue(true); else setAskRevenue(true); };
   const avisoPin = role === "admin" && pinsDeFabrica(ev) ? (
     <div role="alert" style={S.pinAviso}>
-      <span style={{ flex: 1, minWidth: 0 }}><b>PIN de fábrica.</b> Este evento aún usa {estadoDe(ev, "admin").fabrica ? "1234 (admin)" : ""}{estadoDe(ev, "admin").fabrica && estadoDe(ev, "supervisor").fabrica ? " y " : ""}{estadoDe(ev, "supervisor").fabrica ? "0000 (anulaciones)" : ""}. Cualquiera puede adivinarlo.</span>
+      <span style={{ flex: 1, minWidth: 0 }}><b>PIN de fábrica.</b> Este evento aún usa 1234. Cualquiera puede adivinarlo.</span>
       {view !== "config" && <button onClick={() => setView("config")} style={{ ...S.smallBtn, flexShrink: 0, background: "rgba(0,0,0,.2)", color: "inherit", borderColor: "rgba(0,0,0,.25)" }}>Cambiar ahora</button>}
     </div>
   ) : null;
-  const exitToLogin = () => { setVerCaja(null); setImportesVistos(false); setRole(null); setView("pos"); setAppMode("tpv"); };
+  const exitToLogin = () => { setVerCaja(null); setRole(null); setView("pos"); setAppMode("tpv"); };
   const inCRM = role === "admin" && appMode === "crm";
   // Avisos en el móvil: al tocar uno se abre su evento. Un cajero que está vendiendo no se mueve de su barra.
   const [avisosAbierto, setAvisosAbierto] = useState(false);
@@ -1183,13 +1178,13 @@ export default function App() {
   }, [avisoTocado, state.events, role]);
   const papel = enPapel?.job;
   const porDonde = <PorDondeSale Ic={Ic} remoto={imp.aDistancia(punto?.id)} nombre={punto?.name} onClick={() => setVerDestino(true)} />;
-  const isPriv = role === "admin" || role === "supervisor";
+  const isPriv = role === "admin";
   const allNav = [
-    { id: "pos", label: "TPV", icon: "pos", roles: ["admin", "supervisor"] },
+    { id: "pos", label: "TPV", icon: "pos", roles: ["admin"] },
     { id: "template", label: "Plantilla", icon: "template", mas: true, roles: ["admin"] },
     { id: "config", label: "Evento", icon: "config", roles: ["admin"] },
-    { id: "reservados", label: "Reservados", short: "VIP", icon: "vip", roles: ["admin", "supervisor"] },
-    { id: "reports", label: "Informes", icon: "reports", roles: ["admin", "supervisor"] },
+    { id: "reservados", label: "Reservados", short: "VIP", icon: "vip", roles: ["admin"] },
+    { id: "reports", label: "Informes", icon: "reports", roles: ["admin"] },
     { id: "history", label: "Histórico", icon: "history", mas: true, roles: ["admin"] },
     { id: "crm", label: "CRM", icon: "crm", mas: true, roles: ["admin"] },
   ];
@@ -1199,7 +1194,6 @@ export default function App() {
   const navMas = navItems.length > 5 ? navItems.filter(n => n.mas) : [];
   const navAbajo = navMas.length ? [...navItems.filter(n => !n.mas), { id: "__mas", label: "Más", icon: "more" }] : navItems;
   const vista = safeView !== "pos" ? null : !verCaja || !punto?.id ? "resumen" : verCaja;
-  const vistoImportes = role === "admin" || importesVistos;
   const goNav = (id) => { setMasNav(false); setVerCaja(null); if (id === "crm") { setMenuOpen(false); setAppMode("crm"); } else setView(id); };
 
   const syncNow = async () => { const r = await db.syncPending(); setPending(db.pendingCount()); if (r.synced) { flash(`${r.synced} ventas sincronizadas`); await hydrate().catch(() => {}); } else flash(pending ? "Aún sin conexión" : "Todo sincronizado"); };
@@ -1302,7 +1296,7 @@ export default function App() {
         </Suspense>
       )}
 
-      {/* ===== ADMIN / SUPERVISOR ===== */}
+      {/* ===== ADMINISTRADOR ===== */}
       {isPriv && !inCRM && (isMobile ? (
         <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
           <header style={S.mTop}>
@@ -1312,9 +1306,9 @@ export default function App() {
           </header>
           <div key={safeView + (vista || "")} className="tx-vista" style={{ padding: 12, paddingBottom: HUECO_NAV, flex: 1, minHeight: 0, overflowX: "hidden", overflowY: "auto", WebkitOverflowScrolling: "touch" }}>
             {vista !== "vender" && vista !== "detalle" && avisoPin}
-            {vista === "resumen" && <ResumenCajas Ic={Ic} ev={ev} puntos={activePuntos} sales={evSales} visto={vistoImportes} onVer={() => setAskImportes(true)} conectadas={imp.conectadas} onConfig={role === "admin" ? () => goNav("config") : null}
+            {vista === "resumen" && <ResumenCajas Ic={Ic} ev={ev} puntos={activePuntos} sales={evSales} conectadas={imp.conectadas} onConfig={() => goNav("config")}
               onCaja={(id) => { dispatch({ type: "SET_PUNTO", id }); setVerCaja("detalle"); }} />}
-            {vista === "detalle" && <DetalleCaja key={punto.id} Ic={Ic} ev={ev} punto={punto} sales={evSales} visto={vistoImportes} onVer={() => setAskImportes(true)} esAdmin={role === "admin"}
+            {vista === "detalle" && <DetalleCaja key={punto.id} Ic={Ic} ev={ev} punto={punto} sales={evSales}
               conectada={!!imp.conectadas[punto.id]} destino={imp.destino} setDestino={imp.setDestino}
               onVolver={() => setVerCaja(null)} onVender={() => setVerCaja("vender")} onIniciar={!ev.closed && (punto.estado || "prueba") === "prueba" ? pedirIniciar : null} onCaja={() => setShowGasto(true)}
               onAnularVenta={(x) => { voidOne(x, role); flash(`Anulado: ${x.name}`, "warn"); }} onReimprimir={reprint} puedeReimprimir={!!printJob} onPrueba={testPrint} onIr={goNav} />}
@@ -1340,7 +1334,7 @@ export default function App() {
           <aside style={S.side}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 18 }}>
               <img src="/brand/tixfast_logo_horizontal_oscuro.svg" alt="TIXFAST" style={S.logoImg} />
-              <span style={{ ...S.roleBadge, color: role === "admin" ? "var(--accent)" : "#60a5fa", background: role === "admin" ? "rgba(255,90,60,.12)" : "rgba(96,165,250,.12)" }}>{role === "admin" ? "Admin" : "Supervisor"}</span>
+              <span style={{ ...S.roleBadge, color: "var(--accent)", background: "rgba(255,90,60,.12)" }}>Admin</span>
             </div>
             <div style={S.sideLabel}>Evento</div>
             <select value={ev.id} onChange={e => dispatch({ type: "SELECT_EVENT", id: e.target.value })} style={S.select}>{ordenarEventos(state.events).map(e => <option key={e.id} value={e.id}>{e.name} · {estadoFecha(e).t.toLowerCase()}</option>)}</select>
@@ -1364,7 +1358,7 @@ export default function App() {
               <div style={{ minWidth: 0 }}><div style={S.topTitle}>{ev.name} {(() => { const x = estadoFecha(ev); return <span title="Momento del evento" style={{ fontSize: 11.5, fontWeight: 740, letterSpacing: .5, color: x.c, border: `1px solid ${x.c}`, borderRadius: 999, padding: "1px 7px", verticalAlign: 3 }}>{x.t}</span>; })()}</div><div style={S.topSub}><span style={S.barTag}><Ic n="store" s={12} w={2.2} />{punto.name}</span>{dateFmt(ev.date)}{ev.venue ? ` · ${ev.venue}` : ""}</div></div>
               <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
                 <Stat label={`Tickets · ${punto.name}`} value={totals.count} accent="var(--text)" />
-                <button onClick={verFacturacion} style={S.topBtn}><span style={{ color: "var(--accent)", display: "flex" }}><Ic n="euro" s={17} /></span>Consultar facturación</button>
+                <button onClick={() => setShowRevenue(true)} style={S.topBtn}><span style={{ color: "var(--accent)", display: "flex" }}><Ic n="euro" s={17} /></span>Consultar facturación</button>
               </div>
             </header>
             <div key={safeView} className="tx-vista" style={{ padding: 22, flex: 1, overflow: "auto" }}>
@@ -1412,7 +1406,7 @@ export default function App() {
                 <img src="/brand/tixfast_isotipo_app.svg" alt="" width="40" height="40" style={{ flexShrink: 0 }} />
                 <div style={{ minWidth: 0 }}>
                   <div style={{ ...S.display, fontSize: 19 }}>Menú</div>
-                  <div style={{ fontSize: 12, color: "var(--muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{role === "admin" ? "Administrador" : role === "supervisor" ? "Supervisor" : "Cajero"} · {ev.name}</div>
+                  <div style={{ fontSize: 12, color: "var(--muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{role === "admin" ? "Administrador" : "Cajero"} · {ev.name}</div>
                 </div>
               </div>
               <button onClick={() => setMenuOpen(false)} style={S.iconBtn} aria-label="Cerrar"><Ic n="close" /></button>
@@ -1456,7 +1450,7 @@ export default function App() {
         socios={aportaciones ? resCfg(ev).socios.map(x => String(x.nombre || "").trim()).filter(Boolean) : null}
         aportPendientes={(aportaciones || []).filter(a => !a.devueltoEn)}
         onVoid={(g) => { if (role === "cajero") setAskGastoVoid(g); else anularGasto(g); }} />}
-      {askGastoVoid && <PinModal secreto={secretoDe(ev, "supervisor")} onClose={() => setAskGastoVoid(null)} onOk={() => { const g = askGastoVoid; setAskGastoVoid(null); anularGasto(g); }} label="PIN de anulaciones para anular el movimiento" />}
+      {askGastoVoid && <PinModal secreto={secretoDe(ev, "admin")} onClose={() => setAskGastoVoid(null)} onOk={() => { const g = askGastoVoid; setAskGastoVoid(null); anularGasto(g); }} label="PIN de administrador para anular el movimiento" />}
 
       {/* ===== Reservados VIP: cobro y mapa ===== */}
       {resCobro && <CobrarReservado ev={ev} item={resCobro.item} res={res} sales={evSales} fijo={resCobro.fijo} onCobrar={cobrarRes} onClose={() => setResCobro(null)} />}
@@ -1501,8 +1495,6 @@ export default function App() {
       </div>, document.body)}
 
       {/* ===== Facturación (PIN -> total) ===== */}
-      {askRevenue && <PinModal secreto={secretoDe(ev, "admin")} onClose={() => setAskRevenue(false)} onOk={() => { setAskRevenue(false); setShowRevenue(true); }} />}
-      {askImportes && <PinModal secreto={secretoDe(ev, "admin")} onClose={() => setAskImportes(false)} onOk={() => { setAskImportes(false); setImportesVistos(true); }} label="PIN de administrador para ver importes" />}
       {verDestino && (
         <Capa><div data-libre style={S.sheetWrap} onClick={() => setVerDestino(false)}>
           <div className="sheet-anim" role="dialog" aria-label="Dónde salen los tickets" style={S.sheet} onClick={e => e.stopPropagation()}>
@@ -1513,7 +1505,7 @@ export default function App() {
         </div></Capa>
       )}
       {imp.fallidos.length > 0 && <Capa><div style={{ position: "fixed", inset: 0, zIndex: 90, background: "var(--velo)", ...vidrio, display: "grid", placeItems: "center", padding: 18 }}><AvisoSinImprimir imp={imp} Ic={Ic} /></div></Capa>}
-      {askVoidPin && <PinModal secreto={secretoDe(ev, "supervisor")} onClose={() => setAskVoidPin(false)} onOk={() => { setAskVoidPin(false); voidLast(punto.name); }} label="PIN de anulaciones" />}
+      {askVoidPin && <PinModal secreto={secretoDe(ev, "admin")} onClose={() => setAskVoidPin(false)} onOk={() => { setAskVoidPin(false); voidLast(punto.name); }} label="PIN de administrador para anular" />}
       {showRevenue && (
         <Capa>
         <div style={isMobile ? S.sheetWrap : S.overlay} onClick={() => setShowRevenue(false)}>
@@ -1886,7 +1878,7 @@ export function RoleGate({ ev, events, onSelectEvent, onRole, online = true, pen
               {evOrden.map(e => { const pasado = e.date < hoy; const sel = e.id === ev.id; return (
                 <button key={e.id} onClick={() => { onSelectEvent(e.id); setVerEventos(false); }} className="tg-evrow"
                   style={{ borderColor: sel ? "var(--accent)" : "var(--line)", background: sel ? "rgba(255,90,60,.08)" : "var(--surface2)", opacity: pasado && !sel ? .7 : 1 }}>
-                  <Flyer url={flyers[e.id]} w={56} reserva={<span aria-hidden="true" style={{ width: 56, height: 70, borderRadius: 12, flexShrink: 0, display: "grid", placeItems: "center", background: "var(--surface2)", color: "var(--muted)" }}><Ic n="store" s={22} /></span>} />
+                  <Flyer url={flyers[e.id]} w={56} />
                   <span style={{ flex: 1, minWidth: 0 }}>
                     <span style={{ display: "block", fontWeight: 740, fontSize: 16, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.name}</span>
                     <span style={{ display: "block", fontSize: 13, color: "var(--muted)", marginTop: 2 }}>{dateFmt(e.date)}{e.venue ? ` · ${e.venue}` : ""}</span>
@@ -1995,7 +1987,7 @@ const TG_CSS = `
 .tg-barra-e{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);margin-top:3px}
 .tg-vacio{padding:18px;border-radius:16px;border:1px dashed rgba(255,255,255,.15);color:var(--muted);font-size:14px;text-align:center}
 .tg-pie{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;font-size:12px;color:var(--muted);max-width:1120px;width:100%;margin:0 auto}.tg-pie>span{opacity:.8}.tg-atajos{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--surface2);color:var(--text);font-weight:680;font-size:13.5px;cursor:pointer}.tg-atajos:hover{border-color:var(--accent)}.tg-atajos:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.tg-evrow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10px;border-radius:18px;border:1px solid var(--line);color:var(--text);font:inherit;cursor:pointer}
+.tg-evrow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 14px 10px 10px;min-height:64px;border-radius:18px;border:1px solid var(--line);color:var(--text);font:inherit;cursor:pointer}
 /* Al abrir la app (una vez al turno) las piezas entran en cascada */
 .tg-izq>*,.tg-cajero,.tg-rol,.tg-barra{animation:tgSube 420ms cubic-bezier(.23,1,.32,1) backwards}
 .tg-izq>:nth-child(2){animation-delay:40ms}.tg-izq>:nth-child(3){animation-delay:80ms}.tg-izq>:nth-child(n+4){animation-delay:120ms}
@@ -2940,7 +2932,7 @@ function EventConfig({ state, ev, punto, evSales, role, onReset, onBorrar, onRes
           {ev.startsAt && ev.endsAt && new Date(ev.endsAt) <= new Date(ev.startsAt) && <div style={{ fontSize: 12.5, color: "var(--red)", margin: "-4px 0 10px" }}><Ic n="alert" s={15} style={II} />La hora de fin es anterior al inicio. Revisa el día (si acaba de madrugada, es el día siguiente).</div>}
           <Field label="Recinto"><input style={S.input} value={ev.venue} onChange={e => dispatch({ type: "UPDATE_EVENT", id: ev.id, patch: { venue: e.target.value } })} /></Field>
           <AccesoSeguro ev={ev} dispatch={dispatch} flash={flash} />
-          <label style={S.toggleRow}><span>Anular ticket en caja exige el PIN de anulaciones</span><button onClick={() => dispatch({ type: "UPDATE_EVENT", id: ev.id, patch: { anularPin: !ev.anularPin } })} style={{ ...S.switch, background: ev.anularPin ? "var(--green)" : "var(--line)" }}><span style={{ ...S.knob, transform: ev.anularPin ? "translateX(20px)" : "translateX(2px)" }} /></button></label>
+          <label style={S.toggleRow}><span>Anular ticket en caja exige el PIN de administrador</span><button onClick={() => dispatch({ type: "UPDATE_EVENT", id: ev.id, patch: { anularPin: !ev.anularPin } })} style={{ ...S.switch, background: ev.anularPin ? "var(--green)" : "var(--line)" }}><span style={{ ...S.knob, transform: ev.anularPin ? "translateX(20px)" : "translateX(2px)" }} /></button></label>
           <label style={S.toggleRow}><span><b>Venta avanzada</b> · pedir efectivo/tarjeta y calcular el cambio{modoCobroBloqueado(ev, evSales) && <span style={{ display: "block", fontSize: 12, color: "var(--muted)", marginTop: 2 }}><Ic n="lock" s={15} style={II} />Fijo: la venta ya ha empezado en este evento</span>}</span><button disabled={modoCobroBloqueado(ev, evSales)} aria-label="Venta avanzada" onClick={() => { if (modoCobroBloqueado(ev, evSales)) return; dispatch({ type: "UPDATE_EVENT", id: ev.id, patch: ev.advanced ? { advanced: false } : { advanced: true, changeHelp: true } }); }} style={{ ...S.switch, flexShrink: 0, opacity: modoCobroBloqueado(ev, evSales) ? .45 : 1, cursor: modoCobroBloqueado(ev, evSales) ? "not-allowed" : "pointer", background: ev.advanced ? "var(--green)" : "var(--line)" }}><span style={{ ...S.knob, transform: ev.advanced ? "translateX(20px)" : "translateX(2px)" }} /></button></label>
           {ev.advanced && <label style={S.toggleRow}><span>Ayuda con el cambio · billetes y cálculo de devolución</span><button onClick={() => dispatch({ type: "UPDATE_EVENT", id: ev.id, patch: { changeHelp: !(ev.changeHelp !== false) } })} style={{ ...S.switch, background: ev.changeHelp !== false ? "var(--green)" : "var(--line)" }}><span style={{ ...S.knob, transform: ev.changeHelp !== false ? "translateX(20px)" : "translateX(2px)" }} /></button></label>}
           {ev.advanced && <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 6 }}>Al vender, el camarero elegirá <b>Efectivo</b> o <b>Tarjeta</b>. {ev.changeHelp !== false ? "Con efectivo verá los billetes y el cambio a devolver." : "Con efectivo cobrará directo, sin pedir billetes."} El cierre Z mostrará el arqueo separado.</div>}
@@ -3612,7 +3604,7 @@ function Reports({ ev, evSales, evGastos = [], cierres = [], onRevertirZ, onVinc
   const [vinculando, setVinculando] = useState(null);
   const cargarPrevistos = () => db.loadPrevistosCRM(ev.id).then(l => setPrevistos(l && l.length ? l : null)).catch(() => {});
   useEffect(() => { setPrevistos(null); cargarPrevistos(); }, [ev.id]);
-  const puedeVincular = (role === "admin" || role === "supervisor") && !!onVincular;
+  const puedeVincular = role === "admin" && !!onVincular;
   const nombrePrevisto = (id) => { const p = (previstos || []).find(x => x.id === id); return p ? (p.proveedor || p.concepto || p.categoria || "Gasto del CRM") : "Gasto del CRM"; };
   const [confirmPrueba, setConfirmPrueba] = useState(null);
   const hhmm = (t) => t ? new Date(t).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }) : "";
@@ -3747,7 +3739,7 @@ function Reports({ ev, evSales, evGastos = [], cierres = [], onRevertirZ, onVinc
               {gTurnoDe(b.punto.id) > 0 && <div style={{ fontSize: 12, color: "var(--amber)", marginTop: 4, fontWeight: 640 }}><Ic n="cash" s={15} style={II} />Gastos del turno: -{money(gTurnoDe(b.punto.id))}</div>}
               {eTurnoDe(b.punto.id) > 0 && <div style={{ fontSize: 12, color: "var(--green)", marginTop: 4, fontWeight: 640 }}><Ic n="plus" s={15} style={II} />Cambio añadido: +{money(eTurnoDe(b.punto.id))}</div>}
               {(ev.advanced || ev.pedirFondo !== false) && b.punto.estado === "abierta" && <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 6 }}><Ic n="cash" s={15} style={II} />Fondo: <b style={{ color: b.punto.fondo != null ? "var(--green)" : "var(--amber)" }}>{b.punto.fondo != null ? money(b.punto.fondo) : "sin declarar"}</b>{db.pendingPunto(b.punto.id) && <span style={{ color: "var(--amber)" }}> · subiendo…</span>}</div>}
-              {(role === "admin" || role === "supervisor") && (b.punto.estado === "abierta" || evSales.some(x => x.puntoId === b.punto.id && !x.closureId)) && <button onClick={() => {
+              {role === "admin" && (b.punto.estado === "abierta" || evSales.some(x => x.puntoId === b.punto.id && !x.closureId)) && <button onClick={() => {
                 const abiertas = evSales.filter(s => s.puntoId === b.punto.id && !s.voided && !s.closureId && !isInvite(s));
                 const efe = round2(abiertas.filter(s => s.pago === "efectivo").reduce((t, s) => t + s.price, 0));
                 const fact = round2(abiertas.reduce((t, s) => t + s.price, 0));
@@ -3797,7 +3789,7 @@ function Reports({ ev, evSales, evGastos = [], cierres = [], onRevertirZ, onVinc
                   ? <span style={{ display: "inline-flex", alignItems: "center", gap: 6, flexShrink: 0, fontSize: 12.5, color: "var(--green)", fontWeight: 640 }}><IcoUI n="enlace" s={16} style={ikUI} />{nombrePrevisto(g.crmGastoId)}{puedeVincular && <button onClick={() => onVincular(g, null)} style={{ ...S.smallBtn, color: "var(--muted)" }} title="Quitar el vínculo con el CRM">Desvincular</button>}</span>
                   : puedeVincular && <button onClick={() => setVinculando(g)} style={{ ...S.smallBtn, flexShrink: 0, color: "var(--accent)", borderColor: "var(--accent)" }}><IcoUI n="enlace" s={16} style={ikUI} />Vincular gasto</button>)}
                 {g.voided ? <span style={{ fontSize: 12, color: "var(--muted)", flexShrink: 0 }}>Anulado</span>
-                  : (role === "admin" || role === "supervisor") && !g.closureId && onVoidGasto ? (confirmGasto === g.id
+                  : role === "admin" && !g.closureId && onVoidGasto ? (confirmGasto === g.id
                     ? <span style={{ display: "flex", gap: 6, flexShrink: 0 }}><button onClick={() => { onVoidGasto(g); setConfirmGasto(null); }} style={{ ...S.smallBtn, color: "var(--red)", borderColor: "var(--red)" }}>✓ Sí</button><button onClick={() => setConfirmGasto(null)} style={S.smallBtn}></button></span>
                     : <button onClick={() => setConfirmGasto(g.id)} style={{ ...S.smallBtn, flexShrink: 0 }}>Anular</button>) : null}
               </div>
@@ -3971,11 +3963,11 @@ function csvCell(x) { if (x == null) return ""; if (typeof x === "number") retur
 /* ---------------------- PIN y contraseñas de acceso (Ajustes) ----------------------
    Se guardan como huella cifrada: no se pueden leer, solo comprobar. Necesita internet para cambiarlos. */
 function AccesoSeguro({ ev, dispatch, flash }) {
-  const [edit, setEdit] = useState(null);   // "admin" | "supervisor"
-  const filas = [["admin", "Administrador", "Configura todo"], ["supervisor", "Anulaciones en caja", "Lo pide el cajero para anular"]];
+  const [edit, setEdit] = useState(false);
+  const filas = [["admin", "Administrador", "Configura el evento y autoriza anulaciones"]];
   return (
     <div style={{ margin: "4px 0 12px" }}>
-      <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 6 }}>PIN de administrador y de anulaciones</div>
+      <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 6 }}>Acceso de administrador</div>
       {filas.map(([rol, t, d]) => {
         const e = estadoDe(ev, rol);
         const desc = e.protegido ? (e.tipo === "clave" ? "Contraseña · protegida" : `PIN de ${e.largo} números · protegido`) : e.fabrica ? "PIN de fábrica" : "PIN sin proteger";
@@ -3987,22 +3979,21 @@ function AccesoSeguro({ ev, dispatch, flash }) {
               <b style={{ display: "block" }}>{t}</b>
               <span style={{ fontSize: 12.5, color: malo ? "var(--amber)" : "var(--muted)" }}>{desc}{malo ? (e.fabrica ? " · cámbialo antes del evento" : " · se puede leer: guárdalo de nuevo para protegerlo") : ` · ${d}`}</span>
             </span>
-            <button onClick={() => setEdit(rol)} style={{ ...S.smallBtn, flexShrink: 0 }}>{malo ? "Proteger" : "Cambiar"}</button>
+            <button onClick={() => setEdit(true)} style={{ ...S.smallBtn, flexShrink: 0 }}>{malo ? "Proteger" : "Cambiar"}</button>
           </div>
         );
       })}
-      {edit && <EditorAcceso ev={ev} rol={edit} onClose={() => setEdit(null)} onGuardado={(patch) => { dispatch({ type: "LOCAL_EVENT_PATCH", id: ev.id, patch }); setEdit(null); flash(edit === "admin" ? "Acceso de administrador protegido" : "PIN de anulaciones protegido"); }} flash={flash} />}
+      {edit && <EditorAcceso ev={ev} onClose={() => setEdit(false)} onGuardado={(patch) => { dispatch({ type: "LOCAL_EVENT_PATCH", id: ev.id, patch }); setEdit(false); flash("Acceso de administrador protegido"); }} flash={flash} />}
     </div>
   );
 }
 
-function EditorAcceso({ ev, rol, onClose, onGuardado, flash }) {
+function EditorAcceso({ ev, onClose, onGuardado, flash }) {
   const isMobile = useIsMobile();
-  const actual = estadoDe(ev, rol);
+  const actual = estadoDe(ev, "admin");
   const [tipo, setTipo] = useState(actual.tipo === "clave" ? "clave" : "pin");
   const [v1, setV1] = useState(""); const [v2, setV2] = useState(""); const [ver, setVer] = useState(false);
   const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
-  const otro = rol === "admin" ? "supervisor" : "admin";
   const prob = v1 ? problemaPin(v1, tipo) : "";
   const f = fuerzaPin(v1, tipo);
   const limpiar = (x) => tipo === "pin" ? x.replace(/\D/g, "").slice(0, 12) : x.slice(0, 64);
@@ -4014,10 +4005,9 @@ function EditorAcceso({ ev, rol, onClose, onGuardado, flash }) {
     if (!navigator.onLine) { setErr("Sin internet: el cambio tiene que llegar a todos los equipos. Conéctate y vuelve a intentarlo."); return; }
     setBusy(true);
     try {
-      if (await comprobarPin(v1, secretoDe(ev, otro))) { setErr(`Tiene que ser distinto al ${otro === "admin" ? "de administrador" : "de anulaciones"}`); setBusy(false); return; }
       const huella = await crearHuella(v1, tipo);
-      await db.guardarAcceso(ev.id, rol, huella);
-      onGuardado({ [`pin_${rol}_huella`]: huella, [`pin_${rol}`]: null });
+      await db.guardarAcceso(ev.id, huella);
+      onGuardado({ pin_admin_huella: huella, pin_admin: null });
     } catch (e) { console.error(e); setErr("No se ha podido guardar. Revisa la conexión e inténtalo de nuevo."); }
     setBusy(false);
   };
@@ -4030,9 +4020,9 @@ function EditorAcceso({ ev, rol, onClose, onGuardado, flash }) {
   return (
     <Capa>
     <div style={isMobile ? S.sheetWrap : S.overlay} onClick={busy ? undefined : onClose}>
-      <div role="dialog" aria-label={rol === "admin" ? "Acceso de administrador" : "PIN de anulaciones"} className={isMobile ? "sheet-anim" : ""} style={isMobile ? S.sheet : { ...S.pinCard, width: 400, textAlign: "left" }} onClick={e => e.stopPropagation()}>
+      <div role="dialog" aria-label="Acceso de administrador" className={isMobile ? "sheet-anim" : ""} style={isMobile ? S.sheet : { ...S.pinCard, width: 400, textAlign: "left" }} onClick={e => e.stopPropagation()}>
         {isMobile && <div style={S.grab} />}
-        <div style={{ fontWeight: 740, fontSize: 18 }}><IcoUI n="candado" s={16} style={ikUI} />{rol === "admin" ? "Acceso de administrador" : "PIN de anulaciones"}</div>
+        <div style={{ fontWeight: 740, fontSize: 18 }}><IcoUI n="candado" s={16} style={ikUI} />Acceso de administrador</div>
         <div style={{ fontSize: 13, color: "var(--muted)", margin: "4px 0 14px" }}>Se guarda cifrado: nadie puede leerlo, ni desde la base de datos. Funciona también sin internet.</div>
         <div role="radiogroup" aria-label="Tipo de acceso" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, marginBottom: 12 }}>
           {[["pin", "PIN numérico", "Rápido en la barra"], ["clave", "Contraseña", "Letras y números"]].map(([k, t, d]) => (
@@ -4047,7 +4037,7 @@ function EditorAcceso({ ev, rol, onClose, onGuardado, flash }) {
           <button type="button" onClick={() => setVer(!ver)} style={{ ...S.smallBtn, padding: "4px 10px" }} aria-label={ver ? "Ocultar" : "Mostrar"}><IcoUI n={ver ? "ojoNo" : "ojo"} s={18} /></button>
         </div>
         <div style={{ fontSize: 12.5, color: err || prob ? "var(--red)" : "var(--muted)", minHeight: 18, fontWeight: err || prob ? 640 : 400 }}>{err || prob || (tipo === "pin" ? "Consejo: 6 números o más. Nada de fechas ni series." : "Consejo: una frase corta con algún número, fácil de recordar.")}</div>
-        <div style={{ fontSize: 12, color: "var(--muted)", margin: "10px 0 12px", background: "var(--surface2, rgba(127,127,127,.08))", borderRadius: 10, padding: "8px 10px" }}>Antes de cambiarlo, actualiza la app en todos los equipos del evento (Menú → Buscar actualización). Un equipo con una versión antigua no podrá {rol === "admin" ? "entrar como administrador" : "anular en caja"} hasta actualizarse.</div>
+        <div style={{ fontSize: 12, color: "var(--muted)", margin: "10px 0 12px", background: "var(--surface2, rgba(127,127,127,.08))", borderRadius: 10, padding: "8px 10px" }}>Antes de cambiarlo, actualiza la app en todos los equipos del evento (Menú → Buscar actualización). Un equipo con una versión antigua no podrá entrar como administrador hasta actualizarse.</div>
         <div style={{ display: "flex", gap: 8 }}>
           <button onClick={onClose} disabled={busy} style={{ ...S.btnGhost, flex: "0 0 auto" }}>Cancelar</button>
           <button onClick={guardar} disabled={busy || !v1 || !v2} style={{ ...S.btnPrimary, flex: 1, opacity: busy || !v1 || !v2 ? .5 : 1 }}>{busy ? "Protegiendo…" : "Guardar"}</button>
@@ -4140,7 +4130,7 @@ function FondoPrevistoInput({ value, onSave }) {
 }
 
 /* ¿Algún rol sigue con el PIN de fábrica? (con huella nunca lo es) */
-const pinsDeFabrica = (ev) => !!ev.id && (estadoDe(ev, "admin").fabrica || estadoDe(ev, "supervisor").fabrica);
+const pinsDeFabrica = (ev) => !!ev.id && estadoDe(ev, "admin").fabrica;
 const Field = ({ label, children }) => <div style={{ marginBottom: 12, flex: 1 }}><div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 5 }}>{label}</div>{children}</div>;
 const Empty = ({ msg }) => <div style={{ textAlign: "center", padding: 50, color: "var(--muted)", border: "2px dashed var(--line)", borderRadius: 16 }}>{msg}</div>;
 

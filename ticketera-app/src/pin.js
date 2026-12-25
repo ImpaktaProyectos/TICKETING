@@ -1,4 +1,4 @@
-// TIXFAST · PIN y contraseñas de acceso (administrador / supervisor)
+// TIXFAST · PIN y contraseñas de acceso de administrador
 // Nunca se guarda el PIN: se guarda una HUELLA (PBKDF2-SHA256, 210.000 vueltas, sal aleatoria).
 // Con la huella se puede comprobar un intento, pero no se puede leer el PIN.
 // La comprobación es local: funciona sin internet, igual que el TPV.
@@ -8,7 +8,7 @@ const enc = new TextEncoder();
 const b64 = (u8) => btoa(String.fromCharCode(...u8));
 const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
-export const FABRICA = { admin: "1234", supervisor: "0000" };
+export const FABRICA = { admin: "1234" };
 export const disponible = () => !!(globalThis.crypto && crypto.subtle);
 
 async function derivar(secreto, salt, iter) {

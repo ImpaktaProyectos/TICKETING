@@ -27,8 +27,8 @@ export function CierreNoche({ ev, evSales, evGastos, res, role, flash }) {
   const [confirmar, setConfirmar] = useState(null);  // { socio, items, total }
   const [busy, setBusy] = useState(false);
   const [pdf, setPdf] = useState(false);
-  const puedeConfirmar = role === "admin" || role === "supervisor";
-  const quien = role === "admin" ? "Admin" : role === "supervisor" ? "Supervisor" : "Caja";
+  const puedeConfirmar = role === "admin";
+  const quien = role === "admin" ? "Admin" : "Caja";
 
   const [aports, setAports] = useState(null);       // cambio que han puesto los socios (null = sin tabla aún)
   const cargarDevs = async () => {

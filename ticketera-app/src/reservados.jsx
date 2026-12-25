@@ -333,7 +333,7 @@ export function ReservadosVista({ ev, punto, role, res, sales, isMobile, flash, 
   const totImp = r2(Object.values(stats).reduce((t, s) => t + s.total, 0));
   const tarifaDe = (r) => cfg.tarifas.find(t => t.id === r.tarifaId);
   const sinConfig = res.reservados.length === 0;
-  const puedeReservar = role === "admin" || role === "supervisor";
+  const puedeReservar = role === "admin";
   const nuevaReserva = () => {
     const b = leerBorrador(ev.id);
     if (b?.nueva && res.reservados.some(r => r.id === b.rid && r.estado === "libre")) { setFicha({ id: b.rid, nueva: true }); return; }
