@@ -87,6 +87,12 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):
 .tx-aviso{animation:txAviso 320ms var(--cajon)}
 @keyframes txAviso{from{opacity:0;transform:translate(-50%,-130%)}}
 
+/* Lector de QR: la ficha del resultado sube y el borde se ilumina */
+.qr-ficha{animation:qrFicha 220ms var(--sale)}
+.qr-borde{animation:txVelo 120ms ease-out}
+@keyframes qrFicha{from{opacity:0;transform:translateY(46px)}}
+@media (prefers-reduced-motion:reduce){.qr-ficha{animation:txVelo 120ms ease-out}}
+
 /* Si el equipo pide menos transparencia, todo pasa a colores lisos */
 @media (prefers-reduced-transparency:reduce){
   :root,.crm-raiz{--surface:var(--solido)!important;--hoja:var(--solido)!important;--barra:var(--solido)!important;--fondo:var(--bg)!important}

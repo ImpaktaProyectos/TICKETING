@@ -3,7 +3,9 @@ import { useSonido, useCamaraQR } from "./lector";
 import { leerToken, verificarToken } from "./token";
 import * as Q from "./qrdb";
 import { scopedKey } from "../db";
-import { Icono as IcoUI, enTexto as ikUI } from "../iconos";
+import { Icono } from "../iconos";
+import { Capa, FUENTE_APP } from "../Capa";
+import { vidrio } from "../vidrio";
 
 /* ============================================================================
    VALIDADOR DE TICKETS CON QR (un móvil por barra)
@@ -19,28 +21,51 @@ const kHist = (ev) => scopedKey("tixfast_qr_hist_" + ev);
 const leerHist = (ev) => { try { const h = JSON.parse(localStorage.getItem(kHist(ev)) || "[]"); return Array.isArray(h) ? h : []; } catch { return []; } };
 const guardarHist = (ev, h) => { try { localStorage.setItem(kHist(ev), JSON.stringify(h.slice(0, 60))); } catch {} };
 
-// Qué ve el camarero en cada caso (corto y claro)
+// Contadores del evento en este móvil (el historial solo guarda los últimos 60, así que se cuentan aparte)
+const kCont = (ev) => scopedKey("tixfast_qr_cont_" + ev);
+const leerCont = (ev) => {
+  try { const c = JSON.parse(localStorage.getItem(kCont(ev)) || "null"); if (c) return { ok: +c.ok || 0, mal: +c.mal || 0 }; } catch {}
+  const h = leerHist(ev); return { ok: h.filter(x => x.tipo === "ok").length, mal: h.filter(x => x.tipo === "mal").length };
+};
+const guardarCont = (ev, c) => { try { localStorage.setItem(kCont(ev), JSON.stringify(c)); } catch {} };
+
+// Qué ve la persona que valida: a = qué hacer · t = motivo, en grande · d = detalle
 function explicar(r) {
   const donde = [r.barra, r.dispositivo || r.disp].filter(Boolean).join(" · ");
+  const no = r.web ? "No dejar pasar" : "No servir", cosa = r.web ? "Esta entrada" : "Este ticket";
+  const aLas = `a las ${hora(r.canjeado_en || r.t)}${donde ? " en " + donde : ""}`;
   switch (r.motivo) {
-    case "ya_canjeado": if (r.web) return { t: "YA HA ENTRADO", d: `Esta entrada se escaneó a las ${hora(r.canjeado_en || r.t)}${donde ? " en " + donde : ""}. Es una copia: no dejes pasar.` };
-      return { t: "YA CANJEADO", d: `Se sirvió a las ${hora(r.canjeado_en || r.t)}${donde ? " en " + donde : ""}. Es una copia: no sirvas.` };
-    case "falso": return { t: "TICKET NO VÁLIDO", d: "La firma no es de TIXFAST: está manipulado o es falso. No sirvas." };
-    case "otro_evento": return { t: "DE OTRO EVENTO", d: `Este ticket es de «${r.evento || "otro evento"}». No vale aquí.` };
-    case "anulado": return { t: "TICKET ANULADO", d: "Esa venta se anuló en caja. No sirvas." };
-    case "caducado": return { t: "EVENTO TERMINADO", d: `El evento terminó${r.fin ? " el " + diaHora(r.fin) : ""}. Los tickets ya no valen.` };
-    case "repetido_aqui": return { t: "YA LO HAS ESCANEADO", d: `Lo validaste aquí a las ${hora(r.t)}. Si te lo enseñan otra vez, es el mismo ticket: no vuelvas a servir.` };
-    case "otro_dia": return { t: "ENTRADA DE OTRO DÍA", d: `Esta entrada es solo para el ${r.dia ? new Date(r.dia + "T12:00").toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" }) : "otro día"}. Hoy no puede entrar con ella.` };
-    case "temprano": return { t: "AÚN NO ES LA HORA", d: `Esta entrada vale desde el ${diaHora(r.desde)}.` };
-    case "reemitida": return { t: "QR SUSTITUIDO", d: "Esta entrada se volvió a emitir y este QR ya no vale. Pide al titular el QR nuevo." };
-    case "prueba_ok": return { t: "ENTRADA DE PRUEBA", d: "Queda validada, pero es de prueba: no vale para entrar al evento." };
-    case "prueba": return { t: "TICKET DE PRUEBA", d: "Se imprimió en modo prueba. No vale para servir." };
-    case "no_encontrado": return { t: "FOLIO NO ENCONTRADO", d: "Revisa el número. Si la venta se hizo sin internet, puede que aún no haya subido: prueba con el QR." };
-    case "falta_vale": return { t: "ES UN BONO", d: "Escribe también el número del vale que pone en el ticket (·1, ·2…)." };
-    case "sin_red_folio": return { t: "SIN INTERNET", d: "Sin conexión solo se puede validar con el QR, no escribiendo el folio." };
-    case "ilegible": case "no_tixfast": default: return { t: "NO ES UN TICKET DE TIXFAST", d: "Ese código no es de un ticket. Prueba otra vez o escribe el folio." };
+    case "ya_canjeado": return r.web ? { a: no, t: "Ya ha entrado", d: `Esta entrada se escaneó ${aLas}.` } : { a: no, t: "Ya canjeado", d: `Se sirvió ${aLas}.` };
+    case "falso": return { a: no, t: r.web ? "Entrada no válida" : "Ticket no válido", d: "El código está manipulado o es falso." };
+    case "otro_evento": return { a: no, t: "De otro evento", d: `${cosa} es de «${r.evento || "otro evento"}».` };
+    case "anulado": return { a: no, t: r.web ? "Entrada anulada" : "Ticket anulado", d: r.web ? "Esta entrada se anuló." : "La venta se anuló en caja." };
+    case "caducado": return { a: no, t: "Evento terminado", d: `El evento terminó${r.fin ? " el " + diaHora(r.fin) : ""}.` };
+    case "repetido_aqui": return { a: r.web ? "Ya ha pasado" : "No volver a servir", t: "Ya escaneado", d: `Se validó en este móvil a las ${hora(r.t)}.` };
+    case "otro_dia": return { a: no, t: "Entrada de otro día", d: `Solo vale el ${r.dia ? new Date(r.dia + "T12:00").toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" }) : "día indicado en la entrada"}.` };
+    case "temprano": return { a: no, t: "Aún no es la hora", d: `Vale desde el ${diaHora(r.desde)}.` };
+    case "reemitida": return { a: no, t: "QR sustituido", d: "La entrada se volvió a emitir. Hay que mostrar el QR nuevo." };
+    case "prueba_ok": return { a: "No dejar pasar", t: "Entrada de prueba", d: "El QR funciona, pero no vale para entrar al evento." };
+    case "prueba": return { a: no, t: "Ticket de prueba", d: "Se imprimió en modo prueba y no vale para servir." };
+    case "no_encontrado": return { a: "Revisar el código", t: "Código no encontrado", d: "Si la venta se hizo sin internet, puede no haber subido todavía. Escanea el QR." };
+    case "falta_vale": return { a: "Revisar el código", t: "Falta el número del vale", d: "Es un bono: añade el número del ticket (·1, ·2…)." };
+    case "sin_red_folio": return { a: "No se puede comprobar", t: "Sin internet", d: "Sin conexión solo se puede validar escaneando el QR." };
+    case "error": return { a: "No se puede comprobar", t: "Inténtalo de nuevo", d: "El servidor no ha podido comprobar el código." };
+    case "ilegible": case "no_tixfast": default: return { a: no, t: "Código no reconocido", d: "No es un ticket de TIXFAST. Vuelve a escanear o escribe el código." };
   }
 }
+
+// El texto grande se ajusta para que la palabra más larga quepa entera en la ficha
+function tamTexto(t) {
+  const x = String(t || ""), larga = Math.max(1, ...x.split(/\s+/).map(p => p.length));
+  const ancho = Math.min(typeof window === "undefined" ? 402 : window.innerWidth, 484) - 160;
+  return Math.round(Math.max(24, Math.min(x.length > 24 ? 32 : x.length > 11 ? 40 : 56, ancho / (larga * 0.7))));
+}
+const TONO = {   // fondo de la ficha (texto blanco legible encima) y luz del borde
+  ok: { fondo: "#0b8060", luz: "var(--green)", icono: "M5 12.5l4.5 4.5L19 7.5" },
+  aviso: { fondo: "#8f5600", luz: "var(--amber)", icono: "M12 6v8M12 18h.01" },
+  mal: { fondo: "#c62828", luz: "var(--red)", icono: "M6 6l12 12M18 6L6 18" },
+};
+const Trazo = ({ d, s, w = 3 }) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}><path d={d} /></svg>;
 
 export default function Validador({ ev, punto, events = [], sales = [], onExit }) {
   const ocupado = useRef(false);
@@ -49,15 +74,17 @@ export default function Validador({ ev, punto, events = [], sales = [], onExit }
   const [res, setRes] = useState(null);             // resultado en pantalla
   const [hist, setHist] = useState(() => leerHist(ev.id));
   const [online, setOnline] = useState(navigator.onLine);
+  const [cont, setCont] = useState(() => leerCont(ev.id));
+  const [verUltimos, setVerUltimos] = useState(false);
   const [cola, setCola] = useState(() => Q.colaCanjes(ev.id).length);
   const [folioAbierto, setFolioAbierto] = useState(false);
   const [folio, setFolio] = useState("");
   const [comprobando, setComprobando] = useState(false);
   const snd = useSonido();
   const cam = useCamaraQR((t) => procesarRef.current?.(t), { alArrancar: () => snd.activar() });
-  const { video, empezado, camErr, linterna, motor, arrancar, toggleLinterna } = cam;
+  const { video, empezado, camErr, linterna, arrancar, toggleLinterna } = cam;
   const evRef = useRef(ev); evRef.current = ev;
-  const folioRef = useRef(false); folioRef.current = folioAbierto;
+  const folioRef = useRef(false); folioRef.current = folioAbierto || verUltimos;   // con una ventana abierta no se valida nada
   const procesarRef = useRef(null);
   const timerRes = useRef(null);
   const salesRef = useRef(sales); salesRef.current = sales;
@@ -83,10 +110,12 @@ export default function Validador({ ev, punto, events = [], sales = [], onExit }
   }, [ev.id, punto.id]);
 
   const mostrar = (r) => {
-    setRes(r);
+    setRes({ ...r, n: Date.now() });
     if (r.tipo === "ok") snd.bien(); else if (r.tipo === "aviso") snd.aviso(); else snd.mal();
+    const c = leerCont(ev.id);
     const h = [{ tipo: r.tipo, t: Date.now(), nombre: r.nombre || "", titulo: r.tipo === "ok" ? (r.asistente || r.nombre || "Ticket válido") : explicar(r).t, offline: !!r.sinConexion }, ...leerHist(ev.id)];
     guardarHist(ev.id, h); setHist(h.slice(0, 60));
+    if (r.tipo !== "aviso") { c[r.tipo] += 1; guardarCont(ev.id, c); setCont(c); }
     clearTimeout(timerRes.current);
     timerRes.current = setTimeout(() => setRes(null), r.tipo === "ok" ? 1200 : 2600);
   };
@@ -160,6 +189,7 @@ export default function Validador({ ev, punto, events = [], sales = [], onExit }
     try {
       let r = await decidir(tk);
       if (r.tipo === "ok" && r.web && r.prueba) r = { ...r, tipo: "aviso", motivo: "prueba_ok" };
+      if (tk?.web && !r.web) r = { ...r, web: true };   // para decir «No dejar pasar» en vez de «No servir»
       if (tk) recientes.current[tk.clave] = Date.now(); else ultimoMalo.current = { t: texto, at: Date.now() };
       // Lo acaba de servir este mismo móvil: aviso ámbar claro en vez de «copia»
       if (tk && r.motivo === "ya_canjeado") { const u = previo; if (u && u.disp === "este móvil" && Date.now() - (u.t || 0) < 60000) { mostrar({ ...r, tipo: "aviso", motivo: "repetido_aqui", t: u.t }); return; } }
@@ -183,162 +213,162 @@ export default function Validador({ ev, punto, events = [], sales = [], onExit }
     } finally { setTimeout(() => { ocupado.current = false; }, 600); }
   };
 
-  const okHoy = hist.filter(h => h.tipo === "ok").length;
-  const malHoy = hist.filter(h => h.tipo === "mal").length;
-  const exp = res && res.tipo !== "ok" ? explicar(res) : null;
-  // Verde algo translúcido: se sigue viendo la cámara para apuntar al siguiente ticket
-  const fondoRes = res ? (res.tipo === "ok" ? (res.sinConexion ? "rgba(15,122,82,.9)" : "rgba(15,157,99,.88)") : res.tipo === "aviso" ? "#b7791f" : "#c62828") : null;
-  const tamNombre = (t) => { const n = String(t || "").length; return n <= 8 ? 64 : n <= 12 ? 52 : n <= 18 ? 40 : 30; };
+  const terminado = !!ev.endsAt && Date.now() > new Date(ev.endsAt).getTime();
+  const conexion = online ? (cola ? `${cola} por subir` : "En línea") : `Sin conexión${cola ? ` · ${cola} por subir` : ""}`;
+  const tono = res ? TONO[res.tipo] : null;
+  const exp = !res ? null : res.tipo !== "ok" ? explicar(res) : {
+    a: res.web ? "Adelante" : "Servir",
+    t: res.web ? (res.asistente || "Entrada válida") : (res.nombre || "Ticket válido"),
+    d: res.web ? [res.nombre, res.numero ? `nº ${res.numero}` : null].filter(Boolean).join(" · ") : `${res.unidades || 1} ${(res.unidades || 1) === 1 ? "unidad" : "unidades"}`,
+  };
+  const nota = res?.tipo === "ok" ? [res.sinConexion && "Sin conexión: se subirá automáticamente", res.desconocida && "Aún no estaba en la lista de este móvil"].filter(Boolean).join(" · ") : [res?.asistente, res?.nombre].filter(Boolean).join(" · ");
+  const camara = empezado && !camErr;
 
   return (
     <div style={V.wrap}>
+      <video ref={video} muted playsInline style={{ ...V.video, opacity: camara ? 1 : 0 }} />
+      {camara && !res && <div style={V.marco} aria-hidden="true">
+        <span style={{ ...V.esq, top: 0, left: 0, borderWidth: "5px 0 0 5px", borderTopLeftRadius: 30 }} /><span style={{ ...V.esq, top: 0, right: 0, borderWidth: "5px 5px 0 0", borderTopRightRadius: 30 }} />
+        <span style={{ ...V.esq, bottom: 0, left: 0, borderWidth: "0 0 5px 5px", borderBottomLeftRadius: 30 }} /><span style={{ ...V.esq, bottom: 0, right: 0, borderWidth: "0 5px 5px 0", borderBottomRightRadius: 30 }} />
+      </div>}
+      {res && <div key={"b" + res.n} className="qr-borde" aria-hidden="true" style={{ ...V.borde, boxShadow: `inset 0 0 0 10px ${tono.luz}, inset 0 0 90px ${tono.luz}` }} />}
+
       {/* Cabecera */}
-      <header style={V.top}>
-        <img src="/brand/tixfast_isotipo_app.svg" alt="" width="30" height="30" style={{ flexShrink: 0 }} />
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontWeight: 680, fontSize: 15, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>Validar tickets · {punto.name}</div>
-          <div style={{ fontSize: 12, color: ev.endsAt && Date.now() > new Date(ev.endsAt).getTime() ? "#ff8a80" : "rgba(255,255,255,.65)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{ev.name}{ev.endsAt ? (Date.now() > new Date(ev.endsAt).getTime() ? " · evento terminado" : ` · valen hasta ${diaHora(ev.endsAt)}`) : ""}</div>
-        </div>
-        <span style={{ ...V.pill, background: online ? (cola ? "rgba(255,180,0,.18)" : "rgba(34,211,166,.16)") : "rgba(255,180,0,.2)", color: online && !cola ? "#5ee6bd" : "#ffcf5a" }}>
-          <span style={{ width: 8, height: 8, borderRadius: 8, background: online && !cola ? "#22d3a6" : "#ffb400" }} />
-          {online ? (cola ? `${cola} por subir` : "En línea") : `Sin conexión${cola ? " · " + cola : ""}`}
-        </span>
-        <button onClick={() => { snd.activar(); snd.alternarMudo(); }} aria-pressed={snd.mudo} aria-label={snd.mudo ? "Activar el sonido" : "Silenciar los pitidos"} title={snd.mudo ? "Sonido apagado" : "Sonido encendido"}
-          style={{ ...V.salir, padding: "7px 9px", display: "grid", placeItems: "center", ...(snd.mudo ? { background: "rgba(255,77,77,.18)", borderColor: "rgba(255,77,77,.6)", color: "#ff8a80" } : {}) }}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M4 9h4l5-4v14l-5-4H4z" />
-            {snd.mudo ? <path d="M17 9l5 6M22 9l-5 6" /> : <path d="M16.5 8.5a5 5 0 0 1 0 7M19.5 5.5a9 9 0 0 1 0 13" />}
-          </svg>
-        </button>
-        <button onClick={onExit} style={V.salir}>Salir</button>
-      </header>
-      {!snd.mudo && !snd.listo && <button onClick={snd.probar} style={{ display: "block", width: "100%", minHeight: 44, border: 0, background: "#ffb400", color: "#1a1300", padding: "8px 12px", fontSize: 14, fontWeight: 640, fontFamily: "inherit", cursor: "pointer" }}><IcoUI n="altavoz" s={16} style={ikUI} />Toca aquí para activar el sonido</button>}
-
-      {/* Cámara */}
-      <div style={V.cam}>
-        <video ref={video} muted playsInline style={V.video} />
-        {!empezado && (
-          <div style={V.centro}>
-            <div style={{ fontSize: 46, marginBottom: 10 }}><IcoUI n="camara" s={34} w={1.6} /></div>
-            <div style={{ fontWeight: 680, fontSize: 20, marginBottom: 6 }}>Escanea el QR de cada ticket</div>
-            <div style={{ fontSize: 14, color: "rgba(255,255,255,.7)", maxWidth: 320, margin: "0 auto 20px", lineHeight: 1.4 }}>Verde: sirve. Rojo: no sirvas (copia, anulado o falso). Cada ticket vale una sola vez, en cualquier barra, hasta que termina el evento.</div>
-            <button onClick={arrancar} style={V.btnGrande}>Empezar a validar</button>
-          </div>
-        )}
-        {empezado && camErr && (
-          <div style={V.centro}>
-            <div style={{ fontSize: 42, marginBottom: 8 }}><IcoUI n="prohibido" s={31} w={1.6} /></div>
-            <div style={{ fontWeight: 680, fontSize: 18, marginBottom: 6 }}>{camErr === "permiso" ? "Falta el permiso de la cámara" : camErr === "nocam" ? "No se encuentra la cámara" : camErr === "nosoporta" ? "Este navegador no deja usar la cámara" : "No se pudo abrir la cámara"}</div>
-            <div style={{ fontSize: 13.5, color: "rgba(255,255,255,.72)", maxWidth: 340, margin: "0 auto 18px", lineHeight: 1.45 }}>
-              {camErr === "permiso" ? "Toca el candado de la barra de direcciones y permite la cámara para esta web. En iPhone: Ajustes › Safari › Cámara › Permitir." : "Ábrelo en Chrome (Android) o Safari (iPhone). Mientras tanto puedes validar escribiendo el folio."}
+      <div style={V.arriba}>
+        <header style={V.cab}>
+          <button onClick={onExit} aria-label="Salir del lector" style={V.redondo}><Icono n="atras" s={22} w={2.2} /></button>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ ...V.linea, fontWeight: 700, fontSize: 16 }}>{punto.name}</div>
+            <div style={{ ...V.linea, fontSize: 13, color: "var(--muted)" }}>
+              <span style={{ display: "inline-block", width: 8, height: 8, borderRadius: 8, marginRight: 6, background: online && !cola ? "var(--green)" : "var(--amber)" }} />
+              {conexion} · {terminado ? <b style={{ color: "var(--red)" }}>Evento terminado</b> : ev.name}
             </div>
-            <button onClick={arrancar} style={V.btnGrande}>Reintentar</button>
           </div>
-        )}
-        {empezado && !camErr && (
-          <>
-            <div style={V.marco}><span style={{ ...V.esq, top: 0, left: 0, borderWidth: "4px 0 0 4px" }} /><span style={{ ...V.esq, top: 0, right: 0, borderWidth: "4px 4px 0 0" }} /><span style={{ ...V.esq, bottom: 0, left: 0, borderWidth: "0 0 4px 4px" }} /><span style={{ ...V.esq, bottom: 0, right: 0, borderWidth: "0 4px 4px 0" }} /></div>
-            <div style={V.pista}>Acerca el QR del ticket al recuadro</div>
-          </>
-        )}
-
+          <button onClick={() => { snd.activar(); snd.alternarMudo(); }} aria-pressed={snd.mudo} aria-label={snd.mudo ? "Activar el sonido" : "Silenciar el sonido"} style={{ ...V.redondo, ...(snd.mudo ? { color: "var(--red)" } : {}) }}>
+            <Trazo s={22} w={2} d={"M4 9h4l5-4v14l-5-4H4z" + (snd.mudo ? "M17 9l5 6M22 9l-5 6" : "M16.5 8.5a5 5 0 0 1 0 7M19.5 5.5a9 9 0 0 1 0 13")} />
+          </button>
+        </header>
+        {!snd.mudo && !snd.listo && <button onClick={snd.probar} style={V.sonido}><Icono n="altavoz" s={18} />Activar el sonido</button>}
         {comprobando && !res && <div style={V.comprobando} role="status">Comprobando…</div>}
+      </div>
 
-        {/* Resultado a pantalla completa (la cámara sigue leyendo debajo) */}
+      {/* Antes de empezar, o si la cámara no se puede abrir */}
+      {!camara && (
+        <div style={V.centro}>
+          <div style={V.icoCentro}><Icono n={camErr ? "prohibido" : "camara"} s={34} w={1.7} /></div>
+          <div style={{ fontWeight: 720, fontSize: 22, letterSpacing: "-.02em", marginBottom: 6 }}>{!empezado ? "Validar tickets y entradas" : camErr === "permiso" ? "Falta el permiso de la cámara" : camErr === "nocam" ? "No se encuentra la cámara" : camErr === "nosoporta" ? "Este navegador no permite usar la cámara" : "No se pudo abrir la cámara"}</div>
+          <div style={{ fontSize: 14.5, color: "var(--muted)", maxWidth: 320, marginBottom: 18, lineHeight: 1.45 }}>
+            {!empezado ? <>Escanea el QR: verde es válido y rojo no lo es. Cada código vale una sola vez{ev.endsAt && !terminado ? `, hasta el ${diaHora(ev.endsAt)}` : ""}.</>
+              : camErr === "permiso" ? "Pulsa el candado de la barra de direcciones y permite la cámara. En iPhone: Ajustes › Safari › Cámara › Permitir." : "Abre la aplicación en Chrome (Android) o Safari (iPhone). Mientras tanto, se puede validar escribiendo el código."}
+          </div>
+          <button onClick={arrancar} style={V.principal}>{empezado ? "Reintentar" : "Empezar a validar"}</button>
+        </div>
+      )}
+
+      {/* Contadores y acciones */}
+      <div style={V.pie}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "0 0 8px 6px", fontSize: 13, color: "var(--muted)", whiteSpace: "nowrap" }}>
+          <span><b style={V.num}>{cont.ok}</b> {cont.ok === 1 ? "validado" : "validados"}</span>
+          <span><b style={V.num}>{cont.mal}</b> {cont.mal === 1 ? "rechazado" : "rechazados"}</span>
+          <button onClick={() => { cerrarRes(); setVerUltimos(true); }} style={V.enlace}>Últimos<Trazo d="M9 5l7 7-7 7" s={15} w={2.4} /></button>
+        </div>
+        <div style={{ display: "flex", gap: 8 }}>
+          <button onClick={() => { snd.activar(); cerrarRes(); setFolioAbierto(true); }} style={V.btn}><Trazo d="M5 6h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM7 10h.01M11 10h.01M15 10h.01M8 14h8" s={22} w={2} />Escribir código</button>
+          {linterna !== null && <button onClick={toggleLinterna} aria-pressed={!!linterna} style={{ ...V.btn, ...(linterna ? { background: "var(--amber)", color: "#1a1300", borderColor: "transparent" } : {}) }}><Icono n="linterna" s={22} />Linterna</button>}
+        </div>
+      </div>
+
+      {/* Resultado: sube sobre los botones y la cámara queda a la vista para el siguiente */}
+      <div aria-live="assertive">
         {res && (
-          <button onClick={cerrarRes} style={{ ...V.res, background: fondoRes }} aria-live="assertive">
-            <div style={V.icoRes}>
-              {res.tipo === "ok"
-                ? <svg width="70" height="70" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
-                : res.tipo === "aviso"
-                  ? <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round"><path d="M12 7v6M12 17h.01" /></svg>
-                  : <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>}
-            </div>
-            {res.tipo === "ok" ? (
-              <>
-                <div style={{ fontSize: 18, fontWeight: 680, letterSpacing: 2, opacity: .9 }}>{res.web ? "ADELANTE" : "SIRVE"}</div>
-                {res.web ? (<>
-                  <div style={{ fontSize: tamNombre(res.asistente), fontWeight: 740, lineHeight: 1.02, margin: "8px 0 6px", overflowWrap: "anywhere" }}>{res.asistente || "ENTRADA VÁLIDA"}</div>
-                  <div style={{ fontSize: 20, fontWeight: 680, opacity: .92 }}>{[res.nombre, res.numero ? `nº ${res.numero}` : null].filter(Boolean).join(" · ")}</div>
-                  {res.desconocida && <div style={V.etq}>Firma correcta · aún no estaba en la lista de este móvil</div>}
-                </>) : <div style={{ fontSize: tamNombre(res.nombre), fontWeight: 740, lineHeight: 1.02, margin: "8px 0 10px", overflowWrap: "anywhere" }}>{res.nombre || "TICKET VÁLIDO"}</div>}
-                {res.unidades > 1 && <div style={{ fontSize: 28, fontWeight: 740 }}>× {res.unidades}</div>}
-                {res.sinConexion && <div style={V.etq}>Sin conexión · se subirá solo</div>}
-              </>
-            ) : (
-              <>
-                <div style={{ fontSize: 40, fontWeight: 740, lineHeight: 1.05, margin: "6px 0 12px" }}>{exp.t}</div>
-                {(res.asistente || res.nombre) && <div style={{ fontSize: 20, fontWeight: 680, marginBottom: 8, opacity: .95 }}>{[res.asistente, res.nombre].filter(Boolean).join(" · ")}</div>}
-                <div style={{ fontSize: 17, fontWeight: 600, lineHeight: 1.35, maxWidth: 420 }}>{exp.d}</div>
-              </>
-            )}
-            <div style={{ position: "absolute", bottom: 18, left: 0, right: 0, fontSize: 14, fontWeight: 640, opacity: .85 }}>Escanea el siguiente: la cámara sigue activa</div>
+          <button key={res.n} className="qr-ficha" onClick={cerrarRes} style={{ ...V.ficha, background: tono.fondo }}>
+            <span style={{ display: "flex", alignItems: "center", gap: 14 }}>
+              <span style={{ ...V.icoRes, color: tono.fondo }}><Trazo d={tono.icono} s={52} w={3.2} /></span>
+              <span style={{ minWidth: 0, flex: 1 }}>
+                <span style={{ display: "block", fontSize: 21, fontWeight: 700, lineHeight: 1.2 }}>{exp.a}</span>
+                <span style={{ display: "block", fontSize: tamTexto(exp.t), fontWeight: 760, letterSpacing: "-.025em", lineHeight: 1.06, overflowWrap: "anywhere" }}>{exp.t}</span>
+              </span>
+            </span>
+            {(exp.d || nota) && <span style={V.detalle}>
+              {res.tipo !== "ok" && nota && <b style={{ display: "block", fontWeight: 740 }}>{nota}</b>}
+              {exp.d}
+              {res.tipo === "ok" && nota && <span style={{ display: "block", fontSize: 14, marginTop: exp.d ? 3 : 0 }}>{nota}</span>}
+            </span>}
           </button>
         )}
       </div>
 
-      {/* Pie: acciones + últimos */}
-      <div style={V.pie}>
-        <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
-          <button onClick={() => { snd.activar(); setFolioAbierto(true); }} style={V.btn}>⌨️ Escribir folio</button>
-          {linterna !== null && <button onClick={toggleLinterna} style={{ ...V.btn, ...(linterna ? { background: "#ffd54a", color: "#1a1300", borderColor: "#ffd54a" } : {}) }}><IcoUI n="linterna" s={16} style={ikUI} />Linterna</button>}
-        </div>
-        <div style={{ display: "flex", gap: 8, fontSize: 12.5, color: "rgba(255,255,255,.7)", marginBottom: 6 }}>
-          <span><IcoUI n="ok" s={16} style={ikUI} /><b style={{ color: "#fff" }}>{okHoy}</b> servidos aquí</span>
-          <span>·</span>
-          <span><IcoUI n="prohibido" s={16} style={ikUI} /><b style={{ color: "#fff" }}>{malHoy}</b> rechazados</span>
-          {motor && <span style={{ marginLeft: "auto", opacity: .6 }}>lector {motor}</span>}
-        </div>
-        <div style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 2 }}>
-          {hist.slice(0, 12).map((h, i) => (
-            <div key={i} style={{ ...V.chip, borderColor: h.tipo === "ok" ? "rgba(34,211,166,.5)" : h.tipo === "aviso" ? "rgba(255,180,0,.5)" : "rgba(255,77,77,.55)" }}>
-              <span style={{ width: 7, height: 7, borderRadius: 7, background: h.tipo === "ok" ? "#22d3a6" : h.tipo === "aviso" ? "#ffb400" : "#ff4d4d", flexShrink: 0 }} />
-              <span style={{ whiteSpace: "nowrap", maxWidth: 140, overflow: "hidden", textOverflow: "ellipsis" }}>{h.titulo}</span>
-              <span style={{ opacity: .6 }}>{hora(h.t)}</span>
-            </div>
-          ))}
-          {!hist.length && <div style={{ fontSize: 12.5, color: "rgba(255,255,255,.5)" }}>Aquí verás los últimos tickets validados.</div>}
-        </div>
-      </div>
-
-      {/* Escribir folio */}
+      {/* Escribir el código: arriba, para que el teclado del móvil no tape el botón */}
       {folioAbierto && (
-        <div style={V.hojaWrap} onClick={() => setFolioAbierto(false)}>
-          <div style={V.hoja} onClick={e => e.stopPropagation()}>
-            <div style={{ fontWeight: 680, fontSize: 18, marginBottom: 4 }}>Escribir el folio</div>
-            <div style={{ fontSize: 13, color: "rgba(255,255,255,.65)", marginBottom: 12, lineHeight: 1.4 }}>Está impreso al lado del QR. En los bonos, añade el número del vale: <b>BAR-0012·2</b></div>
-            <input autoFocus value={folio} onChange={e => setFolio(e.target.value.toUpperCase())} onKeyDown={e => { if (e.key === "Enter") enviarFolio(); }} placeholder="Ej. BAR-0012" autoCapitalize="characters" autoCorrect="off" spellCheck={false} style={V.input} />
+        <Capa><div style={{ ...V.velo, alignItems: "flex-start" }} onClick={() => setFolioAbierto(false)}>
+          <div role="dialog" aria-modal="true" aria-label="Escribir el código" style={V.hoja} onClick={e => e.stopPropagation()}>
+            <div style={V.titulo}>Escribir el código</div>
+            <div style={{ fontSize: 14, color: "var(--muted)", marginBottom: 12 }}>Está impreso junto al QR. En los bonos, añade el número del vale: <b style={{ color: "var(--text)" }}>BAR-0012·2</b></div>
+            <input autoFocus aria-label="Código del ticket" value={folio} onChange={e => setFolio(e.target.value.toUpperCase())} onKeyDown={e => { if (e.key === "Enter") enviarFolio(); }} placeholder="BAR-0012" autoCapitalize="characters" autoCorrect="off" spellCheck={false} style={V.input} />
             <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
-              <button onClick={() => setFolioAbierto(false)} style={{ ...V.btn, flex: 1 }}>Cancelar</button>
-              <button onClick={enviarFolio} disabled={!folio.trim()} style={{ ...V.btnGrande, flex: 2, padding: "14px", opacity: folio.trim() ? 1 : .5 }}>Validar</button>
+              <button onClick={() => setFolioAbierto(false)} style={V.btn}>Cancelar</button>
+              <button onClick={enviarFolio} disabled={!folio.trim()} style={{ ...V.principal, flex: 1.6, opacity: folio.trim() ? 1 : .5 }}>Validar</button>
             </div>
           </div>
-        </div>
+        </div></Capa>
+      )}
+
+      {/* Últimos escaneados en este móvil */}
+      {verUltimos && (
+        <Capa><div style={{ ...V.velo, alignItems: "flex-end" }} onClick={() => setVerUltimos(false)}>
+          <div role="dialog" aria-modal="true" aria-label="Últimos escaneados" style={{ ...V.hoja, display: "flex", flexDirection: "column", maxHeight: "76%" }} onClick={e => e.stopPropagation()}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
+              <span style={V.titulo}>Últimos escaneados</span>
+              <button onClick={() => setVerUltimos(false)} aria-label="Cerrar" style={{ ...V.redondo, width: 44, height: 44 }}><Icono n="cerrar" s={19} /></button>
+            </div>
+            <div style={{ overflowY: "auto", WebkitOverflowScrolling: "touch" }}>
+              {hist.map((h, i) => {
+                const k = TONO[h.tipo] || TONO.mal;
+                return (
+                  <div key={i} style={{ display: "flex", alignItems: "center", gap: 11, padding: "10px 0", borderTop: i ? "1px solid var(--line)" : 0 }}>
+                    <span style={{ width: 32, height: 32, borderRadius: 16, display: "grid", placeItems: "center", flexShrink: 0, color: k.luz, background: `color-mix(in srgb, ${k.luz} 17%, transparent)` }}><Trazo d={k.icono} s={17} w={2.8} /></span>
+                    <b style={{ ...V.linea, flex: 1, fontWeight: 680 }}>{h.titulo}</b>
+                    {h.offline && <span style={{ fontSize: 12.5, color: "var(--muted)" }}>Sin conexión</span>}
+                    <span style={{ fontSize: 13.5, color: "var(--muted)" }}>{hora(h.t)}</span>
+                  </div>
+                );
+              })}
+              {!hist.length && <div style={{ padding: "18px 0", color: "var(--muted)" }}>Todavía no se ha escaneado ningún código.</div>}
+            </div>
+          </div>
+        </div></Capa>
       )}
     </div>
   );
 }
 
+// Panel de vidrio sobre la cámara: denso, para que se lea aunque detrás haya mucha luz
+const PANEL = { background: "var(--hoja)", border: "1px solid var(--line)", boxShadow: "var(--sombra-alta)", ...vidrio };
+const ABAJO = "max(12px, env(safe-area-inset-bottom))";
 const V = {
-  wrap: { position: "fixed", inset: 0, zIndex: 60, background: "#05060a", color: "#fff", display: "flex", flexDirection: "column", fontFamily: "Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" },
-  top: { display: "flex", alignItems: "center", gap: 10, padding: "calc(10px + env(safe-area-inset-top)) 12px 10px", background: "#0b0c10", borderBottom: "1px solid rgba(255,255,255,.08)" },
-  pill: { display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 640, padding: "6px 10px", borderRadius: 20, whiteSpace: "nowrap", flexShrink: 0 },
-  salir: { background: "transparent", color: "#fff", border: "1px solid rgba(255,255,255,.2)", borderRadius: 10, padding: "8px 12px", fontWeight: 640, fontSize: 13, cursor: "pointer", flexShrink: 0 },
-  cam: { position: "relative", flex: 1, overflow: "hidden", background: "#000" },
+  wrap: { position: "fixed", inset: 0, zIndex: 60, overflow: "hidden", background: "var(--fondo)", color: "var(--text)", fontFamily: FUENTE_APP, fontSize: 15, lineHeight: 1.4 },
   video: { position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" },
-  centro: { position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", padding: 24, background: "radial-gradient(circle at 50% 40%, #151826, #05060a 70%)" },
-  btnGrande: { background: "linear-gradient(160deg,#ff6a3d,#ff3d2e)", color: "#fff", border: 0, borderRadius: 14, padding: "16px 26px", fontWeight: 680, fontSize: 17, cursor: "pointer" },
-  marco: { position: "absolute", left: "50%", top: "46%", width: "min(64vw, 300px)", height: "min(64vw, 300px)", transform: "translate(-50%,-50%)", pointerEvents: "none" },
-  esq: { position: "absolute", width: 38, height: 38, borderStyle: "solid", borderColor: "#fff", borderRadius: 6 },
-  comprobando: { position: "absolute", left: "50%", top: 16, transform: "translateX(-50%)", background: "rgba(0,0,0,.7)", borderRadius: 20, padding: "8px 16px", fontSize: 15, fontWeight: 680 },
-  pista: { position: "absolute", left: 0, right: 0, bottom: 18, textAlign: "center", fontSize: 14, fontWeight: 640, textShadow: "0 1px 4px rgba(0,0,0,.8)" },
-  res: { position: "absolute", inset: 0, border: 0, color: "#fff", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", padding: "24px 22px", cursor: "pointer", fontFamily: "inherit" },
-  icoRes: { width: 104, height: 104, borderRadius: 104, background: "rgba(255,255,255,.18)", display: "grid", placeItems: "center", marginBottom: 14 },
-  etq: { marginTop: 10, background: "rgba(0,0,0,.25)", borderRadius: 20, padding: "6px 14px", fontSize: 14, fontWeight: 640 },
-  pie: { padding: "12px 12px calc(12px + env(safe-area-inset-bottom))", background: "#0b0c10", borderTop: "1px solid rgba(255,255,255,.08)" },
-  btn: { flex: 1, background: "rgba(255,255,255,.06)", color: "#fff", border: "1px solid rgba(255,255,255,.16)", borderRadius: 12, padding: "12px 10px", fontWeight: 640, fontSize: 14.5, cursor: "pointer" },
-  chip: { display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, padding: "6px 10px", borderRadius: 20, border: "1px solid", background: "rgba(255,255,255,.04)", flexShrink: 0 },
-  hojaWrap: { position: "absolute", inset: 0, zIndex: 5, background: "rgba(0,0,0,.6)", display: "flex", alignItems: "flex-end", justifyContent: "center" },
-  hoja: { width: "100%", maxWidth: 520, background: "#12141b", borderRadius: "18px 18px 0 0", padding: "18px 16px calc(18px + env(safe-area-inset-bottom))", border: "1px solid rgba(255,255,255,.1)" },
-  input: { width: "100%", boxSizing: "border-box", background: "#05060a", color: "#fff", border: "2px solid rgba(255,255,255,.2)", borderRadius: 12, padding: "14px", fontSize: 22, fontWeight: 800, letterSpacing: 1, fontFamily: "'Roboto Mono', ui-monospace, monospace" },
+  marco: { position: "absolute", left: "50%", top: "46%", width: "min(66vw, 40vh, 320px)", height: "min(66vw, 40vh, 320px)", transform: "translate(-50%,-50%)", pointerEvents: "none" },
+  esq: { position: "absolute", width: 58, height: 58, borderStyle: "solid", borderColor: "#fff" },
+  borde: { position: "absolute", inset: 0, pointerEvents: "none" },
+  arriba: { position: "absolute", top: "calc(10px + env(safe-area-inset-top))", left: 12, right: 12, maxWidth: 460, margin: "0 auto", display: "flex", flexDirection: "column", alignItems: "center", gap: 8 },
+  cab: { ...PANEL, width: "100%", boxSizing: "border-box", display: "flex", alignItems: "center", gap: 10, padding: 7, borderRadius: 24 },
+  linea: { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
+  redondo: { width: 48, height: 48, borderRadius: 17, border: 0, padding: 0, display: "grid", placeItems: "center", flexShrink: 0, background: "var(--surface2)", color: "inherit", cursor: "pointer" },
+  sonido: { minHeight: 44, padding: "0 18px", borderRadius: 22, border: 0, display: "flex", alignItems: "center", gap: 8, background: "var(--amber)", color: "#1a1300", font: "inherit", fontWeight: 700, cursor: "pointer" },
+  comprobando: { ...PANEL, borderRadius: 20, padding: "8px 16px", fontWeight: 680 },
+  centro: { position: "absolute", left: 0, right: 0, top: "calc(76px + env(safe-area-inset-top))", bottom: 150, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", padding: "0 24px" },
+  icoCentro: { width: 72, height: 72, borderRadius: 24, display: "grid", placeItems: "center", marginBottom: 14, color: "var(--accent)", background: "color-mix(in srgb, var(--accent) 16%, transparent)" },
+  principal: { minHeight: 54, padding: "0 26px", borderRadius: 18, border: 0, background: "var(--accent)", color: "#fff", font: "inherit", fontWeight: 720, fontSize: 16.5, cursor: "pointer" },
+  pie: { ...PANEL, position: "absolute", left: 12, right: 12, bottom: ABAJO, maxWidth: 460, margin: "0 auto", boxSizing: "border-box", borderRadius: 30, padding: 12 },
+  num: { fontSize: 21, fontWeight: 740, color: "var(--text)", fontVariantNumeric: "tabular-nums" },
+  enlace: { minHeight: 44, padding: "0 6px", border: 0, background: "transparent", color: "var(--text)", font: "inherit", fontSize: 14, fontWeight: 660, display: "flex", alignItems: "center", gap: 3, cursor: "pointer" },
+  btn: { flex: 1, minHeight: 54, padding: "0 10px", borderRadius: 18, border: "1px solid var(--line)", background: "var(--surface2)", color: "var(--text)", font: "inherit", fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center", gap: 9, whiteSpace: "nowrap", cursor: "pointer" },
+  ficha: { position: "absolute", left: 12, right: 12, bottom: ABAJO, width: "calc(100% - 24px)", maxWidth: 460, minHeight: 176, margin: "0 auto", boxSizing: "border-box", padding: 18, borderRadius: 32, border: "1px solid rgba(255,255,255,.28)", color: "#fff", font: "inherit", textAlign: "left", display: "flex", flexDirection: "column", justifyContent: "center", gap: 14, boxShadow: "var(--sombra-alta)", cursor: "pointer" },
+  icoRes: { width: 80, height: 80, borderRadius: 40, background: "#fff", display: "grid", placeItems: "center", flexShrink: 0 },
+  detalle: { display: "block", background: "rgba(0,0,0,.2)", borderRadius: 18, padding: "11px 15px", fontSize: 16.5, fontWeight: 600, lineHeight: 1.35 },
+  velo: { position: "fixed", inset: 0, zIndex: 130, display: "flex", justifyContent: "center", background: "var(--velo)", padding: `calc(76px + env(safe-area-inset-top)) 12px ${ABAJO}`, boxSizing: "border-box", ...vidrio },
+  hoja: { width: "100%", maxWidth: 460, boxSizing: "border-box", padding: 18, borderRadius: 28, background: "var(--hoja)", border: "1px solid var(--line)", boxShadow: "var(--sombra-alta)" },
+  titulo: { fontWeight: 720, fontSize: 20, letterSpacing: "-.02em" },
+  input: { width: "100%", boxSizing: "border-box", minHeight: 58, background: "var(--surface2)", color: "var(--text)", border: "1px solid var(--line)", borderRadius: 18, padding: "0 16px", font: "inherit", fontSize: 22, fontWeight: 700, letterSpacing: ".02em" },
 };
