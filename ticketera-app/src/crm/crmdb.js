@@ -482,10 +482,6 @@ export { AVISOS_DEF } from "../web/avisos";
 import { AVISOS_DEF } from "../web/avisos";
 export const DISENO_DEF = { color: "#ff5a3c", fondo: "oscuro", fondoFlyer: true, letra: "inter" };
 
-// Carteles de los eventos (para reconocerlos de un vistazo al elegir evento)
-export async function flyersEventos() {
-  return Object.fromEntries(ok(await supabase.from("ticket_web_eventos").select("evento_id, flyer_url")).map(x => [x.evento_id, x.flyer_url]));
-}
 export async function webListar() {
   const [f, t] = await Promise.all([
     supabase.from("ticket_web_eventos").select("evento_id, slug, estado, modo, flyer_url, venta_inicio"),

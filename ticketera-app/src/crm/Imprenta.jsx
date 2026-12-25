@@ -5,6 +5,7 @@
 //  · GenerarTandas: entradas con QR para varios puntos de venta de una vez (p. ej. 15 puntos × 100).
 //  · DescargarImprenta: un PDF por punto (con hoja separadora) y una hoja de control, todo en un ZIP para la imprenta;
 //    o solo los puntos que elijas, o un rango concreto para reimprimir.
+import { anotarFlyer } from "../flyers";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../supabase";
 import { webSubir } from "./crmdb";
@@ -158,6 +159,7 @@ export function DisenoEntrada({ ev, flash, onClose, onCambio }) {
       const { data: ya } = await supabase.from("ticket_web_eventos").select("evento_id").eq("evento_id", ev.id).maybeSingle();
       if (!ya) throw new Error("Activa antes la venta online del evento (puede quedarse en borrador) para guardar el flyer");
       const { error } = await supabase.from("ticket_web_eventos").update({ flyer_url: url }).eq("evento_id", ev.id);
+      if (!error) anotarFlyer(ev.id, url);
       if (error) throw error;
       await cargar(); flash("Flyer guardado (también se usa en la web del evento)");
     } catch (e) { flash(errorTxt(e), "warn"); }

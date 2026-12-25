@@ -3,7 +3,7 @@
 //  · Botón «＋»: apuntar un gasto, un artista, personal o un ingreso, o marcar un pago, sin salir de la pantalla en la que estás
 import { BOTON_NAV } from "../vidrio";
 import React, { useEffect, useMemo, useState } from "react";
-import * as crm from "./crmdb";
+import { useFlyers, Flyer } from "../flyers";
 import { money, C, Icon, Tile, Sheet } from "./ui";
 import { GastoForm } from "./Gastos";
 import { gcatInfo } from "./categorias";
@@ -18,8 +18,10 @@ const Estado = ({ ev }) => { const x = estadoFecha(ev); return <span style={{ di
 /* ---------- Elegir evento ---------- */
 export function SelectorEvento({ ev, events, onElegir, lateral }) {
   const [abierto, setAbierto] = useState(false);
+  const flyers = useFlyers();
   return (<>
-    <button type="button" onClick={() => setAbierto(true)} aria-haspopup="dialog" aria-label={`Evento: ${ev.name}. Cambiar`} style={{ ...C.headSelect, display: "flex", alignItems: "center", gap: 8, padding: "6px 10px", textAlign: "left", cursor: "pointer", fontFamily: "inherit", ...(lateral ? { width: "100%", minHeight: 52 } : {}) }}>
+    <button type="button" onClick={() => setAbierto(true)} aria-haspopup="dialog" aria-label={`Evento: ${ev.name}. Cambiar`} style={{ ...C.headSelect, display: "flex", alignItems: "center", gap: 9, padding: flyers[ev.id] ? "4px 10px 4px 4px" : "6px 10px", textAlign: "left", cursor: "pointer", fontFamily: "inherit", ...(lateral ? { width: "100%", minHeight: 52 } : {}) }}>
+      <Flyer url={flyers[ev.id]} w={lateral ? 44 : 32} h={lateral ? 55 : 40} radio={lateral ? 11 : 10} />
       <span style={{ flex: 1, minWidth: 0, lineHeight: 1.2 }}>
         <span style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: 680, fontSize: 15 }}>{ev.name}</span>
         {!lateral && <span style={{ display: "block", fontSize: 11.5, fontWeight: 680, color: estadoFecha(ev).c }}>{estadoFecha(ev).t}</span>}
@@ -32,8 +34,7 @@ export function SelectorEvento({ ev, events, onElegir, lateral }) {
 // actual: el que sale marcado · también la usa el Panel para elegir con qué evento comparar
 export function ListaEventos({ titulo = "¿En qué evento estás?", vacio = "Ningún evento con ese nombre.", actual, events, onElegir, onCerrar }) {
   const [q, setQ] = useState("");
-  const [flyers, setFlyers] = useState({});
-  useEffect(() => { let vivo = true; crm.flyersEventos().then(f => vivo && setFlyers(f)).catch(() => {}); return () => { vivo = false; }; }, []);   // sin internet: se ve el icono
+  const flyers = useFlyers();
   const grupos = useMemo(() => {
     const lista = ordenarEventos(events).filter(e => !q || sinTildes(`${e.name} ${e.venue || ""}`).includes(sinTildes(q)));
     const de = (e) => { const k = estadoFecha(e).k; return k === "curso" || k === "hoy" ? "Hoy" : k === "pasado" ? "Pasados" : k === "sin" ? "Sin fecha" : "Próximos"; };
@@ -47,11 +48,9 @@ export function ListaEventos({ titulo = "¿En qué evento estás?", vacio = "Nin
         <div key={t} style={{ marginBottom: 16 }}>
           <div style={{ fontSize: 14, fontWeight: 680, color: "var(--muted)", margin: "0 2px 8px" }}>{t}</div>
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            {l.map(e => { const on = e.id === actual, url = flyers[e.id]; return (
+            {l.map(e => { const on = e.id === actual; return (
               <button key={e.id} type="button" onClick={() => onElegir(e.id)} aria-current={on ? "true" : undefined} style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", minHeight: 76, padding: 8, borderRadius: 14, border: `2px solid ${on ? "var(--accent)" : "var(--line)"}`, background: "var(--surface2)", color: "var(--text)", font: "inherit", textAlign: "left", cursor: "pointer" }}>
-                <span style={{ width: 58, height: 58, borderRadius: 10, overflow: "hidden", flexShrink: 0, background: "var(--surface)", display: "grid", placeItems: "center" }}>
-                  {url ? <img src={url} alt="" loading="lazy" onError={() => setFlyers(f => ({ ...f, [e.id]: null }))} style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <Icon n="calendar" s={24} c="var(--muted)" />}
-                </span>
+                <Flyer url={flyers[e.id]} w={60} reserva={<span style={{ width: 60, height: 75, borderRadius: 12, flexShrink: 0, background: "var(--surface)", display: "grid", placeItems: "center" }}><Icon n="calendar" s={24} c="var(--muted)" /></span>} />
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <b style={{ display: "block", fontSize: 15.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.name}</b>
                   <span style={{ display: "block", fontSize: 13, color: "var(--muted)", margin: "2px 0 4px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{fechaLarga(e)}{e.venue ? ` · ${e.venue}` : ""}</span>

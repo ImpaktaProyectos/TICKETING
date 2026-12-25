@@ -2,6 +2,7 @@
 // Poner un evento a la venta en 5 pasos (Evento › Flyer › Entradas › Opciones › Publicar),
 // con calendario propio para día y hora y una vista en directo de cómo lo verá el comprador.
 // Se guarda solo al escribir. La venta pública la hace el servidor (nunca desde aquí).
+import { anotarFlyer } from "../flyers";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Capa } from "../Capa";
 import * as crm from "./crmdb";
@@ -350,7 +351,7 @@ function Editor({ ev, d, setD, flash, isMobile, onDuplicar, onCambio }) {
   const [guardarFicha, estFicha] = useAutoguardado(async (patch) => { await crm.webGuardarFicha(ev.id, patch); });
   const [guardarEv, estEv] = useAutoguardado(async (patch) => { await crm.webGuardarEvento(ev.id, patch); });
   const pend = useRef({});
-  const setFicha = (patch) => { setD(x => ({ ...x, ficha: { ...x.ficha, ...patch } })); pend.current = { ...pend.current, ...patch }; const p = pend.current; guardarFicha(p); setTimeout(() => { if (pend.current === p) pend.current = {}; }, 800); };
+  const setFicha = (patch) => { if ("flyer_url" in patch) anotarFlyer(ev.id, patch.flyer_url); setD(x => ({ ...x, ficha: { ...x.ficha, ...patch } })); pend.current = { ...pend.current, ...patch }; const p = pend.current; guardarFicha(p); setTimeout(() => { if (pend.current === p) pend.current = {}; }, 800); };
   const pendEv = useRef({});
   const setEv = (k, v, col, conv = (x) => x) => { setEvLocal(x => ({ ...x, [k]: v })); pendEv.current = { ...pendEv.current, [col]: conv(v) }; const p = pendEv.current; guardarEv(p); setTimeout(() => { if (pendEv.current === p) pendEv.current = {}; }, 800); };
   const setInicio = (v) => { setEvLocal(x => ({ ...x, inicio: v })); pendEv.current = { ...pendEv.current, inicio: v || null, ...(v ? { fecha: v.slice(0, 10) } : {}) }; const p = pendEv.current; guardarEv(p); setTimeout(() => { if (pendEv.current === p) pendEv.current = {}; }, 800); };

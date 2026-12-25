@@ -7,6 +7,7 @@ import { GRUPOS_VISTA, resumenEvento } from "./modelo";
 import { gcatInfo } from "./Gastos";
 import { estadoFecha } from "../eventos";
 import { ListaEventos } from "./Rapidos";
+import { useFlyers, Flyer } from "../flyers";
 import { useDatosOnline, AvisosEvento, VentaOnline, RankingRRPP } from "./PanelExtra";
 
 const MESES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
@@ -23,6 +24,7 @@ export function Dashboard({ ev, events, sales, gastosCaja, ajustes, onSelectEven
   const [cuenta, setCuenta] = useState(null);
   const [error, setError] = useState(false);
   const online = useDatosOnline(ev);
+  const flyers = useFlyers();
   const [comparar, setCompararV] = useState(null);
   const [eligiendo, setEligiendo] = useState(false);
   useEffect(() => { try { setCompararV(localStorage.getItem(K_COMP + ev.id)); } catch { setCompararV(null); } setEligiendo(false); }, [ev.id]);
@@ -45,14 +47,31 @@ export function Dashboard({ ev, events, sales, gastosCaja, ajustes, onSelectEven
 
   return (
     <div>
+      {modo === "evento" && flyers[ev.id] && <FichaEvento ev={ev} url={flyers[ev.id]} isMobile={isMobile} />}
       <div style={{ display: "flex", gap: 6, marginBottom: 14, flexWrap: "wrap" }}>
-        <button onClick={() => setModo("evento")} style={{ ...C.seg, padding: "10px 16px", fontSize: 14, maxWidth: "100%", minWidth: 0, ...(modo === "evento" ? C.segOn : {}) }}><Icon n="calendar" s={16} c="currentColor" style={{ flexShrink: 0 }} /><span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{ev.name}</span></button>
+        <button onClick={() => setModo("evento")} style={{ ...C.seg, padding: "10px 16px", fontSize: 14, maxWidth: "100%", minWidth: 0, ...(modo === "evento" ? C.segOn : {}) }}><Icon n="calendar" s={16} c="currentColor" style={{ flexShrink: 0 }} /><span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>Este evento</span></button>
         <button onClick={() => setModo("todos")} style={{ ...C.seg, padding: "10px 16px", fontSize: 14, ...(modo === "todos" ? C.segOn : {}) }}><Icon n="chart" s={16} c="currentColor" style={{ verticalAlign: "-3px", marginRight: 6 }} />Todos los eventos</button>
       </div>
       {modo === "evento" && R && <VistaEvento R={R} anterior={anterior} isMobile={isMobile} ev={ev} sales={sales} online={online} onIr={onIr} onIrTPV={onIrTPV} flash={flash} onComparar={() => setEligiendo(true)} onQuitarComp={() => setComparar(null)} />}
       {eligiendo && <ListaEventos titulo="¿Con qué evento comparas?" vacio="No hay otros eventos con ingresos o gastos para comparar." actual={comparar} events={conDatos.filter(r => r.ev.id !== ev.id).map(r => r.ev)} onCerrar={() => setEligiendo(false)} onElegir={(id) => { setComparar(id); setEligiendo(false); }} />}
-      {modo === "todos" && <VistaTodos resumenes={resumenes} periodo={periodo} setPeriodo={setPeriodo} isMobile={isMobile} onAbrir={(id) => { onSelectEvent(id); setModo("evento"); }} />}
+      {modo === "todos" && <VistaTodos resumenes={resumenes} flyers={flyers} periodo={periodo} setPeriodo={setPeriodo} isMobile={isMobile} onAbrir={(id) => { onSelectEvent(id); setModo("evento"); }} />}
     </div>
+  );
+}
+
+/* ---------- El evento con su flyer, arriba del todo (solo si lo tiene) ---------- */
+function FichaEvento({ ev, url, isMobile }) {
+  const x = estadoFecha(ev), d = ev.startsAt || ev.date ? new Date(ev.startsAt || ev.date + "T12:00:00") : null;
+  const fecha = d && !isNaN(d) ? d.toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" }) : "Sin fecha";
+  return (
+    <section aria-label="Evento" style={{ ...C.hero, padding: isMobile ? 12 : 16, marginBottom: 14, display: "flex", alignItems: "center", gap: isMobile ? 14 : 20 }}>
+      <Flyer url={url} w={isMobile ? 92 : 120} radio={16} />
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <span style={{ display: "inline-block", fontSize: 12, fontWeight: 740, color: x.c, border: `1px solid ${x.c}`, borderRadius: 999, padding: "2px 9px" }}>{x.t}</span>
+        <div style={{ fontSize: isMobile ? 21 : 27, fontWeight: 740, letterSpacing: "-.02em", lineHeight: 1.15, margin: "7px 0 5px", overflowWrap: "anywhere" }}>{ev.name}</div>
+        <div style={{ fontSize: 14, color: "var(--muted)", lineHeight: 1.4 }}>{fecha[0].toUpperCase() + fecha.slice(1)}{ev.venue ? ` · ${ev.venue}` : ""}</div>
+      </div>
+    </section>
   );
 }
 
@@ -178,7 +197,7 @@ function VistaEvento({ R, anterior, isMobile, ev, sales, online, onIr, onIrTPV, 
 }
 
 /* ---------- Todos los eventos ---------- */
-function VistaTodos({ resumenes, periodo, setPeriodo, isMobile, onAbrir }) {
+function VistaTodos({ flyers, resumenes, periodo, setPeriodo, isMobile, onAbrir }) {
   const hoy = new Date(); const y = hoy.getFullYear();
   const desde12 = new Date(hoy.getFullYear(), hoy.getMonth() - 11, 1).toISOString().slice(0, 7);
   const dentro = (r) => {
@@ -235,7 +254,8 @@ function VistaTodos({ resumenes, periodo, setPeriodo, isMobile, onAbrir }) {
         {ranking.map((r, i) => (
           <button key={r.ev.id} onClick={() => onAbrir(r.ev.id)} style={{ ...C.ingRow, flexWrap: isMobile ? "wrap" : "nowrap" }}>
             <span style={{ width: 28, fontWeight: 740, color: "var(--muted)", flexShrink: 0 }}>{i < 3 ? <span style={{ width: 24, height: 24, borderRadius: 8, display: "inline-grid", placeItems: "center", background: ["#ffb400", "#cbd5e1", "#d97706"][i], color: "#1a1206", fontSize: 13 }}>{i + 1}</span> : i + 1}</span>
-            <span style={{ flex: 1, minWidth: 140, textAlign: "left" }}><b style={{ display: "block" }}>{r.ev.name}</b><span style={{ fontSize: 12, color: "var(--muted)" }}>{r.ev.date ? fechaCorta(r.ev.date) + " " + r.ev.date.slice(0, 4) : "Sin fecha"}</span></span>
+            <Flyer url={flyers[r.ev.id]} w={44} />
+            <span style={{ flex: 1, minWidth: 120, textAlign: "left" }}><b style={{ display: "block", overflowWrap: "anywhere" }}>{r.ev.name}</b><span style={{ fontSize: 12, color: "var(--muted)" }}>{r.ev.date ? fechaCorta(r.ev.date) + " " + r.ev.date.slice(0, 4) : "Sin fecha"}</span></span>
             <span style={{ display: "flex", gap: isMobile ? 10 : 18, fontSize: 13, textAlign: "right", flexShrink: 0 }}>
               <span><span style={{ display: "block", color: "var(--muted)", fontSize: 12 }}>Ingresos</span>{money(r.ingresos)}</span>
               <span><span style={{ display: "block", color: "var(--muted)", fontSize: 12 }}>Gastos</span>{money(r.gastos)}</span>

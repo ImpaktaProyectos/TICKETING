@@ -13,6 +13,7 @@ import { useAcceso, puede, avisoNuevoEvento, avisoNuevaBarra, hoyLocal, diasRest
 import { Suscripcion } from "./Suscripcion";
 import { TuCuenta } from "./TuCuenta";
 import { Capa } from "./Capa";
+import { useFlyers, Flyer } from "./flyers";
 import { repasar as repasarAvisos } from "./avisos/movil";
 import { IconoProducto, SelectorIcono } from "./iconosProducto";
 import { Escaparate } from "./Escaparate";
@@ -76,7 +77,7 @@ const fechaHora = (v) => { if (!v) return ""; const d = new Date(v); if (isNaN(d
 // Movimientos de caja: "gasto" = dinero que sale del cajón · "entrada" = cambio que se añade
 const isEntrada = (g) => g && g.tipo === "entrada";
 const sumMov = (arr, tipo) => round2((arr || []).filter(g => !g.voided && (tipo === "entrada" ? isEntrada(g) : !isEntrada(g))).reduce((t, g) => t + g.importe, 0));
-const APP_VERSION = "2026.12.25a";   // súbela al publicar cambios para verificar la actualización
+const APP_VERSION = "2026.12.25b";   // súbela al publicar cambios para verificar la actualización
 globalThis.TIXFAST_VERSION = APP_VERSION;
 // App instalada en iPhone: medidas junto a la versión, para ver en una captura si iOS da la pantalla entera
 // (alto real / alto que da iOS / margen de arriba-abajo)
@@ -1737,6 +1738,7 @@ export function RoleGate({ ev, events, onSelectEvent, onRole, online = true, pen
   // Al volver de Stripe: espera a que llegue el alta y avisa
   useEffect(() => { esperarAltaTrasPago().then(v => { if (v === "ok") flash?.("✓ Suscripción activada. ¡Bienvenido a TIXFAST!"); else if (v === "cancelada") flash?.("No se ha completado el alta. Puedes intentarlo cuando quieras.", "warn"); }); }, []);
   const isMobile = useIsMobile();
+  const flyers = useFlyers();
   const [mode, setMode] = useState(null);            // null | cajero | validador | admin | supervisor | crm
   const [verEventos, setVerEventos] = useState(false);
   const puntos = ev.puntos.filter(p => !p.archivado);
@@ -1776,7 +1778,7 @@ export function RoleGate({ ev, events, onSelectEvent, onRole, online = true, pen
           <div className="tg-eyebrow">{mode === "cajero" || mode === "validador" ? "Paso 2 de 2" : "Bienvenido"}</div>
           <h1 className="tg-h1">{mode === "cajero" ? "¿En qué barra trabajas?" : mode === "validador" ? "¿En qué barra validas?" : "Estás trabajando en…"}</h1>
           <button type="button" className="tg-evento" onClick={() => setVerEventos(true)} aria-label={`Evento: ${ev.name}. Cambiar de evento`}>
-            <span className="tg-ev-ico" aria-hidden="true">{ev.logo ? <img src={ev.logo} alt="" /> : <Ic n="store" s={22} />}</span>
+            <Flyer url={flyers[ev.id]} w={isMobile ? 84 : 112} radio={16} reserva={<span className="tg-ev-ico" aria-hidden="true">{ev.logo ? <img src={ev.logo} alt="" /> : <Ic n="store" s={22} />}</span>} />
             <span style={{ flex: 1, minWidth: 0 }}>
               <span className="tg-ev-label">Evento <span className="tg-ev-chip" style={{ color: est.c, borderColor: est.c }}>{est.t}</span></span>
               <span className="tg-ev-nombre">{ev.name}</span>
@@ -1881,6 +1883,7 @@ export function RoleGate({ ev, events, onSelectEvent, onRole, online = true, pen
               {evOrden.map(e => { const pasado = e.date < hoy; const sel = e.id === ev.id; return (
                 <button key={e.id} onClick={() => { onSelectEvent(e.id); setVerEventos(false); }} className="tg-evrow"
                   style={{ borderColor: sel ? "var(--accent)" : "var(--line)", background: sel ? "rgba(255,90,60,.08)" : "var(--surface2)", opacity: pasado && !sel ? .7 : 1 }}>
+                  <Flyer url={flyers[e.id]} w={56} reserva={<span aria-hidden="true" style={{ width: 56, height: 70, borderRadius: 12, flexShrink: 0, display: "grid", placeItems: "center", background: "var(--surface2)", color: "var(--muted)" }}><Ic n="store" s={22} /></span>} />
                   <span style={{ flex: 1, minWidth: 0 }}>
                     <span style={{ display: "block", fontWeight: 740, fontSize: 16, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.name}</span>
                     <span style={{ display: "block", fontSize: 13, color: "var(--muted)", marginTop: 2 }}>{dateFmt(e.date)}{e.venue ? ` · ${e.venue}` : ""}</span>
@@ -1979,7 +1982,7 @@ const TG_CSS = `
 .tg-barra-e{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);margin-top:3px}
 .tg-vacio{padding:18px;border-radius:16px;border:1px dashed rgba(255,255,255,.15);color:var(--muted);font-size:14px;text-align:center}
 .tg-pie{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;font-size:12px;color:var(--muted);max-width:1120px;width:100%;margin:0 auto}.tg-pie>span{opacity:.8}.tg-atajos{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--surface2);color:var(--text);font-weight:680;font-size:13.5px;cursor:pointer}.tg-atajos:hover{border-color:var(--accent)}.tg-atajos:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.tg-evrow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:14px;border-radius:18px;border:1px solid var(--line);color:var(--text);font:inherit;cursor:pointer}
+.tg-evrow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10px;border-radius:18px;border:1px solid var(--line);color:var(--text);font:inherit;cursor:pointer}
 /* Al abrir la app (una vez al turno) las piezas entran en cascada */
 .tg-izq>*,.tg-cajero,.tg-rol,.tg-barra{animation:tgSube 420ms cubic-bezier(.23,1,.32,1) backwards}
 .tg-izq>:nth-child(2){animation-delay:40ms}.tg-izq>:nth-child(3){animation-delay:80ms}.tg-izq>:nth-child(n+4){animation-delay:120ms}
