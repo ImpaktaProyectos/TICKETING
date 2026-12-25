@@ -21,7 +21,8 @@ import { useImpresion, esMovilOTableta } from "./impresion";
 import { serieMovil } from "./impresionReglas";
 import { ResumenCajas, DetalleCaja, CabeceraCaja, DestinoImpresion, PorDondeSale, AvisoSinImprimir } from "./TpvMovil";
 const AdminPlataforma = lazy(() => import("./AdminPlataforma"));
-import { eventoPorDefecto, estadoFecha, ordenarEventos } from "./eventos";
+import { eventoInicial, estadoFecha, gruposEventos, ordenarEventos } from "./eventos";
+import { eventoRecordado, recordarEvento, elegidoAhora } from "./eventoRecordado";
 import { CATS_GASTO, categoriaDe } from "./cierreNocheCalc";
 import { previstosParaCaja } from "./gastosPrevistos";
 import * as sd from "./socioDeudas";
@@ -77,7 +78,7 @@ const fechaHora = (v) => { if (!v) return ""; const d = new Date(v); if (isNaN(d
 // Movimientos de caja: "gasto" = dinero que sale del cajón · "entrada" = cambio que se añade
 const isEntrada = (g) => g && g.tipo === "entrada";
 const sumMov = (arr, tipo) => round2((arr || []).filter(g => !g.voided && (tipo === "entrada" ? isEntrada(g) : !isEntrada(g))).reduce((t, g) => t + g.importe, 0));
-const APP_VERSION = "2026.12.25d";   // súbela al publicar cambios para verificar la actualización
+const APP_VERSION = "2026.12.25e";   // súbela al publicar cambios para verificar la actualización
 globalThis.TIXFAST_VERSION = APP_VERSION;
 // App instalada en iPhone: medidas junto a la versión, para ver en una captura si iOS da la pantalla entera
 // (alto real / alto que da iOS / margen de arriba-abajo)
@@ -539,8 +540,8 @@ export default function App() {
         if (max) seedFolio(e.id, p.id, max);
       }));
     } catch {}
-    // Al abrir la app: el evento en curso o el próximo por fecha (no el primero de la lista). Si ya se eligió uno, se respeta.
-    const first = merged.events.find(e => e.id === stateRef.current.currentEventId) || eventoPorDefecto(merged.events) || merged.events[0];
+    // Al abrir la app: el evento que se eligió en este equipo; si ya pasó o no hay, el que está en curso o el próximo por fecha.
+    const first = merged.events.find(e => e.id === stateRef.current.currentEventId) || eventoInicial(merged.events, eventoRecordado()) || merged.events[0];
     baseDispatch({ type: "HYDRATE", payload: {
       events: merged.events, sales: merged.sales, closures: data.closures || [], gastos: mergeGastos(data.gastos || []),
       currentEventId: first.id,
@@ -556,7 +557,7 @@ export default function App() {
     if (!events.length) return hydrate();
     const merged = mergePending(events, []);
     const st = stateRef.current;
-    const first = merged.events.find(e => e.id === st.currentEventId) || eventoPorDefecto(merged.events) || merged.events[0];
+    const first = merged.events.find(e => e.id === st.currentEventId) || eventoInicial(merged.events, eventoRecordado()) || merged.events[0];
     baseDispatch({ type: "HYDRATE", payload: {
       events: merged.events, closures,
       currentEventId: first.id,
@@ -1172,13 +1173,14 @@ export default function App() {
     if (!avisoTocado) return;
     if (role === "cajero" || role === "validador") { setAvisoTocado(null); return; }
     if (avisoTocado.evento && !state.events.some(e => e.id === avisoTocado.evento)) return;   // aún se están cargando los eventos
-    if (avisoTocado.evento && avisoTocado.evento !== state.currentEventId) dispatch({ type: "SELECT_EVENT", id: avisoTocado.evento });
+    if (avisoTocado.evento && avisoTocado.evento !== state.currentEventId) { recordarEvento(avisoTocado.evento); dispatch({ type: "SELECT_EVENT", id: avisoTocado.evento }); }
     if (role && avisoTocado.ir === "reservados" && appMode !== "crm") setView("reservados");
     setAvisoTocado(null);
   }, [avisoTocado, state.events, role]);
   const papel = enPapel?.job;
   const porDonde = <PorDondeSale Ic={Ic} remoto={imp.aDistancia(punto?.id)} nombre={punto?.name} onClick={() => setVerDestino(true)} />;
   const isPriv = role === "admin";
+  useEffect(() => { if (role && ev.id) recordarEvento(ev.id); }, [role, ev.id]);   // el evento en el que se trabaja es el que se abre la próxima vez
   const allNav = [
     { id: "pos", label: "TPV", icon: "pos", roles: ["admin"] },
     { id: "template", label: "Plantilla", icon: "template", mas: true, roles: ["admin"] },
@@ -1733,164 +1735,131 @@ export function RoleGate({ ev, events, onSelectEvent, onRole, online = true, pen
   const flyers = useFlyers();
   const [mode, setMode] = useState(null);            // null | cajero | validador | admin | crm
   const [flyerMal, setFlyerMal] = useState(null);
-  const flyer = flyers[ev.id] && flyers[ev.id] !== flyerMal && mode !== "cajero" && mode !== "validador" ? flyers[ev.id] : null;   // en grande, en lugar del título
-  const [verEventos, setVerEventos] = useState(false);
+  const flyer = flyers[ev.id] && flyers[ev.id] !== flyerMal ? flyers[ev.id] : null;
+  const [cfg, setCfg] = useState(false);             // configuración y atajos
+  const [todosPasados, setTodosPasados] = useState(false);
+  const est = estadoFecha(ev);
+  // Dos pasos: primero el evento y luego qué abrir. Se pregunta la primera vez en este equipo y cuando el evento elegido ya ha pasado.
+  const yaElegido = () => events.length < 2 || (eventoRecordado() === ev.id && (est.k !== "pasado" || elegidoAhora() === ev.id));
+  const [elegido, setElegido] = useState(yaElegido);
   const puntos = ev.puntos.filter(p => !p.archivado);
   const claveUltima = "tixfast_ultima_barra_" + ev.id;
   const ultima = (() => { try { return localStorage.getItem(claveUltima); } catch { return null; } })();
   const entrarBarra = (m, id) => { try { localStorage.setItem(claveUltima, id); } catch {} onRole(m, id); };
-  useEffect(() => { setMode(null); }, [ev.id]);
-  const abiertas = puntos.filter(p => p.estado === "abierta").length;
-  const fechaEv = (() => { if (!ev.startsAt && !ev.date) return "Sin fecha"; const d = new Date(ev.startsAt || ev.date + "T12:00"); return isNaN(d) ? (ev.date || "Sin fecha") : d.toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" }); })();
-  const horaEv = ev.startsAt && ev.startsAt.length > 10 ? ev.startsAt.slice(11, 16) : "";
-  const roles = [
-    ...(ev.qrActivo || ev.qrClave ? [{ k: "validador", icon: "scan", t: "Validar QR", d: "Escanea al servir" }] : []),
-    { k: "crm", icon: "crm", t: "CRM", d: "Entradas y cuentas", pin: true },
-    { k: "admin", icon: "shield", t: "Administrador", d: "Barras, precios, informes y ajustes", pin: true },
+  useEffect(() => { setMode(null); setElegido(yaElegido()); }, [ev.id]);
+  const elegirEvento = (id) => { recordarEvento(id); setMode(null); setElegido(true); if (id !== ev.id) onSelectEvent(id); };
+  const fechaDe = (e) => { if (!e.startsAt && !e.date) return "Sin fecha"; const d = new Date(e.startsAt || e.date + "T12:00"); return isNaN(d) ? (e.date || "Sin fecha") : cap1(d.toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long", ...(d.getFullYear() !== new Date().getFullYear() ? { year: "numeric" } : {}) })); };
+  const horaDe = (e) => e.startsAt && e.startsAt.length > 10 ? e.startsAt.slice(11, 16) : "";
+  const conQr = !!(ev.qrActivo || ev.qrClave);
+  const accesos = [
+    { k: "cajero", icon: "receipt", t: "TPV", abrir: () => puntos.length === 1 ? entrarBarra("cajero", puntos[0].id) : setMode("cajero") },
+    { k: "crm", icon: "crm", t: "CRM", pin: true, abrir: () => setMode("crm") },
+    ...(conQr ? [{ k: "validador", icon: "scan", t: "Validar QR", abrir: () => setMode("validador") }] : []),
   ];
   const estadoBarra = (p) => p.estado === "abierta" ? ["Abierta", "var(--green)"] : p.estado === "cerrada" ? ["Cerrada (Z hecho)", "var(--red)"] : ["En pruebas", "var(--amber)"];
-  const hoy = new Date().toISOString().slice(0, 10);
-  const evOrden = ordenarEventos(events);
-  const proximo = eventoPorDefecto(events)?.id;
-  const est = estadoFecha(ev);
-  const sugerido = est.k === "pasado" && proximo && proximo !== ev.id ? events.find(e => e.id === proximo) : null;
+  const paso = !elegido ? "evento" : mode === "cajero" || mode === "validador" ? "barra" : "inicio";
+  const caja = useRef(null);
+  useEffect(() => { if (caja.current) caja.current.scrollTop = 0; }, [paso]);
+  const conexion = online && !pending ? null : <span className="tg-pill" role="status" style={{ color: online ? "var(--green)" : "var(--amber)" }}><span className="tg-dot" style={{ background: online ? "var(--green)" : "var(--amber)" }} />{online ? `${pending} por subir` : `Sin conexión${pending ? ` · ${pending} en cola` : ""}`}</span>;
 
   return (
-    <div className="tg" role="main">
+    <div className="tg" role="main" ref={caja}>
       <style>{TG_CSS}</style>
-      <div className="tg-luz" aria-hidden="true"><span /><span /></div>
+      {paso !== "evento" && (flyer ? <div className="en-fondo" aria-hidden="true"><img src={flyer} alt="" /></div> : <div className="tg-luz" aria-hidden="true"><span /><span /></div>)}
       <header className="tg-top">
-        <img src="/brand/tixfast_logo_horizontal_oscuro.svg" alt="TIXFAST" style={{ height: isMobile ? 26 : 30, width: "auto", display: "block" }} />
-        <span className="tg-pill" style={{ color: online ? "var(--green)" : "var(--amber)" }} aria-live="polite">
-          <span className="tg-dot" style={{ background: online ? "var(--green)" : "var(--amber)" }} />{online ? (pending ? `En línea · ${pending} por subir` : "En línea") : `Sin conexión${pending ? ` · ${pending} en cola` : ""}`}
-        </span>
+        {paso === "evento" ? <img src="/brand/tixfast_isotipo_app.svg" alt="TIXFAST" width="36" height="36" style={{ display: "block" }} />
+          : <button type="button" className="en-red" onClick={() => paso === "barra" ? setMode(null) : setElegido(false)} aria-label={paso === "barra" ? "Volver" : "Cambiar de evento"}><Ic n="chev" s={20} w={2.2} style={{ transform: "rotate(180deg)" }} /></button>}
+        {conexion}
+        {paso === "evento" ? <button type="button" className="en-red" onClick={() => setNuevoEv("pin")} aria-label="Nuevo evento"><Ic n="plus" s={21} w={2} /></button>
+          : paso === "inicio" ? <button type="button" className="en-red" onClick={() => setCfg(true)} aria-label="Configuración y atajos"><Ic n="config" s={21} /></button> : <span style={{ width: 44 }} />}
       </header>
 
-      <div className="tg-main">
-        <section className="tg-izq">
-          {flyer ? <h1 className="tg-oculto">Evento: {ev.name}</h1> : <>
-          <div className="tg-eyebrow">{mode === "cajero" || mode === "validador" ? "Paso 2 de 2" : "Bienvenido"}</div>
-          <h1 className="tg-h1">{mode === "cajero" ? "¿En qué barra trabajas?" : mode === "validador" ? "¿En qué barra validas?" : "Estás trabajando en…"}</h1></>}
-          <button type="button" className={"tg-evento" + (flyer ? " tg-conflyer" : "")} onClick={() => setVerEventos(true)} aria-label={`Evento: ${ev.name}. Cambiar de evento`}>
-            {flyer ? <span className="tg-flyer" aria-hidden="true"><img className="tg-flyer-f" src={flyer} alt="" /><img className="tg-flyer-i" src={flyer} alt="" onError={() => setFlyerMal(flyer)} /></span>
-              : <Flyer url={flyers[ev.id]} w={56} reserva={<span className="tg-ev-ico" aria-hidden="true">{ev.logo ? <img src={ev.logo} alt="" /> : <Ic n="store" s={22} />}</span>} />}
-            <span style={{ flex: 1, minWidth: 0 }}>
-              <span className="tg-ev-label">{flyer ? "" : "Evento "}<span className="tg-ev-chip" style={{ color: est.c, borderColor: est.c }}>{est.t}</span></span>
-              <span className="tg-ev-nombre">{ev.name}</span>
-              <span className="tg-ev-meta">{cap1(fechaEv)}{horaEv ? ` · ${horaEv}` : ""}{ev.venue ? ` · ${ev.venue}` : ""}</span>
-            </span>
-            {events.length > 1 && <span className="tg-cambiar">Cambiar<Ic n="chev" s={14} /></span>}
-          </button>
-          {sugerido && <button type="button" className="tg-aviso-ev" onClick={() => onSelectEvent(sugerido.id)}><IcoUI n="aviso" s={16} style={ikUI} />Este evento ya pasó. <b>Ir a {sugerido.name}</b> ({estadoFecha(sugerido).t.toLowerCase()})</button>}
-          {/* Accesos rápidos, a la vista nada más entrar (antes los atajos estaban al final de la pantalla) */}
-          <div className="tg-accesos">
-            {ev.id && <button type="button" onClick={() => (sinTpv ? setVerSusc(true) : setAtajos("pin"))} className="tg-atajos" aria-label="Atajos rápidos: gastos, cambio y dinero de socios"><IcoUI n="rayo" s={16} style={ikUI} />Atajos rápidos</button>}
-            <button type="button" className="tg-nuevo-ev" onClick={() => setNuevoEv("pin")}><Ic n="plus" s={15} w={2.4} />Nuevo evento</button>
-          </div>
+      {paso === "evento" && <div className="en-lista" key="evento">
+        <h1 className="en-h1">¿En qué evento vas a trabajar?</h1>
+        {gruposEventos(events).map(g => { const corta = g.k === "pasados" && !todosPasados && g.lista.length > 6; const lista = corta ? g.lista.slice(0, 5) : g.lista; return (
+          <section key={g.k} aria-label={g.t}>
+            <h2 className="en-grupo">{g.t}</h2>
+            <div className="en-caja">
+              {lista.map(e => { const x = estadoFecha(e); const h = horaDe(e); return (
+                <button type="button" key={e.id} className={"en-fila" + (g.k === "pasados" ? " en-pasado" : "")} onClick={() => elegirEvento(e.id)}>
+                  <Flyer url={flyers[e.id]} w={56} radio={11} />
+                  <span className="en-txt"><span className="en-nombre">{e.name}</span>
+                    <span className="en-fecha">{g.k === "hoy" ? <><b>{x.k === "curso" ? "En curso" : "Hoy"}</b> · </> : null}{fechaDe(e)}{h ? ` · ${h}` : ""}</span></span>
+                  <Ic n="chev" s={18} w={2.2} style={{ color: "var(--muted)" }} />
+                </button>); })}
+              {corta && <button type="button" className="en-fila en-mas" onClick={() => setTodosPasados(true)}>Ver los {g.lista.length} eventos pasados</button>}
+            </div>
+          </section>); })}
+      </div>}
+
+      {paso === "inicio" && <div className="en-inicio" key="inicio">
+        {flyer && <div className="en-flyer"><img src={flyer} alt={`Flyer de ${ev.name}`} onError={() => setFlyerMal(flyer)} /></div>}
+        <h1 className={"en-titulo" + (flyer ? "" : " en-solo")}>{ev.name}</h1>
+        <p className="en-meta"><b style={{ color: est.c }}>{cap1(est.t.toLowerCase())}</b>{est.k === "hoy" || est.k === "curso" || est.k === "sin" ? "" : ` · ${fechaDe(ev)}`}{horaDe(ev) ? ` · ${horaDe(ev)}` : ""}{ev.venue ? ` · ${ev.venue}` : ""}</p>
+        <div className="en-accesos">
+          {accesos.map(a => <button type="button" key={a.k} className={"en-acceso" + (a.k === "cajero" ? " en-tpv" : "")} onClick={a.abrir} onPointerDown={a.k === "crm" ? precargarCRM : undefined}>
+            <span className="en-ico" aria-hidden="true"><Ic n={a.icon} s={34} w={1.7} />{a.pin && <span className="en-pin"><Ic n="lock" s={13} w={2.2} /></span>}</span>
+            <span className="en-rotulo">{a.t}</span>
+          </button>)}
+        </div>
+        <div className="en-avisos">
+          {sinTpv && <div className="tg-susc">
+            <div style={{ fontWeight: 740, fontSize: 16 }}>Estás en vista previa</div>
+            <div style={{ fontSize: 13.5, color: "var(--muted)", marginTop: 3, lineHeight: 1.45 }}>Puedes entrar en todo y verlo. Para vender y guardar, activa tu suscripción: prueba gratis{precioSusc != null ? ` y luego desde ${eurosTxt(precioSusc)} al mes` : ""}. La venta de entradas online es gratis siempre.</div>
+            <button type="button" onClick={() => setVerSusc(true)} className="tg-susc-btn">Empezar prueba de 7 días</button>
+          </div>}
           {accGate?.en_prueba && (() => { const d = diasRestantes(accGate); const prueba = true; return (
             <div role="status" style={{ marginTop: 10, padding: "10px 12px", borderRadius: 12, border: `1px solid ${prueba && d > 5 ? "var(--line)" : "var(--amber)"}`, background: "var(--surface2)", fontSize: 13.5, lineHeight: 1.45, color: "var(--text)" }}>
               <b>Prueba gratuita:</b> {d === 1 ? "queda 1 día" : `quedan ${d} días`}. Después la suscripción se renueva sola cada mes.
               <span style={{ color: "var(--muted)" }}> Puedes cancelarla en CRM › Ajustes › Tu cuenta.</span>
             </div>); })()}
-          <div className="tg-datos">
-            <span><b>{puntos.length}</b> {puntos.length === 1 ? "barra" : "barras"}</span>
-            <span><b style={{ color: abiertas ? "var(--green)" : "var(--muted)" }}>{abiertas}</b> abiertas</span>
-            {ev.qrActivo && <span><Ic n="qr" s={14} /> QR activo</span>}
-          </div>
-        </section>
+        </div>
+      </div>}
 
-        <section className="tg-der" aria-label="Elige cómo entrar">
-          {sinTpv && mode === null && <div className="tg-susc">
-            <div style={{ fontWeight: 740, fontSize: 16 }}>Estás en vista previa</div>
-            <div style={{ fontSize: 13.5, color: "var(--muted)", marginTop: 3, lineHeight: 1.45 }}>Puedes entrar en todo y verlo. Para vender y guardar, activa tu suscripción: prueba gratis{precioSusc != null ? ` y luego desde ${eurosTxt(precioSusc)} al mes` : ""}. La venta de entradas online es gratis siempre.</div>
-            <button type="button" onClick={() => setVerSusc(true)} className="tg-susc-btn">Empezar prueba de 7 días</button>
-          </div>}
-          {hoja && <Capa><div onClick={() => setHoja(null)} style={{ position: "fixed", inset: 0, zIndex: 140, background: "rgba(0,0,0,.6)", display: "grid", placeItems: "end center", overflow: "auto" }}>
-            <div role="dialog" aria-modal="true" aria-label="Tu cuenta" onClick={e => e.stopPropagation()} style={{ width: "100%", maxWidth: 540, maxHeight: "94dvh", overflow: "auto", overscrollBehavior: "contain", padding: "14px 12px calc(14px + env(safe-area-inset-bottom))", boxSizing: "border-box" }}>
-              {hoja === "volver" ? <Suscripcion flash={flash} compacto oferta="recuperar" /> : <TuCuenta inicial={hoja === "quedarme" ? "oferta" : null} />}
-              <button onClick={() => setHoja(null)} style={{ width: "100%", minHeight: 48, marginTop: 10, borderRadius: 14, border: "1px solid var(--line)", background: "var(--surface2)", color: "var(--text)", fontWeight: 680, fontSize: 15, cursor: "pointer" }}>Cerrar</button>
-            </div></div></Capa>}
-          {verSusc && <Capa><div onClick={() => setVerSusc(false)} style={{ position: "fixed", inset: 0, zIndex: 140, background: "rgba(0,0,0,.6)", display: "grid", placeItems: "end center", overflow: "auto" }}>
-            <div role="dialog" aria-modal="true" aria-label="Suscripción" onClick={e => e.stopPropagation()} style={{ width: "100%", maxWidth: 540, maxHeight: "94dvh", overflow: "auto", overscrollBehavior: "contain", padding: "14px 12px calc(14px + env(safe-area-inset-bottom))", boxSizing: "border-box" }}>
-              <Suscripcion flash={flash} compacto />
-              <button onClick={() => setVerSusc(false)} style={{ width: "100%", minHeight: 48, marginTop: 10, borderRadius: 14, border: "1px solid var(--line)", background: "var(--surface2)", color: "var(--text)", fontWeight: 680, fontSize: 15, cursor: "pointer" }}>Ahora no</button>
-            </div></div></Capa>}
-          {(mode === null || mode === "admin" || mode === "crm") && (<>
-            <button type="button" className="tg-cajero" onClick={() => puntos.length === 1 ? entrarBarra("cajero", puntos[0].id) : setMode("cajero")}>
-              <span className="tg-cajero-ico" aria-hidden="true"><Ic n="receipt" s={28} w={2.1} /></span>
-              <span style={{ flex: 1, minWidth: 0 }}>
-                <span className="tg-cajero-t">Vender</span>
-                <span className="tg-cajero-d">TPV e impresión de tickets</span>
-              </span>
-              <span className="tg-flecha" aria-hidden="true"><Ic n="chev" s={20} w={2.4} /></span>
-            </button>
-            <div className="tg-roles">
-              {roles.map(r => (
-                <button type="button" key={r.k} className="tg-rol" onClick={() => setMode(r.k)} onPointerDown={r.k === "crm" ? precargarCRM : undefined}>
-                  <span className="tg-rol-ico" aria-hidden="true"><Ic n={r.icon} s={22} /></span>
-                  <span className="tg-rol-t">{r.t}</span>
-                  <span className="tg-rol-d">{r.d}</span>
-                  {r.pin && <span className="tg-pin" title="Pide PIN o contraseña"><Ic n="lock" s={12} w={2.2} />PIN</span>}
-                </button>))}
-            </div>
-          </>)}
+      {paso === "barra" && <div className="en-lista" key="barra">
+        <h1 className="en-h1">{mode === "validador" ? "¿En qué barra validas?" : "¿En qué barra trabajas?"}</h1>
+        <p className="en-sub">{ev.name}</p>
+        {puntos.length ? <div className="en-caja">
+          {puntos.map(p => { const [txt, col] = estadoBarra(p); return (
+            <button type="button" key={p.id} className="en-fila" onClick={() => entrarBarra(mode, p.id)}>
+              <span className="en-bico" aria-hidden="true"><Ic n={mode === "validador" ? "scan" : "store"} s={23} /></span>
+              <span className="en-txt"><span className="en-nombre">{p.name}</span>
+                <span className="en-fecha"><span className="tg-dot" style={{ background: col, marginRight: 7 }} />{txt}{p.id === ultima ? " · la última vez" : ""}</span></span>
+              <Ic n="chev" s={18} w={2.2} style={{ color: "var(--muted)" }} />
+            </button>); })}
+        </div> : <div className="tg-vacio">Este evento aún no tiene barras. Se crean en Configurar el evento.</div>}
+      </div>}
 
-          {(mode === "cajero" || mode === "validador") && (
-            <div>
-              <button type="button" className="tg-volver" onClick={() => setMode(null)}><Ic n="chev" s={14} style={{ transform: "rotate(180deg)" }} />Volver</button>
-              <div className="tg-barras">
-                {puntos.map(p => { const [txt, col] = estadoBarra(p); const ult = p.id === ultima; return (
-                  <button type="button" key={p.id} className={"tg-barra" + (ult ? " tg-barra-ult" : "")} onClick={() => entrarBarra(mode, p.id)}>
-                    <span className="tg-barra-ico" aria-hidden="true"><Ic n={mode === "validador" ? "scan" : "store"} s={22} /></span>
-                    <span style={{ flex: 1, minWidth: 0 }}>
-                      <span className="tg-barra-n">{p.name}</span>
-                      <span className="tg-barra-e"><span className="tg-dot" style={{ background: col }} />{txt}{ult ? " · la última vez" : ""}</span>
-                    </span>
-                    <span className="tg-flecha tg-flecha-s" aria-hidden="true"><Ic n="chev" s={18} w={2.4} /></span>
-                  </button>); })}
-                {!puntos.length && <div className="tg-vacio">Este evento aún no tiene barras. Entra como administrador para crearlas.</div>}
-              </div>
-            </div>
-          )}
-        </section>
-      </div>
-
-      <footer className="tg-pie">
-        <span>TIXFAST · versión {APP_VERSION}</span>
-        {soyAdmin && <button type="button" onClick={() => setPanel(true)} className="tg-panel"><IcoUI n="ajustes" s={16} style={ikUI} />Panel TIXFAST</button>}
-      </footer>
-      {panel && <Suspense fallback={null}><AdminPlataforma onCerrar={() => setPanel(false)} /></Suspense>}
-      {nuevoEv === "pin" && <PinModal secreto={secretoDe(ev, "admin")} onOk={() => setNuevoEv("abierto")} onClose={() => setNuevoEv(null)} label="PIN de administrador para crear un evento" />}
-      {nuevoEv === "abierto" && <NuevoEvento events={events} ev={ev} flash={flash} onCerrar={() => setNuevoEv(null)} onCreado={(e) => { setNuevoEv(null); onEventoCreado(e); }} />}
-      {atajos === "pin" && <PinModal secreto={secretoDe(ev, "admin")} onOk={() => setAtajos("abierto")} onClose={() => setAtajos(null)} label="PIN de administrador para los atajos" />}
-      {atajos === "abierto" && <Atajos ev={ev} gastosCaja={gastosCaja} flash={flash} onMovimiento={onMovimiento} onCerrar={() => setAtajos(null)} />}
-
-      {verEventos && (
+      {hoja && <Capa><div onClick={() => setHoja(null)} style={{ position: "fixed", inset: 0, zIndex: 140, background: "rgba(0,0,0,.6)", display: "grid", placeItems: "end center", overflow: "auto" }}>
+        <div role="dialog" aria-modal="true" aria-label="Tu cuenta" onClick={e => e.stopPropagation()} style={{ width: "100%", maxWidth: 540, maxHeight: "94dvh", overflow: "auto", overscrollBehavior: "contain", padding: "14px 12px calc(14px + env(safe-area-inset-bottom))", boxSizing: "border-box" }}>
+          {hoja === "volver" ? <Suscripcion flash={flash} compacto oferta="recuperar" /> : <TuCuenta inicial={hoja === "quedarme" ? "oferta" : null} />}
+          <button onClick={() => setHoja(null)} style={{ width: "100%", minHeight: 48, marginTop: 10, borderRadius: 14, border: "1px solid var(--line)", background: "var(--surface2)", color: "var(--text)", fontWeight: 680, fontSize: 15, cursor: "pointer" }}>Cerrar</button>
+        </div></div></Capa>}
+      {verSusc && <Capa><div onClick={() => setVerSusc(false)} style={{ position: "fixed", inset: 0, zIndex: 140, background: "rgba(0,0,0,.6)", display: "grid", placeItems: "end center", overflow: "auto" }}>
+        <div role="dialog" aria-modal="true" aria-label="Suscripción" onClick={e => e.stopPropagation()} style={{ width: "100%", maxWidth: 540, maxHeight: "94dvh", overflow: "auto", overscrollBehavior: "contain", padding: "14px 12px calc(14px + env(safe-area-inset-bottom))", boxSizing: "border-box" }}>
+          <Suscripcion flash={flash} compacto />
+          <button onClick={() => setVerSusc(false)} style={{ width: "100%", minHeight: 48, marginTop: 10, borderRadius: 14, border: "1px solid var(--line)", background: "var(--surface2)", color: "var(--text)", fontWeight: 680, fontSize: 15, cursor: "pointer" }}>Ahora no</button>
+        </div></div></Capa>}
+      {paso === "evento" && <footer className="tg-pie"><span>TIXFAST · versión {APP_VERSION}</span></footer>}
+      {cfg && (
         <Capa>
-        <div style={isMobile ? S.sheetWrap : S.overlay} onClick={() => setVerEventos(false)}>
-          <div role="dialog" aria-label="Elegir evento" className={isMobile ? "sheet-anim" : ""} style={isMobile ? S.sheet : { ...S.pinCard, width: 480, maxWidth: "94vw", maxHeight: "80dvh", overflow: "auto", textAlign: "left" }} onClick={e => e.stopPropagation()}>
+        <div style={isMobile ? S.sheetWrap : S.overlay} onClick={() => setCfg(false)}>
+          <div role="dialog" aria-modal="true" aria-label="Configuración y atajos" className={isMobile ? "sheet-anim" : ""} style={isMobile ? S.sheet : { ...S.pinCard, width: 420, maxWidth: "94vw", textAlign: "left" }} onClick={e => e.stopPropagation()}>
             {isMobile && <div style={S.grab} />}
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-              <div style={{ fontWeight: 740, fontSize: 18 }}>Elige el evento</div>
-              <button onClick={() => setVerEventos(false)} style={S.iconBtn} aria-label="Cerrar"><Ic n="close" /></button>
-            </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              {evOrden.map(e => { const pasado = e.date < hoy; const sel = e.id === ev.id; return (
-                <button key={e.id} onClick={() => { onSelectEvent(e.id); setVerEventos(false); }} className="tg-evrow"
-                  style={{ borderColor: sel ? "var(--accent)" : "var(--line)", background: sel ? "rgba(255,90,60,.08)" : "var(--surface2)", opacity: pasado && !sel ? .7 : 1 }}>
-                  <Flyer url={flyers[e.id]} w={56} />
-                  <span style={{ flex: 1, minWidth: 0 }}>
-                    <span style={{ display: "block", fontWeight: 740, fontSize: 16, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.name}</span>
-                    <span style={{ display: "block", fontSize: 13, color: "var(--muted)", marginTop: 2 }}>{dateFmt(e.date)}{e.venue ? ` · ${e.venue}` : ""}</span>
-                  </span>
-                  {(() => { const x = estadoFecha(e); return <span style={{ fontSize: 11, fontWeight: 740, color: x.c, border: `1px solid ${x.c}`, borderRadius: 999, padding: "2px 8px", flexShrink: 0, opacity: x.k === "pasado" ? .7 : 1 }}>{e.id === proximo && x.k !== "curso" && x.k !== "hoy" ? `PRÓXIMO · ${x.t}` : x.t}</span>; })()}
-                  {sel && <Ic n="check" s={20} w={2.6} style={{ color: "var(--accent)" }} />}
-                </button>); })}
-            </div>
+            <MenuRow big icon="config" label="Configurar el evento" onClick={() => { setCfg(false); setMode("admin"); }} right={<span style={{ color: "var(--muted)" }}><Ic n="lock" s={15} /></span>} />
+            {ev.id && <MenuRow big icon="euro" label="Atajos: gastos, cambio y socios" onClick={() => { setCfg(false); if (sinTpv) setVerSusc(true); else setAtajos("pin"); }} right={<span style={{ color: "var(--muted)" }}><Ic n="lock" s={15} /></span>} />}
+            <MenuRow big icon="plus" label="Nuevo evento" onClick={() => { setCfg(false); setNuevoEv("pin"); }} right={<span style={{ color: "var(--muted)" }}><Ic n="lock" s={15} /></span>} />
+            {soyAdmin && <MenuRow big icon="shield" label="Panel TIXFAST" onClick={() => { setCfg(false); setPanel(true); }} />}
+            <div style={{ fontSize: 12, color: "var(--muted)", textAlign: "center", marginTop: 14 }}>TIXFAST · versión {APP_VERSION}</div>
           </div>
         </div>
         </Capa>
       )}
+      {panel && <Suspense fallback={null}><AdminPlataforma onCerrar={() => setPanel(false)} /></Suspense>}
+      {nuevoEv === "pin" && <PinModal secreto={secretoDe(ev, "admin")} onOk={() => setNuevoEv("abierto")} onClose={() => setNuevoEv(null)} label="PIN de administrador para crear un evento" />}
+      {nuevoEv === "abierto" && <NuevoEvento events={events} ev={ev} flash={flash} onCerrar={() => setNuevoEv(null)} onCreado={(e) => { setNuevoEv(null); recordarEvento(e.id); setElegido(true); onEventoCreado(e); }} />}
+      {atajos === "pin" && <PinModal secreto={secretoDe(ev, "admin")} onOk={() => setAtajos("abierto")} onClose={() => setAtajos(null)} label="PIN de administrador para los atajos" />}
+      {atajos === "abierto" && <Atajos ev={ev} gastosCaja={gastosCaja} flash={flash} onMovimiento={onMovimiento} onCerrar={() => setAtajos(null)} />}
 
       {mode === "admin" && <PinModal secreto={secretoDe(ev, "admin")} onOk={() => onRole("admin")} onClose={() => setMode(null)} label="PIN de administrador" />}
       {mode === "crm" && <PinModal secreto={secretoDe(ev, "admin")} onOk={() => onRole("admin", null, "crm")} onClose={() => setMode(null)} label="PIN de administrador para el CRM" />}
@@ -1905,8 +1874,7 @@ const TG_CSS = `
   padding:calc(14px + env(safe-area-inset-top)) 16px calc(14px + env(safe-area-inset-bottom));isolation:isolate}
 .tg *{box-sizing:border-box}
 /* iPhone: el desenfoque de fondo dentro de una zona con scroll hace que tarjetas enteras se queden sin pintar al bajar. En pantallas táctiles se quita (las tarjetas ya son translúcidas). */
-@media (hover:none){.tg .tg-pill,.tg .tg-evento,.tg .tg-rol,.tg .tg-barra,.tg [style*="backdrop"]{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}}
-.tg-panel{margin-left:10px;min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface2);font-weight:680;font-size:13px}
+@media (hover:none){.tg .tg-pill,.tg [style*="backdrop"]{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}}
 .tg-susc{border:1px solid var(--accent);background:rgba(255,90,60,.08);border-radius:18px;padding:14px;margin-bottom:12px}
 .tg-susc-btn{width:100%;min-height:48px;margin-top:10px;border:none;border-radius:14px;background:var(--accent);color:#fff!important;font-weight:740;font-size:15.5px}
 .tg button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -1919,83 +1887,52 @@ const TG_CSS = `
 @keyframes tgB{to{transform:translate(-7vmax,-5vmax) scale(1.1)}}
 @media (prefers-reduced-motion:reduce){.tg-luz span{animation:none}}
 .tg-top{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:1120px;width:100%;margin:0 auto}
-.tg-pill,.tg-evento,.tg-rol,.tg-barra{box-shadow:var(--sombra)}
 .tg-pill{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:680;padding:6px 11px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);backdrop-filter:blur(8px);white-space:nowrap}
 .tg-dot{width:8px;height:8px;border-radius:8px;display:inline-block;flex-shrink:0}
-.tg-main{flex:1;display:grid;grid-template-columns:minmax(0,1fr);gap:22px;max-width:1120px;width:100%;margin:0 auto;padding:28px 0 18px;align-content:center}
-@media (min-width:900px){.tg-main{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:56px;align-items:center}}
-.tg-eyebrow{font-size:15px;font-weight:740;color:var(--accent)}
-.tg-h1{margin:6px 0 18px;font-size:clamp(30px,6.4vw,52px);line-height:1.02;font-weight:740;letter-spacing:-.035em}
-.tg-evento{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:16px;border-radius:26px;background:linear-gradient(135deg,rgba(255,90,60,.17),rgba(255,255,255,.05));border:1px solid rgba(255,90,60,.5);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 22px 50px -24px rgba(255,90,60,.6);backdrop-filter:blur(20px) saturate(1.5);transition:border-color .15s,background .15s,box-shadow .15s}
-.tg-evento:hover{border-color:var(--accent)}
-.tg-evento:focus-visible{outline:2px solid #fff;outline-offset:3px}
-.tg-ev-chip{display:inline-block;margin-left:8px;font-size:11px;font-weight:740;letter-spacing:.6px;border:1px solid;border-radius:999px;padding:1px 7px;vertical-align:1px}
-.tg-aviso-ev{display:block;width:100%;text-align:left;margin-top:10px;padding:11px 14px;border-radius:14px;border:1px solid rgba(255,180,0,.5);background:rgba(255,180,0,.1);color:var(--text);font-size:13.5px;cursor:pointer}
-.tg-aviso-ev b{color:var(--amber)}
-.tg-accesos{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.tg-accesos .tg-atajos{border-color:rgba(255,180,0,.55);color:var(--text);background:rgba(255,180,0,.1)}
-.tg-nuevo-ev{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:999px;border:1px dashed rgba(255,255,255,.25);background:transparent;color:var(--text);font-weight:680;font-size:13px;cursor:pointer}
-.tg-nuevo-ev:hover{border-color:var(--accent);color:var(--accent)}
-.tg-nuevo-ev:focus-visible,.tg-aviso-ev:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-/* El flyer del evento, entero y en grande; detrás, el mismo flyer desenfocado rellena los lados */
-.tg-evento.tg-conflyer{flex-wrap:wrap;align-items:center;padding:0;gap:0;overflow:hidden;isolation:isolate}
-.tg-flyer{position:relative;width:100%;height:clamp(180px,27dvh,300px);overflow:hidden;border-radius:25px 25px 0 0}
-.tg-flyer-f{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(24px) brightness(.55) saturate(1.3);transform:scale(1.25)}
-.tg-flyer-i{position:absolute;inset:0;width:100%;height:100%;padding:12px;box-sizing:border-box;object-fit:contain;filter:drop-shadow(0 10px 18px rgba(0,0,0,.45))}
-.tg-conflyer>span:nth-child(2){padding:12px 12px 14px 16px}.tg-conflyer .tg-ev-chip{margin-left:0}.tg-conflyer .tg-cambiar{margin-right:14px}
-.tg-oculto{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}
-@media (min-width:900px){.tg-flyer{height:min(46dvh,440px)}.tg-conflyer>span:nth-child(2){padding:16px 14px 18px 20px}}
-.tg-ev-ico{width:52px;height:52px;border-radius:14px;display:grid;place-items:center;flex-shrink:0;background:rgba(255,90,60,.14);color:var(--accent);overflow:hidden}
-.tg-ev-ico img{width:100%;height:100%;object-fit:cover}
-.tg-ev-label{display:block;font-size:11px;font-weight:740;color:var(--muted)}
-.tg-ev-nombre{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:clamp(18px,3.4vw,24px);font-weight:740;letter-spacing:-.02em;line-height:1.15;margin-top:2px;overflow:hidden;overflow-wrap:anywhere}
-.tg-ev-meta{display:block;font-size:13.5px;color:var(--muted);margin-top:3px;line-height:1.35}
-.tg-cambiar{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:740;color:#fff;padding:8px 11px;border-radius:10px;background:var(--accent);box-shadow:0 4px 14px rgba(255,90,60,.4);flex-shrink:0}
-.tg-cambiar svg{transform:rotate(0)}
-.tg-datos{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:14px;font-size:13px;color:var(--muted)}
-.tg-datos span{display:inline-flex;align-items:center;gap:5px}
-.tg-datos b{color:var(--text);font-weight:740}
-.tg-cajero{position:relative;display:flex;align-items:center;gap:16px;width:100%;text-align:left;padding:22px 20px;border:none;border-radius:28px;color:#fff !important;
-  background:linear-gradient(135deg,#ff6a45 0%,#ff4d2e 55%,#e8372a 100%);box-shadow:0 18px 44px rgba(255,77,46,.35),inset 0 1px 0 rgba(255,255,255,.25);transition:transform .1s,box-shadow .15s;overflow:hidden}
-.tg-cajero::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.18) 50%,transparent 70%);transform:translateX(-100%);animation:tgBrillo 5s ease-in-out infinite}
-@keyframes tgBrillo{0%,70%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
-@media (prefers-reduced-motion:reduce){.tg-cajero::after{animation:none}}
-.tg-cajero:hover{box-shadow:0 22px 54px rgba(255,77,46,.45),inset 0 1px 0 rgba(255,255,255,.25)}
-.tg-cajero:active,.tg-rol:active,.tg-barra:active,.tg-evento:active{transform:scale(.985)}
-.tg-cajero-ico{width:58px;height:58px;border-radius:19px;box-shadow:inset 0 1px 0 rgba(255,255,255,.35);display:grid;place-items:center;background:rgba(255,255,255,.18);flex-shrink:0}
-.tg-cajero-t{display:block;font-size:28px;font-weight:740;letter-spacing:-.03em;line-height:1}
-.tg-cajero-d{display:block;font-size:14px;font-weight:640;opacity:.88;margin-top:5px}
-.tg-flecha{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:rgba(255,255,255,.18);flex-shrink:0}
-.tg-flecha-s{width:34px;height:34px;background:rgba(255,255,255,.06);color:var(--muted)}
-.tg-roles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
-.tg-rol{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;padding:16px 14px 15px;border-radius:24px;background:linear-gradient(160deg,rgba(255,255,255,.095),rgba(255,255,255,.035));border:1px solid rgba(255,255,255,.12);backdrop-filter:blur(20px) saturate(1.5);transition:border-color .15s,background .15s,transform .1s;min-height:118px}
-.tg-rol:hover{border-color:rgba(255,255,255,.22);background:rgba(255,255,255,.065)}
-.tg-rol-ico{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;background:rgba(255,255,255,.07);margin-bottom:8px}
-.tg-rol-t{font-size:16px;font-weight:740;letter-spacing:-.01em}
-.tg-rol-d{font-size:12.5px;color:var(--muted);line-height:1.35}
-.tg-pin{position:absolute;top:12px;right:12px;display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:740;letter-spacing:.06em;color:var(--muted);padding:3px 7px;border-radius:999px;border:1px solid rgba(255,255,255,.12)}
-/* Tres accesos: el último ocupa la fila entera, más bajo */
-.tg-rol:nth-child(3){grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:12px;row-gap:1px;align-items:center;min-height:0;padding:12px 14px}
-.tg-rol:nth-child(3) .tg-rol-ico{grid-row:1/3;margin:0}.tg-rol:nth-child(3) .tg-rol-t{align-self:end}.tg-rol:nth-child(3) .tg-rol-d{grid-column:2;align-self:start}.tg-rol:nth-child(3) .tg-pin{position:static;grid-column:3;grid-row:1/3}
-.tg-volver{display:inline-flex;align-items:center;gap:6px;background:none;border:none;padding:6px 2px;margin-bottom:10px;font-size:14px;font-weight:680;color:var(--muted)}
-.tg-barras{display:flex;flex-direction:column;gap:10px}
-.tg-barra{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:16px;border-radius:24px;background:linear-gradient(160deg,rgba(255,255,255,.095),rgba(255,255,255,.035));border:1px solid rgba(255,255,255,.12);backdrop-filter:blur(20px) saturate(1.5);transition:border-color .15s,transform .1s;min-height:76px}
-.tg-barra:hover{border-color:rgba(255,90,60,.5)}
-.tg-barra-ult{border-color:rgba(255,90,60,.55);background:rgba(255,90,60,.08)}
-.tg-barra-ico{width:46px;height:46px;border-radius:13px;display:grid;place-items:center;background:rgba(255,90,60,.14);color:var(--accent);flex-shrink:0}
-.tg-barra-n{display:block;font-size:18px;font-weight:740;letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tg-barra-e{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);margin-top:3px}
-.tg-vacio{padding:18px;border-radius:16px;border:1px dashed rgba(255,255,255,.15);color:var(--muted);font-size:14px;text-align:center}
-.tg-pie{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;font-size:12px;color:var(--muted);max-width:1120px;width:100%;margin:0 auto}.tg-pie>span{opacity:.8}.tg-atajos{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--surface2);color:var(--text);font-weight:680;font-size:13.5px;cursor:pointer}.tg-atajos:hover{border-color:var(--accent)}.tg-atajos:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.tg-evrow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 14px 10px 10px;min-height:64px;border-radius:18px;border:1px solid var(--line);color:var(--text);font:inherit;cursor:pointer}
-/* Al abrir la app (una vez al turno) las piezas entran en cascada */
-.tg-izq>*,.tg-cajero,.tg-rol,.tg-barra{animation:tgSube 420ms cubic-bezier(.23,1,.32,1) backwards}
-.tg-izq>:nth-child(2){animation-delay:40ms}.tg-izq>:nth-child(3){animation-delay:80ms}.tg-izq>:nth-child(n+4){animation-delay:120ms}
-.tg-cajero{animation-delay:100ms}.tg-rol:nth-child(1){animation-delay:150ms}.tg-rol:nth-child(2){animation-delay:190ms}.tg-rol:nth-child(3){animation-delay:225ms}
-.tg-barra:nth-child(2){animation-delay:40ms}.tg-barra:nth-child(3){animation-delay:75ms}.tg-barra:nth-child(n+4){animation-delay:105ms}
-@keyframes tgSube{from{opacity:0;transform:translateY(14px)}}
-@media (max-width:520px){.tg-evento{align-items:flex-start;padding:14px}.tg-ev-ico{width:44px;height:44px}.tg-cambiar{padding:7px 8px;font-size:12.5px}}
-@media (max-width:360px){.tg-cambiar{font-size:0;gap:0;padding:8px}.tg-cambiar svg{width:16px;height:16px}.tg-cajero{padding:18px 14px;gap:12px}.tg-cajero-t{font-size:24px}.tg-cajero-ico{width:48px;height:48px}.tg-rol{min-height:108px;padding:14px 12px}.tg-roles{gap:10px}}
+.tg-vacio{padding:18px;border-radius:20px;background:rgba(255,255,255,.065);color:var(--muted);font-size:15px;text-align:center}
+.tg-pie{text-align:center;font-size:12px;color:var(--muted);padding-top:18px}
+/* Entrada en dos pasos: evento y qué abrir */
+.en-red{width:44px;height:44px;border-radius:50%;border:none;display:grid;place-items:center;background:rgba(255,255,255,.1);box-shadow:inset 0 1px 0 rgba(255,255,255,.14);transition:transform .15s}
+.en-red:active,.en-acceso:active{transform:scale(.96)}
+.en-lista{flex:1;width:100%;max-width:560px;margin:0 auto;padding-top:26px}
+.en-h1{margin:0 4px;font-size:33px;font-weight:700;letter-spacing:-.032em;line-height:1.08;max-width:9.5em;text-wrap:balance}
+.en-sub{margin:8px 4px 22px;font-size:15.5px;color:var(--muted);overflow-wrap:anywhere}
+.en-grupo{margin:24px 6px 9px;font-size:14px;font-weight:600;color:var(--muted)}
+.en-caja{border-radius:24px;overflow:hidden;background:rgba(255,255,255,.065);box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
+.en-fila{position:relative;display:flex;align-items:center;gap:14px;width:100%;min-height:70px;padding:12px 14px;text-align:left;background:none;border:none;transition:background .15s}
+.en-fila+.en-fila::before{content:"";position:absolute;top:0;left:14px;right:0;height:1px;background:rgba(255,255,255,.08)}
+.en-fila:active{background:rgba(255,255,255,.07)}
+.tg .en-fila:focus-visible{outline-offset:-3px;border-radius:24px}
+.en-txt{flex:1;min-width:0;display:block}
+.en-nombre{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;font-size:17px;font-weight:640;letter-spacing:-.015em;line-height:1.2}
+.en-fecha{display:block;font-size:14.5px;color:var(--muted);margin-top:4px;line-height:1.3}
+.en-fecha b{color:var(--green);font-weight:640}
+.en-pasado img{opacity:.7}
+.tg .en-mas{justify-content:center;min-height:52px;font-size:15px;font-weight:600;color:var(--muted)}
+.en-bico{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;flex-shrink:0;background:rgba(255,255,255,.1)}
+/* Paso 2: los colores del propio flyer llenan el fondo */
+.en-fondo{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;transform:translateZ(0)}
+.en-fondo img{position:absolute;left:-15%;top:-15%;width:130%;max-width:none;height:100%;object-fit:cover;filter:blur(48px) saturate(1.25);opacity:.75}
+.en-fondo::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,11,16,.3),rgba(10,11,16,.68) 52%,#0a0b10 86%)}
+.en-inicio{flex:1;width:100%;max-width:460px;margin:0 auto;display:flex;flex-direction:column;justify-content:center;padding:14px 0 24px;text-align:center}
+.en-flyer{height:clamp(190px,37dvh,420px);display:flex;align-items:center;justify-content:center;margin-bottom:26px}
+.en-flyer img{max-width:100%;max-height:100%;display:block;border-radius:24px;box-shadow:0 0 0 1px rgba(255,255,255,.12),0 28px 50px -18px rgba(0,0,0,.7)}
+.en-titulo{margin:0;font-size:26px;font-weight:700;letter-spacing:-.03em;line-height:1.12;overflow-wrap:anywhere;text-wrap:balance}
+.en-titulo.en-solo{font-size:clamp(34px,10vw,46px);line-height:1.04}
+.en-meta{margin:8px 0 0;font-size:15.5px;line-height:1.4;color:rgba(255,255,255,.76);text-wrap:balance}
+.en-meta b{font-weight:640}
+.en-accesos{display:flex;justify-content:center;gap:14px;margin-top:38px}
+.en-acceso{flex:1 1 0;min-width:0;max-width:144px;padding:0;background:none;border:none;border-radius:30px;transition:transform .15s}
+.en-ico{position:relative;height:104px;border-radius:30px;display:grid;place-items:center;background:rgba(255,255,255,.12);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),inset 0 0 0 1px rgba(255,255,255,.07)}
+.en-tpv .en-ico{background:linear-gradient(160deg,#ff6a45,#ff4d2e)}
+.en-pin{position:absolute;top:12px;right:14px;color:rgba(255,255,255,.6)}
+.en-rotulo{display:block;margin-top:11px;font-size:16px;font-weight:620;letter-spacing:-.01em}
+.en-avisos{text-align:left;margin-top:26px}.en-avisos:empty{display:none}
+.en-lista,.en-inicio{animation:enPaso 260ms cubic-bezier(.23,1,.32,1) backwards}
+@keyframes enPaso{from{opacity:0;transform:translateY(10px)}}
+@media (min-width:900px){.en-h1{font-size:42px;max-width:none}.en-lista{padding-top:6dvh}.en-titulo{font-size:32px}.en-ico{height:118px}}
+@media (max-width:360px){.en-h1{font-size:29px}.en-accesos{gap:10px}.en-ico{height:92px;border-radius:26px}.en-rotulo{font-size:15px}}
+@media (prefers-reduced-motion:reduce){.en-lista,.en-inicio{animation:none}}
 `;
 
 
