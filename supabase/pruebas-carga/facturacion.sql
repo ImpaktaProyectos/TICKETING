@@ -103,3 +103,18 @@ begin
   perform set_config('tixfast.fac_emitiendo', '', true);
 end $$;
 select 'BANCO: correcto';
+-- ---------- Contabilidad ----------
+do $$
+declare o uuid := gen_random_uuid(); bien jsonb := '[{"cuenta":"572","debe":100.5},{"cuenta":"100","haber":100.5}]'; malo jsonb;
+begin
+  insert into auth.users (id) values (o);
+  insert into public.ticket_fac_asientos (owner_id, fecha, lineas) values (o, '2027-03-01', bien);
+  foreach malo in array array['[{"cuenta":"572","debe":100},{"cuenta":"100","haber":99}]', '[{"cuenta":"572","debe":1}]', '{}', '[{"cuenta":"x","debe":1},{"cuenta":"100","haber":1}]', '[{"cuenta":"572","debe":-1},{"cuenta":"100","haber":-1}]', '[{"cuenta":"572","debe":1,"haber":1},{"cuenta":"100","haber":1}]']::jsonb[] loop
+    begin insert into public.ticket_fac_asientos (owner_id, fecha, lineas) values (o, '2027-03-01', malo); assert false, malo::text; exception when check_violation then null; end;
+  end loop;
+  insert into public.ticket_fac_asientos (owner_id, tipo, fecha, lineas) values (o, 'apertura', '2027-01-01', bien);
+  begin insert into public.ticket_fac_asientos (owner_id, tipo, fecha, lineas) values (o, 'apertura', '2027-01-01', bien); assert false, 'dos aperturas'; exception when unique_violation then null; end;
+  begin insert into public.ticket_fac_asientos (owner_id, tipo, fecha, lineas) values (o, 'apertura', '2028-02-01', bien); assert false, 'apertura en febrero'; exception when check_violation then null; end;
+  assert not has_table_privilege('anon', 'public.ticket_fac_asientos', 'select'), 'sin sesión no se ve';
+end $$;
+select 'CONTABILIDAD: correcto';

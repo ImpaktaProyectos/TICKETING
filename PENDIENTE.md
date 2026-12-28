@@ -130,7 +130,15 @@ Por confirmar con la gestoría:
 - [ ] El tratamiento de las ventas de los eventos en el 303 (tipos de IVA y trimestre por fecha del evento).
 - [ ] Compras a la UE e inversión del sujeto pasivo (casillas 10-13, 28-29 y 36-37).
 
-Más adelante: fichero para presentar en la sede de Hacienda y resúmenes anuales (390, 190, 180, 347); copia del ZIP de la gestoría en Drive.
+### Fases 3, 4 y 5: ficheros para Hacienda, banco y contabilidad (28/12/2026) — PROGRAMADO, sin publicar
+
+- [ ] Migraciones, después de las anteriores: `20261228130000_ticket_fac_banco` y `20261228140000_ticket_fac_contabilidad`. Sin ellas no salen las pestañas Banco y Contabilidad; el resto funciona.
+- [ ] Importar en la web de Hacienda un fichero de cada modelo (303, 111, 115, 130 y 347) antes de ofrecerlo a clientes: solo están contrastados con los diseños de registro.
+- [ ] Probar extractos reales de varios bancos (Norma 43, Excel y CSV).
+- [ ] Gestoría: revisar las cuentas que se asignan a cada gasto (`fac/contabilidad.js`) y las casillas del 390.
+- [ ] Cada enero: comprobar los diseños de registro del año y añadirlo en `FICHEROS` (`fac/reglasFiscales.js`). Mientras tanto, ese año no genera ficheros. Hoy solo está 2026.
+
+Más adelante: copia del ZIP de la gestoría en Drive; leer tickets desde una foto (necesita un servicio externo).
 
 ## 3. Decisiones tuyas
 - [ ] ¿Obligamos a cambiar los PIN de fábrica (1234 / 0000) en el primer uso?

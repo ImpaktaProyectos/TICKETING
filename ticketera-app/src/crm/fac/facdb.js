@@ -11,6 +11,7 @@ const traducir = (m = "") => {
   if (/ticket_fac_emisor_nif_check/.test(m)) return "El NIF no es válido: solo letras y números, sin guiones";
   if (/ticket_fac_codigo_uq/.test(m)) return "Ya existe una factura con ese número";
   if (/ticket_fac_recurrentes/.test(m) && /does not exist|schema cache/i.test(m)) return "Falta activar las facturas que se repiten en la base de datos";
+  if (/ticket_fac_asientos_apertura_uq/.test(m)) return "Ya hay saldos iniciales en ese año: ábrelos desde el Diario para cambiarlos";
   if (/violates check constraint/.test(m)) return "Hay algún dato no válido o demasiado largo";
   return m.replace(/^.*?ERROR:\s*/, "");
 };
@@ -30,7 +31,7 @@ export async function cargar() {
   ]);
   const facturas = fs.sort((a, b) => b.fecha.localeCompare(a.fecha) || (b.numero ?? Infinity) - (a.numero ?? Infinity) || 0);
   // Lo añadido después es opcional: si una tabla aún no existe, el resto del módulo sigue funcionando.
-  const [rs, aj, tr, ev, pr, mo, co] = await Promise.all([
+  const [rs, aj, tr, ev, pr, mo, co, as] = await Promise.all([
     supabase.from("ticket_fac_recurrentes").select("*").order("nombre"),
     supabase.from("ticket_fac_ajustes").select("*").maybeSingle(),
     supabase.from("ticket_fac_trimestres").select("*"),
@@ -38,11 +39,12 @@ export async function cargar() {
     todas(() => supabase.from("ticket_fac_presupuestos").select("*").order("id")).catch(() => null),
     todas(() => supabase.from("ticket_fac_movimientos").select("*").order("id")).catch(() => null),
     todas(() => supabase.from("ticket_fac_conciliaciones").select("*").order("movimiento_id").order("factura_id")).catch(() => null),
+    todas(() => supabase.from("ticket_fac_asientos").select("*").order("id")).catch(() => null),
   ]);
   return { emisor: ok(em), contactos, facturas, recurrentes: rs.error ? [] : rs.data || [], hayRecurrentes: !rs.error,
     hayImpuestos: !aj.error && !tr.error && !!ev && !!pr, ajustes: aj.data || {}, trimestres: tr.data || [], decisiones: Object.fromEntries((ev || []).map(x => [x.evento_id, x.datos])),
     presupuestos: (pr || []).sort((a, b) => b.fecha.localeCompare(a.fecha) || b.numero - a.numero),
-    hayBanco: !!mo && !!co, movimientos: (mo || []).sort((a, b) => b.fecha.localeCompare(a.fecha) || String(b.creado_en).localeCompare(String(a.creado_en))), conciliaciones: co || [] };
+    hayBanco: !!mo && !!co, movimientos: (mo || []).sort((a, b) => b.fecha.localeCompare(a.fecha) || String(b.creado_en).localeCompare(String(a.creado_en))), conciliaciones: co || [], hayContabilidad: !!as, asientos: as || [] };
 }
 
 // ---------- Banco ----------
@@ -87,6 +89,13 @@ export async function guardarPresupuesto(p) {
 export async function estadoPresupuesto(id, estado) { return ok(await supabase.from("ticket_fac_presupuestos").update({ estado }).eq("id", id).select("*").single()); }
 export async function borrarPresupuesto(id) { ok(await supabase.from("ticket_fac_presupuestos").delete().eq("id", id)); }
 export async function facturarPresupuesto(id) { return ok(await supabase.rpc("fac_presupuesto_facturar", { p_id: id })); }
+
+// ---------- Contabilidad: asientos escritos a mano ----------
+export async function guardarAsiento(a) {
+  const x = { tipo: a.tipo, fecha: a.fecha, concepto: a.concepto, lineas: a.lineas };
+  return ok(await (a.id ? supabase.from("ticket_fac_asientos").update(x).eq("id", a.id) : supabase.from("ticket_fac_asientos").insert(x)).select("*").single());
+}
+export async function borrarAsiento(id) { ok(await supabase.from("ticket_fac_asientos").delete().eq("id", id)); }
 
 // ---------- Google Drive ----------
 export async function drive(accion, extra = {}) {
