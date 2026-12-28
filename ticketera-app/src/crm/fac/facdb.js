@@ -23,6 +23,7 @@ async function todas(consulta) {
   const out = [];
   for (let i = 0; ; i += 1000) { const xs = ok(await consulta().range(i, i + 999)) || []; out.push(...xs); if (xs.length < 1000) return out; }
 }
+let sinColumnas = false;
 export async function cargar() {
   const [em, contactos, fs] = await Promise.all([
     supabase.from("ticket_fac_emisor").select("*").maybeSingle(),
@@ -31,7 +32,7 @@ export async function cargar() {
   ]);
   const facturas = fs.sort((a, b) => b.fecha.localeCompare(a.fecha) || (b.numero ?? Infinity) - (a.numero ?? Infinity) || 0);
   // Lo añadido después es opcional: si una tabla aún no existe, el resto del módulo sigue funcionando.
-  const [rs, aj, tr, ev, pr, mo, co, as] = await Promise.all([
+  const [rs, aj, tr, ev, pr, mo, co, as, vf] = await Promise.all([
     supabase.from("ticket_fac_recurrentes").select("*").order("nombre"),
     supabase.from("ticket_fac_ajustes").select("*").maybeSingle(),
     supabase.from("ticket_fac_trimestres").select("*"),
@@ -40,11 +41,14 @@ export async function cargar() {
     todas(() => supabase.from("ticket_fac_movimientos").select("*").order("id")).catch(() => null),
     todas(() => supabase.from("ticket_fac_conciliaciones").select("*").order("movimiento_id").order("factura_id")).catch(() => null),
     todas(() => supabase.from("ticket_fac_asientos").select("*").order("id")).catch(() => null),
+    todas(() => supabase.from("ticket_fac_vf_registros").select("id, factura_id, tipo, estado, error, mensaje, csv, enviado_en, datos").order("id")).catch(() => null),
   ]);
+  // Solo si la base de datos confirma que la tabla no existe (no por un corte de red): los gastos se guardan sin las columnas nuevas
+  sinColumnas = ["PGRST205", "42P01"].includes(aj.error?.code);
   return { emisor: ok(em), contactos, facturas, recurrentes: rs.error ? [] : rs.data || [], hayRecurrentes: !rs.error,
     hayImpuestos: !aj.error && !tr.error && !!ev && !!pr, ajustes: aj.data || {}, trimestres: tr.data || [], decisiones: Object.fromEntries((ev || []).map(x => [x.evento_id, x.datos])),
     presupuestos: (pr || []).sort((a, b) => b.fecha.localeCompare(a.fecha) || b.numero - a.numero),
-    hayBanco: !!mo && !!co, movimientos: (mo || []).sort((a, b) => b.fecha.localeCompare(a.fecha) || String(b.creado_en).localeCompare(String(a.creado_en))), conciliaciones: co || [], hayContabilidad: !!as, asientos: as || [] };
+    hayBanco: !!mo && !!co, movimientos: (mo || []).sort((a, b) => b.fecha.localeCompare(a.fecha) || String(b.creado_en).localeCompare(String(a.creado_en))), conciliaciones: co || [], hayContabilidad: !!as, asientos: as || [], hayGastosNuevos: !sinColumnas, hayVerifactu: !!vf, registros: vf || [] };
 }
 
 // ---------- Banco ----------
@@ -104,6 +108,16 @@ export async function drive(accion, extra = {}) {
   if (data?.error) throw new Error(data.error);
   return data;
 }
+
+// ---------- VERI*FACTU ----------
+export async function verifactu(accion, extra = {}) {
+  const { data, error } = await supabase.functions.invoke("verifactu", { body: { accion, ...extra } });
+  if (error) throw new Error("No se ha podido conectar. Inténtalo de nuevo en unos minutos");
+  if (data?.error && !("disponible" in data)) throw new Error(data.error);
+  return data;
+}
+export async function corregirEnvio(id, nombre, nif) { return ok(await supabase.rpc("fac_vf_corregir", { p_factura: id, p_nombre: nombre, p_nif: nif })); }
+
 // Huella del archivo, para reconocer la misma factura subida dos veces
 export async function huellaArchivo(blob) { return [...new Uint8Array(await crypto.subtle.digest("SHA-256", await blob.arrayBuffer()))].map(b => b.toString(16).padStart(2, "0")).join(""); }
 
@@ -125,10 +139,10 @@ export async function borrarContacto(id) { ok(await supabase.from("ticket_fac_co
 export const fotoContacto = (c) => c ? { nombre: c.nombre, nif: c.nif || "", direccion: c.direccion || "", cp: c.cp || "", ciudad: c.ciudad || "", provincia: c.provincia || "", pais: c.pais || "España", email: c.email || "" } : {};
 
 const CAMPOS = ["tipo", "estado", "serie", "rectificativa", "rectifica_id", "motivo", "fecha", "fecha_operacion", "vencimiento", "contacto_id", "contacto", "lineas", "irpf_pct", "num_proveedor", "categoria", "forma_pago", "notas", "plantilla", "archivo_path", "pagada_en",
-  "documento", "regimen", "iva_deducible", "irpf_deducible", "modelo_retencion", "fecha_declaracion", "archivo_huella"];
+  "iva_motivo"], CAMPOS_GASTO = ["documento", "regimen", "iva_deducible", "irpf_deducible", "modelo_retencion", "fecha_declaracion", "archivo_huella"];
 export async function guardarFactura(f) {
   const t = f.tipo === "recibida" ? calcularGasto(f) : calcular(f.lineas || [], f.irpf_pct);
-  const fila = Object.fromEntries(CAMPOS.filter(k => f[k] !== undefined).map(k => [k, f[k] === "" ? null : f[k]]));
+  const fila = Object.fromEntries([...CAMPOS, ...(sinColumnas ? [] : CAMPOS_GASTO)].filter(k => f[k] !== undefined).map(k => [k, f[k] === "" ? null : f[k]]));
   Object.assign(fila, { base: t.base, cuota_iva: t.cuota_iva, cuota_irpf: t.cuota_irpf, total: t.total, desglose: t.desglose });
   if (!fila.estado) fila.estado = f.tipo === "recibida" ? "pendiente" : "borrador";
   if (f.id) return ok(await supabase.from("ticket_fac_facturas").update(fila).eq("id", f.id).select("*").single());

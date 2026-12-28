@@ -77,9 +77,9 @@ export default function FormGasto({ g: inicial, d, busy, onCerrar, onGuardar, on
         </div>}
         {g.archivo_path && !archivo && <button onClick={verArchivo} style={{ ...C.btnSm, marginTop: 8 }}><Icon n="eye" s={15} />Ver factura adjunta</button>}
       </Field>
-      <Field l="Qué tienes"><Seg full size="sm" valor={g.documento || "factura"} onChange={setDoc} opciones={[{ k: "factura", t: "Factura" }, { k: "ticket", t: "Ticket" }, { k: "recibo", t: "Recibo sin IVA" }]} />
+      {d.hayGastosNuevos && <Field l="Qué tienes"><Seg full size="sm" valor={g.documento || "factura"} onChange={setDoc} opciones={[{ k: "factura", t: "Factura" }, { k: "ticket", t: "Ticket" }, { k: "recibo", t: "Recibo sin IVA" }]} />
         {g.documento === "ticket" && <div style={nota}>Un ticket sin tus datos fiscales no permite recuperar el IVA. Pide la factura siempre que puedas.</div>}
-        {g.documento === "recibo" && <div style={nota}>Para la cuota de autónomos, nóminas, seguros o tasas.</div>}</Field>
+        {g.documento === "recibo" && <div style={nota}>Para la cuota de autónomos, nóminas, seguros o tasas.</div>}</Field>}
       {rep.length > 0 && <div role="status" style={{ ...C.card, padding: 12, fontSize: 13.5, marginBottom: 16, borderColor: "color-mix(in srgb, var(--amber) 50%, var(--line))" }}><b>Puede estar repetido.</b> Ya hay un gasto {rep[0].num_proveedor ? `con el número ${rep[0].num_proveedor}` : "con el mismo archivo"} del {fechaES(rep[0].fecha)}.</div>}
       <Field l="Proveedor"><ElegirContacto d={d} tipo="proveedor" valor={g.contacto} onElegir={(c) => setG(o => ({ ...o, contacto_id: c.id, contacto: fdb.fotoContacto(c) }))} onNuevo={onNuevoContacto} /></Field>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
@@ -104,7 +104,7 @@ export default function FormGasto({ g: inicial, d, busy, onCerrar, onGuardar, on
         <Field l="IRPF retenido"><select value={num(g.irpf_pct)} onChange={e => set("irpf_pct", +e.target.value)} style={C.input}>{IRPFS.map(v => <option key={v} value={v}>{v ? `${v} %` : "Sin retención"}</option>)}</select></Field>
         <Field l="Estado"><Seg full size="sm" valor={g.estado} onChange={(v) => set("estado", v)} opciones={[{ k: "pendiente", t: "Por pagar" }, { k: "pagada", t: "Pagada" }]} /></Field>
       </div>
-      <Field l="Qué parte se deduce"><Seg full size="sm" valor={otro ? "otro" : deducible} onChange={ponDeducible} opciones={[{ k: "todo", t: "Todo" }, { k: "50", t: isMobile ? "IVA 50 %" : "IVA al 50 %" }, { k: "nada", t: "Nada" }, { k: "otro", t: "Otro" }]} />
+      {d.hayGastosNuevos && <><Field l="Qué parte se deduce"><Seg full size="sm" valor={otro ? "otro" : deducible} onChange={ponDeducible} opciones={[{ k: "todo", t: "Todo" }, { k: "50", t: isMobile ? "IVA 50 %" : "IVA al 50 %" }, { k: "nada", t: "Nada" }, { k: "otro", t: "Otro" }]} />
         {otro && <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 8 }}>
           {[["iva_deducible", "% del IVA"], ["irpf_deducible", "% del gasto"]].map(([k, t]) => <label key={k} style={{ fontSize: 12.5, color: "var(--muted)" }}>{t}<input value={g[k] ?? 100} inputMode="numeric" onChange={e => set(k, Math.min(100, parseInt(e.target.value.replace(/\D/g, "") || "0", 10)))} style={{ ...C.input, marginTop: 4 }} /></label>)}</div>}
         <div style={nota}>En coches y motos lo habitual es deducir la mitad del IVA. Consulta los casos dudosos con tu gestoría.</div></Field>
@@ -116,7 +116,7 @@ export default function FormGasto({ g: inicial, d, busy, onCerrar, onGuardar, on
         {num(g.irpf_pct) > 0 && <Field l="La retención es de"><select value={g.modelo_retencion || (g.categoria === "Alquiler" ? "115" : "111")} onChange={e => set("modelo_retencion", e.target.value)} style={C.input}><option value="111">Un profesional (modelo 111)</option><option value="115">Un alquiler de local (modelo 115)</option></select></Field>}
         {!sinIva && <Field l="Cuota de IVA exacta de la factura (si no coincide por céntimos)" mb={0}>{g.lineas.map(l => <label key={l.id} style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6, fontSize: 13 }}><span style={{ width: 70, color: "var(--muted)" }}>IVA {l.iva} %</span><input value={l.cuota ?? ""} inputMode="decimal" onChange={e => setL(l.id, "cuota", e.target.value)} placeholder={eur(Math.round(num(l.precio) * num(l.iva)) / 100)} aria-label={`Cuota de IVA al ${l.iva} %`} style={C.input} /></label>)}
           {cuotaMala && <div role="alert" style={{ fontSize: 12.5, color: "var(--red)" }}>La cuota se aparta más de 1 € de lo calculado: revisa la base y el tipo de IVA.</div>}</Field>}
-      </div>}
+      </div>}</>}
       <div style={{ ...C.card, padding: 12, fontSize: 13.5, marginBottom: 16 }}>Base {eur(T.base)} · IVA {eur(T.cuota_iva)}{T.cuota_irpf ? ` · IRPF −${eur(T.cuota_irpf)}` : ""} · <b>Total {eur(T.total)}</b>{(g.documento || "factura") !== "recibo" && T.cuota_iva + P.autoIva > 0 && <div style={{ color: "var(--muted)", marginTop: 3 }}>IVA que recuperas: {eur(P.ivaDeducible)}</div>}</div>
       <Field l="Notas" mb={0}><input value={g.notas || ""} maxLength={2000} onChange={e => set("notas", e.target.value)} style={C.input} /></Field>
     </Sheet>

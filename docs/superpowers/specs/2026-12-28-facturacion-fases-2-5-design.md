@@ -4,14 +4,14 @@ Continúa `2026-12-28-facturacion-fase-1-impuestos-gastos-drive-design.md`. Se m
 los eventos revisados, sin duplicar. Todo queda en la rama: nada se aplica en producción sin pedirlo.
 
 ## Fase 2 · VERI*FACTU
-Estado a 28/12/2026: diseñada, **sin programar**. Las fases 3, 4 y 5 están hechas.
+Estado a 28/12/2026: programada y probada contra un servicio simulado y los esquemas oficiales; **sin probar con Hacienda** (hace falta un certificado real).
 Comprobado en fuentes oficiales:
 - Obligatorio antes del 6 de octubre de 2028 (RDL 43/2026, BOE-A-2026-24701, convalidado el 22/12/2026; nota de la Agencia Tributaria del 10/12/2026).
 - `ImporteTotal` es base + IVA, sin restar la retención. La factura debería distinguir «Total factura» (el del QR) de «Total a pagar».
 - `IndicadorMultiplesOT` se calcula por cuenta, no por plataforma: va «N» si la cuenta solo tiene una facturación, que es el caso de TIXFAST.
 - El primer valor de control de la huella coincide con el que publica la Agencia Tributaria.
 
-- **Apagado por defecto.** El plazo legal publicado es octubre de 2028 (RDL 43/2026, pendiente de contrastar con el BOE). Quien quiera lo activa antes.
+- **Apagado por defecto.** Quien quiera lo activa antes del plazo legal.
 - Pasos en Ajustes: subir certificado → «Probar conexión» → «Activar». La prueba envía una factura inventada al servicio de pruebas
   de la AEAT y no toca ninguna factura. No se puede activar sin una prueba correcta.
 - Al activar empieza una cadena nueva (`PrimerRegistro`). Las facturas anteriores ni se envían ni se modifican.

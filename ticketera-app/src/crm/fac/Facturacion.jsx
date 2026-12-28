@@ -1,6 +1,6 @@
 // ===================== FACTURACIÓN =====================
 // Trimestre, ventas, presupuestos, gastos, impuestos, contactos y ajustes. Módulo APARTE: no toca los números de los eventos.
-// Las facturas emitidas se numeran y bloquean en el servidor (fac_emitir) con huella encadenada (preparado VERI*FACTU).
+// Las facturas emitidas se numeran y bloquean en el servidor (fac_emitir) con huella encadenada y, si está activo, se envían a Hacienda (VERI*FACTU).
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Capa } from "../../Capa";
 import { C, Icon, Tile, Badge, Seg, Sheet, Field, useIsMobile } from "../ui";
@@ -20,6 +20,8 @@ import Banco from "./Banco";
 import Contabilidad from "./Contabilidad";
 import { anioInicial } from "./contabilidad";
 import Drive from "./Drive";
+import Verifactu, { EstadoHacienda, porCorregir, ultimosRegistros } from "./Verifactu";
+import { MOTIVOS, motivo, PAISES, paisConocido } from "./paises";
 
 export default function Facturacion({ flash }) {
   const isMobile = useIsMobile();
@@ -39,6 +41,8 @@ export default function Facturacion({ flash }) {
   const [verPres, setVerPres] = useState(null);    // presupuesto abierto
   const [evs, setEvs] = useState({});              // eventos por año: datos en bruto o { error }
   const [drive, setDrive] = useState(null);
+  const [vf, setVf] = useState(null);              // conexión con VERI*FACTU
+  const cargarVf = async () => { try { setVf(await fdb.verifactu("estado")); } catch { setVf(null); } };
   const cargarDrive = async () => { try { setDrive(await fdb.drive("estado")); } catch { setDrive(null); } };
   const cargarEventos = async (a) => { setEvs(o => ({ ...o, [a]: null })); try { const x = await fdb.cargarEventos(a); setEvs(o => ({ ...o, [a]: x })); } catch { setEvs(o => ({ ...o, [a]: { error: true } })); } };
   // Los eventos solo se piden al entrar en Impuestos o al preparar el paquete
@@ -53,6 +57,8 @@ export default function Facturacion({ flash }) {
   const eventos = useMemo(() => (bruto && !bruto.error && d ? eventosFiscales({ ...bruto, decisiones: d.decisiones }) : null), [bruto, d]);
   const M = useMemo(() => (d && eventos && vista === "impuestos" ? modelos({ facturas: d.facturas, trimestres: d.trimestres, emisor: d.emisor, ajustes: d.ajustes, eventos, anio, tri: tri || 1 }) : null), [d, eventos, vista, anio, tri]);
   const sincronizar = () => { if (drive?.conectado) fdb.drive("sincronizar").then(cargarDrive).catch(() => {}); };
+  // Tras emitir o corregir: se envía a Hacienda en segundo plano. Si falla, el servidor lo repite solo
+  const enviarHacienda = () => { if (vf?.activo) fdb.verifactu("enviar").then(x => { setVf(x); cargar(); }).catch(() => {}); };
   const cargar = async () => { try { const x = await fdb.cargar(); setD(x); setError(""); return x; } catch (e) { setError(e.message || "No se han podido cargar las facturas"); return null; } };
   useEffect(() => { (async () => {
     // Vuelta de Google: se termina la conexión con la sesión abierta y se limpia la dirección
@@ -66,6 +72,7 @@ export default function Facturacion({ flash }) {
     }
     cargarDrive();
     const x = await cargar();
+    if (x?.hayVerifactu) cargarVf();
     // Facturas que se repiten: al abrir, se preparan como borradores las que tocan (nunca se emiten solas)
     if (x?.hayRecurrentes && x.recurrentes.some(r => r.activa)) {
       try { const n = await fdb.generarRecurrentes(); if (n > 0) { flash(n === 1 ? "Se ha preparado 1 factura que se repite: está en borradores" : `Se han preparado ${n} facturas que se repiten: están en borradores`); await cargar(); } } catch {}
@@ -117,6 +124,7 @@ export default function Facturacion({ flash }) {
         onTrimestre={async (t) => { const r = await run(() => fdb.guardarTrimestre(t), "Guardado"); if (r) await cargar(); return r; }}
         onAjustes={async (x) => { const r = await run(() => fdb.guardarAjustes(x), "Guardado"); if (r) await cargar(); return r; }} onGestoria={() => setGestoria({ anio, tri: tri || 1 })} />}
       {vista === "presupuestos" && <Presupuestos d={d} onNuevo={() => nuevoPresupuesto()} onAbrir={setVerPres} />}
+      {vista === "ventas" && (() => { const xs = porCorregir(d.registros), f = xs.length && d.facturas.find(z => z.id === xs[0].factura_id); return f ? <button onClick={() => setVer(f)} style={{ ...C.panel, display: "flex", alignItems: "center", gap: 10, textAlign: "left", cursor: "pointer", color: "var(--text)", fontSize: 14, borderColor: "color-mix(in srgb, var(--amber) 50%, var(--line))" }}><Icon n="alert" s={18} c="var(--amber)" /><span style={{ flex: 1, minWidth: 0 }}><b>{xs.length === 1 ? `Hacienda pide revisar la factura ${f.codigo}` : `Hacienda pide revisar ${xs.length} facturas`}</b><span style={{ display: "block", fontSize: 13, color: "var(--muted)" }}>{xs.length === 1 ? "Ábrela para ver el motivo y corregirlo." : `Empieza por la ${f.codigo}.`}</span></span></button> : null; })()}
       {vista === "ventas" && <Lista d={d} tipo="emitida" isMobile={isMobile} onNueva={() => nuevaFactura()} onAbrir={(f) => f.estado === "borrador" ? setEditor(f) : setVer(f)} />}
       {vista === "gastos" && <Lista d={d} tipo="recibida" isMobile={isMobile} onNueva={() => setGasto(gastoVacio())} onAbrir={(f) => setGasto(f)} />}
       {vista === "contabilidad" && <Contabilidad {...{ d, anio, setAnio, busy, flash }} anios={[...new Set([+hoyISO().slice(0, 4), anio, ...d.facturas.map(f => +String(f.fecha).slice(0, 4)), ...d.movimientos.map(m => +m.fecha.slice(0, 4))])].filter(Boolean).sort((a, b) => b - a)}
@@ -128,10 +136,11 @@ export default function Facturacion({ flash }) {
         onBorrar={async (x) => { const r = await run(() => fdb.borrarMovimientos(x), x.id ? "Movimiento borrado" : "Importación quitada"); await cargar(); return r; }} />}
       {vista === "contactos" && <Contactos d={d} isMobile={isMobile} onAbrir={(c) => setContacto(c)} />}
       {vista === "ajustes" && <Drive estado={drive} recargar={cargarDrive} flash={flash} />}
-      {vista === "ajustes" && <DatosFiscales E={E} busy={busy} isMobile={isMobile} flash={flash}
+      {vista === "ajustes" && E && d.hayVerifactu && <Verifactu estado={vf} poner={setVf} recargar={cargar} flash={flash} />}
+      {vista === "ajustes" && <DatosFiscales E={E} vfActivo={!!vf?.activo} busy={busy} isMobile={isMobile} flash={flash}
         onGuardar={async (x) => { const r = await run(() => fdb.guardarEmisor(x), E ? "Datos fiscales guardados" : "Listo: ya puedes hacer facturas"); if (r) { await cargar(); if (!E) setVista("ventas"); } }} />}
 
-      {editor && <Editor f={editor} E={E} d={d} busy={busy} isMobile={isMobile} flash={flash}
+      {editor && <Editor f={editor} vfActivo={!!vf?.activo} E={E} d={d} busy={busy} isMobile={isMobile} flash={flash}
         onCerrar={() => setEditor(null)}
         onNuevoContacto={(nombre, alGuardar) => setContacto({ tipo: "cliente", nombre, alGuardar })}
         onGuardar={async (x, silencio) => { const r = await run(() => x.presupuesto ? fdb.guardarPresupuesto(x) : fdb.guardarFactura(x), silencio ? null : x.presupuesto ? "Presupuesto guardado" : "Borrador guardado"); if (r) { await cargar(); return r; } return null; }}
@@ -144,15 +153,16 @@ export default function Facturacion({ flash }) {
           // La factura ya está emitida aunque falle el PDF: se avisa y se puede volver a guardar desde la factura
           let pdfOk = true; try { await archivarPdf(em); } catch { pdfOk = false; }
           flash(pdfOk ? `Factura ${em.codigo} emitida` : `Factura ${em.codigo} emitida, pero no se ha podido guardar el PDF en el archivo. Ábrela y pulsa «Guardar PDF»`, pdfOk ? undefined : "warn");
-          setEditor(null); await cargar(); setVer({ ...em }); sincronizar();
+          setEditor(null); await cargar(); setVer({ ...em }); sincronizar(); enviarHacienda();
         }} />}
       {ver && <VerFactura f={d.facturas.find(x => x.id === ver.id) || ver} d={d} E={E} busy={busy} isMobile={isMobile} flash={flash} onCerrar={() => setVer(null)}
+        onCorregir={async (f, nombre, nif) => { const r = await run(() => fdb.corregirEnvio(f.id, nombre, nif), "Corrección preparada"); if (r) { await cargar(); enviarHacienda(); } return r; }}
         onArchivar={async (f) => { if (await run(() => archivarPdf(f), "PDF guardado en el archivo")) { cargar(); sincronizar(); } }}
         onRecordar={(f) => setRecordar(f)}
         onRepetir={d.hayRecurrentes ? (f) => { setVer(null); setRecurrente(nuevaRecurrente(f)); } : null}
         onPagada={async (f, v) => { if (d.conciliaciones.some(c => c.factura_id === f.id)) { flash("El cobro viene del banco: se cambia en Banco, en su movimiento", "warn"); return; } if (await run(() => fdb.marcarPagada(f, v), v ? "Marcada como cobrada" : "Marcada como pendiente")) cargar(); }}
-        onDuplicar={(f) => { setVer(null); nuevaFactura({ contacto_id: f.contacto_id, contacto: f.contacto, lineas: f.lineas.map(l => ({ ...l, id: nuevoId() })), irpf_pct: f.irpf_pct, forma_pago: f.forma_pago, notas: f.notas, plantilla: f.plantilla }); }}
-        onRectificar={(f) => { setVer(null); nuevaFactura({ rectificativa: true, rectifica_id: f.id, contacto_id: f.contacto_id, contacto: f.contacto, lineas: f.lineas.map(l => ({ ...l, id: nuevoId(), cantidad: -num(l.cantidad) })), irpf_pct: f.irpf_pct, motivo: "", plantilla: f.plantilla }); }} />}
+        onDuplicar={(f) => { setVer(null); nuevaFactura({ contacto_id: f.contacto_id, contacto: f.contacto, lineas: f.lineas.map(l => ({ ...l, id: nuevoId() })), irpf_pct: f.irpf_pct, forma_pago: f.forma_pago, notas: f.notas, iva_motivo: f.iva_motivo, plantilla: f.plantilla }); }}
+        onRectificar={(f) => { setVer(null); nuevaFactura({ rectificativa: true, rectifica_id: f.id, contacto_id: f.contacto_id, contacto: f.contacto, lineas: f.lineas.map(l => ({ ...l, id: nuevoId(), cantidad: -num(l.cantidad) })), irpf_pct: f.irpf_pct, motivo: "", iva_motivo: f.iva_motivo, plantilla: f.plantilla }); }} />}
       {gasto && <FormGasto g={gasto} d={d} busy={busy} onCerrar={() => setGasto(null)}
         onNuevoContacto={(nombre, alGuardar, extra) => setContacto({ tipo: "proveedor", nombre, ...extra, alGuardar })}
         onGuardar={async (x, archivo) => {
@@ -225,7 +235,7 @@ function Lista({ d, tipo, isMobile, onNueva, onAbrir }) {
 }
 
 /* ---------------- Editor de factura (borrador) ---------------- */
-function Editor({ f: inicial, E, d, busy, isMobile, flash, onCerrar, onGuardar, onBorrar, onEmitir, onNuevoContacto, onListo }) {
+function Editor({ f: inicial, E, d, vfActivo, busy, isMobile, flash, onCerrar, onGuardar, onBorrar, onEmitir, onNuevoContacto, onListo }) {
   const [f, setF] = useState(() => ({ ...inicial, lineas: (inicial.lineas || []).map(l => ({ id: l.id || nuevoId(), ...l, precio: l.precio === "" ? "" : String(l.precio ?? "").replace(".", ","), cantidad: String(l.cantidad ?? 1).replace(".", ","), descuento: l.descuento ? String(l.descuento).replace(".", ",") : "" })) }));
   const pres = !!inicial.presupuesto;
   const [confirmar, setConfirmar] = useState(false);
@@ -233,17 +243,19 @@ function Editor({ f: inicial, E, d, busy, isMobile, flash, onCerrar, onGuardar, 
   const set = (k, v) => setF(o => ({ ...o, [k]: v }));
   const setL = (id, k, v) => setF(o => ({ ...o, lineas: o.lineas.map(l => l.id === id ? { ...l, [k]: v } : l) }));
   const limpio = () => ({ ...f, fecha_operacion: otraFecha ? f.fecha_operacion : null, lineas: f.lineas.filter(l => String(l.concepto).trim() || num(l.precio)).map(l => ({ id: l.id, concepto: String(l.concepto).trim(), cantidad: num(l.cantidad), precio: num(l.precio), descuento: num(l.descuento), iva: num(l.iva) })) });
+  const hayExento = limpio().lineas.some(l => num(l.iva) === 0), pideMotivo = hayExento && !pres && d.hayVerifactu;
+  // El motivo solo se guarda si la factura tiene algo sin IVA
+  const paraGuardar = () => ({ ...limpio(), ...(d.hayVerifactu && !pres ? { iva_motivo: hayExento ? f.iva_motivo || null : null } : null) });
   const T = calcular(limpio().lineas, f.irpf_pct);
   const original = useRef(JSON.stringify(limpio()));
   const cambiado = JSON.stringify(limpio()) !== original.current;
   const rect = f.rectificativa ? d.facturas.find(x => x.id === f.rectifica_id) : null;
   const serie = f.rectificativa ? "R" : E?.serie || "F", anio = (f.fecha || hoyISO()).slice(0, 4);
   const siguiente = `${serie}${anio}-${String(d.facturas.filter(x => x.tipo === "emitida" && x.serie === serie && x.numero && String(x.fecha).startsWith(anio)).reduce((m, x) => Math.max(m, x.numero), 0) + 1).padStart(4, "0")}`;
-  const hayExento = limpio().lineas.some(l => num(l.iva) === 0);
-  const faltas = [!f.contacto?.nombre && "el cliente", f.contacto?.nombre && !f.contacto?.nif && !pres && "el NIF del cliente", !limpio().lineas.length && "al menos una línea", f.rectificativa && !String(f.motivo || "").trim() && "el motivo de la rectificación", !pres && hayExento && !String(f.notas || "").trim() && "la causa de la exención de IVA (en Notas)", !pres && f.fecha > hoyISO() && "una fecha que no sea futura"].filter(Boolean);
-  const cerrar = async () => { if (cambiado && (f.contacto?.nombre || limpio().lineas.length)) { const r = await onGuardar(limpio(), true); if (!r) return; flash("Guardado como borrador"); } onCerrar(); };
-  const terminar = async () => { const r = await onGuardar(limpio()); if (r) onListo(r); };
-  const vistaPrevia = async () => { const { pdfFactura } = await import("./pdfFactura"); const doc = await pdfFactura({ ...limpio(), estado: "borrador", rectifica_codigo: rect?.codigo }, E, { presupuesto: pres }); const u = URL.createObjectURL(doc.output("blob")); window.open(u, "_blank") || descargarBlob(doc.output("blob"), "borrador.pdf"); };
+  const faltas = [!f.contacto?.nombre && "el cliente", f.contacto?.nombre && !f.contacto?.nif && !pres && "el NIF del cliente", !limpio().lineas.length && "al menos una línea", f.rectificativa && !String(f.motivo || "").trim() && "el motivo de la rectificación", pideMotivo && !f.iva_motivo && "el motivo de la venta sin IVA", !pres && hayExento && (!pideMotivo || (f.iva_motivo && !motivo(f.iva_motivo)?.pdf)) && !String(f.notas || "").trim() && "la causa de la exención de IVA (en Notas)", vfActivo && !pres && !paisConocido(f.contacto?.pais) && "un país del cliente que exista en la lista (en Contactos)", !pres && f.fecha > hoyISO() && "una fecha que no sea futura"].filter(Boolean);
+  const cerrar = async () => { if (cambiado && (f.contacto?.nombre || limpio().lineas.length)) { const r = await onGuardar(paraGuardar(), true); if (!r) return; flash("Guardado como borrador"); } onCerrar(); };
+  const terminar = async () => { const r = await onGuardar(paraGuardar()); if (r) onListo(r); };
+  const vistaPrevia = async () => { const { pdfFactura } = await import("./pdfFactura"); const doc = await pdfFactura({ ...paraGuardar(), estado: "borrador", rectifica_codigo: rect?.codigo }, E, { presupuesto: pres }); const u = URL.createObjectURL(doc.output("blob")); window.open(u, "_blank") || descargarBlob(doc.output("blob"), "borrador.pdf"); };
   const lab = (t) => <div style={C.label}>{t}</div>;
 
   const lineas = (
@@ -315,12 +327,14 @@ function Editor({ f: inicial, E, d, busy, isMobile, flash, onCerrar, onGuardar, 
               {!pres && <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 12, fontSize: 13.5, fontWeight: 640, cursor: "pointer" }}><input type="checkbox" checked={otraFecha} onChange={e => { setOtraFecha(e.target.checked); if (e.target.checked && !f.fecha_operacion) set("fecha_operacion", f.fecha); }} />El servicio se hizo otro día</label>}
               {otraFecha && <div style={{ maxWidth: 240, marginTop: 8 }}><Field l="Fecha de la operación" mb={0}><input type="date" value={f.fecha_operacion || ""} onChange={e => set("fecha_operacion", e.target.value)} style={C.input} /></Field></div>}
             </section>
-            <section style={C.panel}>{isMobile && lab("Conceptos")}{lineas}</section>
+            <section style={C.panel}>{isMobile && lab("Conceptos")}{lineas}
+              {pideMotivo && <div style={{ marginTop: 14 }}><Field l="¿Por qué no lleva IVA?" mb={0}><select value={f.iva_motivo || ""} onChange={e => set("iva_motivo", e.target.value || null)} style={C.input}><option value="">Elige el motivo</option>{MOTIVOS.map(m => <option key={m.k} value={m.k}>{m.t}</option>)}</select>
+                <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 6, lineHeight: 1.5 }}>{f.iva_motivo ? motivo(f.iva_motivo)?.pdf ? `En la factura saldrá: «${motivo(f.iva_motivo).pdf}»` : "Escribe la causa exacta en Notas: saldrá en la factura." : "La ley obliga a indicarlo en la factura. Ante la duda, consulta con tu gestoría."}</div></Field></div>}</section>
             <section style={C.panel}>
               <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "220px minmax(0,1fr)", gap: 12 }}>
                 <Field l="Retención IRPF" mb={0}><select value={num(f.irpf_pct)} onChange={e => set("irpf_pct", +e.target.value)} style={C.input}>{IRPFS.map(v => <option key={v} value={v}>{v ? `${v} %` : "Sin retención"}</option>)}</select>
                   <div style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 4 }}>Autónomos que facturan a empresas: 15 % (7 % los 3 primeros años).</div></Field>
-                <Field l={hayExento ? "Notas (indica la causa de la exención de IVA)" : "Notas para el cliente"} mb={0}><textarea value={f.notas || ""} maxLength={2000} rows={3} onChange={e => set("notas", e.target.value)} placeholder={hayExento ? "Ej.: Operación exenta de IVA según el art. 20.Uno.14º de la Ley 37/1992" : "Gracias por confiar en nosotros."} style={{ ...C.input, resize: "vertical", fontFamily: "inherit" }} /></Field>
+                <Field l={hayExento && (!pideMotivo || (f.iva_motivo && !motivo(f.iva_motivo)?.pdf)) ? "Notas (indica la causa de la exención de IVA)" : "Notas para el cliente"} mb={0}><textarea value={f.notas || ""} maxLength={2000} rows={3} onChange={e => set("notas", e.target.value)} placeholder={hayExento ? "Ej.: Operación exenta de IVA según el art. 20.Uno.14º de la Ley 37/1992" : "Gracias por confiar en nosotros."} style={{ ...C.input, resize: "vertical", fontFamily: "inherit" }} /></Field>
               </div>
             </section>
             <section style={C.panel}>
@@ -337,7 +351,7 @@ function Editor({ f: inicial, E, d, busy, isMobile, flash, onCerrar, onGuardar, 
             {!isMobile && pres && <button onClick={terminar} disabled={busy || faltas.length > 0} style={{ ...C.btnPrimary, padding: "14px 18px", fontSize: 16, opacity: faltas.length ? .45 : 1 }}><Icon n="check" s={18} w={2.6} />Guardar presupuesto</button>}
             {!isMobile && !pres && <>
               <button onClick={() => setConfirmar(true)} disabled={busy || faltas.length > 0} style={{ ...C.btnPrimary, padding: "14px 18px", fontSize: 16, opacity: faltas.length ? .45 : 1 }}><Icon n="check" s={18} w={2.6} />Emitir factura</button>
-              <button onClick={async () => { const r = await onGuardar(limpio()); if (r) { original.current = JSON.stringify(limpio()); setF(o => ({ ...o, id: r.id })); } }} disabled={busy} style={C.btnGhost}>Guardar borrador</button>
+              <button onClick={async () => { const r = await onGuardar(paraGuardar()); if (r) { original.current = JSON.stringify(limpio()); setF(o => ({ ...o, id: r.id })); } }} disabled={busy} style={C.btnGhost}>Guardar borrador</button>
               {f.id && <button onClick={() => onBorrar(f)} style={{ ...C.btnSm, color: "var(--red)", alignSelf: "flex-start" }}><Icon n="trash" s={15} />Borrar borrador</button>}
             </>}
           </aside>
@@ -346,13 +360,13 @@ function Editor({ f: inicial, E, d, busy, isMobile, flash, onCerrar, onGuardar, 
       {isMobile && <footer style={{ display: "flex", gap: 8, padding: "10px 14px calc(10px + env(safe-area-inset-bottom))", borderTop: "1px solid var(--line)", background: "var(--surface)" }}>
         <button onClick={vistaPrevia} aria-label="Vista previa" style={{ ...C.btnGhost, padding: "12px" }}><Icon n="eye" s={18} /></button>
         {pres ? <button onClick={terminar} disabled={busy || faltas.length > 0} style={{ ...C.btnPrimary, flex: 1, opacity: faltas.length ? .45 : 1 }}>Guardar · {eur(T.total)}</button> : <>
-        <button onClick={async () => { const r = await onGuardar(limpio()); if (r) { original.current = JSON.stringify(limpio()); setF(o => ({ ...o, id: r.id })); } }} disabled={busy} style={{ ...C.btnGhost, flex: 1 }}>Guardar</button>
+        <button onClick={async () => { const r = await onGuardar(paraGuardar()); if (r) { original.current = JSON.stringify(limpio()); setF(o => ({ ...o, id: r.id })); } }} disabled={busy} style={{ ...C.btnGhost, flex: 1 }}>Guardar</button>
         <button onClick={() => setConfirmar(true)} disabled={busy || faltas.length > 0} style={{ ...C.btnPrimary, flex: 1.6, opacity: faltas.length ? .45 : 1 }}>Emitir · {eur(T.total)}</button>
         </>}
       </footer>}
       {confirmar && <Sheet title="Emitir factura" onClose={() => setConfirmar(false)} footer={<div style={{ display: "flex", gap: 8 }}>
           <button onClick={() => setConfirmar(false)} style={{ ...C.btnGhost, flex: 1 }}>Revisar</button>
-          <button onClick={async () => { setConfirmar(false); await onEmitir(limpio()); }} disabled={busy} style={{ ...C.btnPrimary, flex: 1.5 }}>Emitir {siguiente}</button></div>}>
+          <button onClick={async () => { setConfirmar(false); await onEmitir(paraGuardar()); }} disabled={busy} style={{ ...C.btnPrimary, flex: 1.5 }}>Emitir {siguiente}</button></div>}>
         <div style={{ fontSize: 15, lineHeight: 1.55 }}>
           <p style={{ marginTop: 0 }}>Se numerará como <b>{siguiente}</b> para <b>{f.contacto?.nombre}</b> por <b>{eur(T.total)}</b>.</p>
           <p>Una vez emitida <b>no se puede cambiar ni borrar</b> (lo exige la ley): si hay un error, se corrige con una factura rectificativa.</p>
@@ -364,11 +378,11 @@ function Editor({ f: inicial, E, d, busy, isMobile, flash, onCerrar, onGuardar, 
 }
 
 /* ---------------- Ver una factura emitida ---------------- */
-function VerFactura({ f, d, E, busy, isMobile, flash, onCerrar, onPagada, onDuplicar, onRectificar, onArchivar, onRecordar, onRepetir }) {
+function VerFactura({ f, d, E, busy, isMobile, flash, onCerrar, onCorregir, onPagada, onDuplicar, onRectificar, onArchivar, onRecordar, onRepetir }) {
   const [pdf, setPdf] = useState(false);
   const rect = d.facturas.find(x => x.id === f.rectifica_id);
   const rectificadaPor = d.facturas.filter(x => x.rectifica_id === f.id && x.estado !== "borrador");
-  const [t, c] = estadoDe(f);
+  const [t, c] = estadoDe(f), reg = ultimosRegistros(d.registros.filter(r => r.factura_id === f.id))[f.id];
   const obtener = async () => {
     if (f.archivo_path) { try { return await fdb.bajarArchivo(f.archivo_path); } catch {} }
     const { pdfFactura } = await import("./pdfFactura"); return (await pdfFactura({ ...f, rectifica_codigo: rect?.codigo }, E)).output("blob");
@@ -395,6 +409,7 @@ function VerFactura({ f, d, E, busy, isMobile, flash, onCerrar, onPagada, onDupl
       <div style={{ fontSize: 13, color: "var(--muted)" }}>Base {eur(f.base)} · IVA {eur(f.cuota_iva)}{num(f.cuota_irpf) ? ` · IRPF −${eur(f.cuota_irpf)}` : ""}</div>
       {rect && <div style={{ ...C.tag, marginTop: 10 }}>Rectifica a {rect.codigo}{f.motivo ? ` · ${f.motivo}` : ""}</div>}
       {rectificadaPor.length > 0 && <div style={{ ...C.tag, marginTop: 10, color: "var(--amber)" }}>Rectificada por {rectificadaPor.map(x => x.codigo).join(", ")}</div>}
+      {reg && <EstadoHacienda key={reg.id} f={f} r={reg} busy={busy} onCorregir={onCorregir} />}
       {!f.archivo_path && <div style={{ ...C.card, marginTop: 12, padding: 12, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", borderColor: "color-mix(in srgb, var(--amber) 50%, var(--line))" }}>
         <Icon n="alert" s={18} c="var(--amber)" />
         <span style={{ flex: "1 1 200px", fontSize: 13.5 }}><b>El PDF no está en tu archivo.</b> <span style={{ color: "var(--muted)" }}>Guárdalo para que vaya en el ZIP de la gestoría tal y como se emitió.</span></span>
@@ -412,8 +427,8 @@ function VerFactura({ f, d, E, busy, isMobile, flash, onCerrar, onPagada, onDupl
         {!f.rectificativa && onRepetir && <button onClick={() => onRepetir(f)} style={C.btnSm}><Icon n="refresh" s={15} />Repetir</button>}
       </div>
       <details style={{ marginTop: 16, fontSize: 12, color: "var(--muted)" }}>
-        <summary style={{ cursor: "pointer", fontWeight: 640 }}>Registro y huella (VERI*FACTU)</summary>
-        <div style={{ marginTop: 8, wordBreak: "break-all", lineHeight: 1.5 }}>Registrada el {new Date(f.registrada_en).toLocaleString("es-ES")}<br />Huella: {f.huella}<br />Anterior: {f.huella_anterior || "— (primera factura)"}</div>
+        <summary style={{ cursor: "pointer", fontWeight: 640 }}>Registro y huella</summary>
+        <div style={{ marginTop: 8, wordBreak: "break-all", lineHeight: 1.5 }}>Registrada el {new Date(f.registrada_en).toLocaleString("es-ES")}<br />Huella: {f.huella}<br />Anterior: {f.huella_anterior || "— (primera factura)"}{reg?.csv && <><br />Justificante de Hacienda (CSV): {reg.csv}</>}</div>
       </details>
     </Sheet>
   );
@@ -500,13 +515,13 @@ function FormContacto({ c: inicial, busy, onCerrar, onGuardar, onBorrar }) {
       {inp("email", "Correo", { im: "email" })}
       {inp("direccion", "Dirección", { max: 200 })}
       <div style={{ display: "grid", gridTemplateColumns: "100px 1fr", gap: 10 }}>{inp("cp", "C. P.", { im: "numeric", max: 10 })}{inp("ciudad", "Ciudad", { max: 80 })}</div>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>{inp("provincia", "Provincia", { max: 80 })}{inp("pais", "País", { max: 60 })}</div>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>{inp("provincia", "Provincia", { max: 80 })}<Field l="País"><input value={c.pais || ""} list="fac-paises" maxLength={60} autoComplete="off" onChange={e => set("pais", e.target.value)} style={C.input} /><datalist id="fac-paises">{PAISES.map(p => <option key={p} value={p} />)}</datalist></Field></div>
       <Field l="Notas" mb={0}><textarea value={c.notas || ""} maxLength={1000} rows={2} onChange={e => set("notas", e.target.value)} style={{ ...C.input, resize: "vertical", fontFamily: "inherit" }} /></Field>
     </Sheet>);
 }
 
 /* ---------------- Datos fiscales ---------------- */
-function DatosFiscales({ E, busy, isMobile, flash, onGuardar }) {
+function DatosFiscales({ E, vfActivo, busy, isMobile, flash, onGuardar }) {
   const [x, setX] = useState(() => ({ tipo: "sociedad", pais: "España", serie: "F", iva_def: 21, irpf_def: 0, vencimiento_dias: 30, plantilla: "clasica", color: "#ff5a3c", qr: false, ...(E || {}) }));
   const [subiendo, setSubiendo] = useState(false);
   const set = (k, v) => setX(o => ({ ...o, [k]: v }));
@@ -555,7 +570,7 @@ function DatosFiscales({ E, busy, isMobile, flash, onGuardar }) {
             <Field l="Vencimiento (días)"><input value={x.vencimiento_dias} inputMode="numeric" onChange={e => set("vencimiento_dias", Math.min(365, parseInt(e.target.value.replace(/\D/g, "") || "0", 10)))} style={C.input} /></Field>
             <Field l="Serie"><input value={x.serie} maxLength={4} onChange={e => set("serie", e.target.value.toUpperCase().replace(/[^A-Z]/g, ""))} style={C.input} disabled={!!E} title={E ? "La serie no se cambia una vez empezada la numeración" : ""} /></Field>
           </div>
-          <label style={{ display: "flex", alignItems: "flex-start", gap: 8, fontSize: 13.5, cursor: "pointer" }}><input type="checkbox" checked={!!x.qr} onChange={e => set("qr", e.target.checked)} style={{ marginTop: 3 }} /><span><b>QR tributario en el PDF</b><br /><span style={{ color: "var(--muted)" }}>Déjalo desactivado de momento: el QR lleva a la web de la AEAT para comprobar la factura, pero esta app todavía no envía las facturas a Hacienda, así que no la encontraría. Consúltalo con tu gestoría. Cada factura lleva igualmente su huella encadenada a la anterior.</span></span></label>
+          {!vfActivo && <label style={{ display: "flex", alignItems: "flex-start", gap: 8, fontSize: 13.5, cursor: "pointer" }}><input type="checkbox" checked={!!x.qr} onChange={e => set("qr", e.target.checked)} style={{ marginTop: 3 }} /><span><b>QR tributario en el PDF</b><br /><span style={{ color: "var(--muted)" }}>Déjalo desactivado de momento: el QR lleva a la web de la AEAT para comprobar la factura, pero sin VERI*FACTU activo las facturas no se envían a Hacienda, así que no la encontraría. Consúltalo con tu gestoría. Cada factura lleva igualmente su huella encadenada a la anterior.</span></span></label>}
         </section>
         <button onClick={() => onGuardar({ ...x, nif: String(x.nif || "").toUpperCase().replace(/[^A-Z0-9]/g, "") })} disabled={busy || !listo} style={{ ...C.btnPrimary, padding: "14px 18px", fontSize: 16, opacity: listo ? 1 : .45 }}>{E ? "Guardar cambios" : "Guardar y empezar a facturar"}</button>
       </div>

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { cadenaAlta, huellaAlta, registroAlta, cuerpoEnvio, leerRespuesta, casar, codigoPais, identificar, nifsCertificado, PAISES } from "../../../../supabase/functions/_shared/verifactu.js";
 import * as app from "./paises.js";
+import { readFileSync } from "node:fs";
 // Ejemplo publicado por la AEAT (especificación de la huella, 0.1.2): primer registro y segundo encadenado
 const e1 = { nif: "89890001K", codigo: "12345678/G33", fecha: "2024-01-01", tipo: "F1", cuota: 12.35, importe: 123.45, fecha_hora: "2024-01-01T19:20:30+01:00" };
 assert.equal(await huellaAlta(e1), "3C464DAF61ACB827C65FDA19F352A4E3BDC2C640E9E9FC4CC058073F38F12F60");
@@ -21,6 +22,9 @@ assert.ok(identificar({ nombre: "U", nif: "123", pais: "Estados Unidos" }).inclu
 assert.ok(cuerpoEnvio({ emisor: base, registros: [x], incidencia: true }).includes("<sf:Incidencia>S"));
 // Mismos países en la app y en el servidor
 assert.equal(app.PAISES.length, Object.keys(PAISES).length); app.PAISES.forEach(p => assert.ok(codigoPais(p), p)); assert.equal(codigoPais("Narnia"), null); assert.equal(codigoPais(""), "ES");
+const llano = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const sql = JSON.parse(/\('(\{"espana".*?\})'::jsonb\)/.exec(readFileSync(new URL("../../../../supabase/migrations/20261228150000_ticket_fac_verifactu.sql", import.meta.url), "utf8"))[1]);
+assert.deepEqual(sql, Object.fromEntries(Object.entries(PAISES).map(([k, v]) => [llano(k), v])), "la lista de países de la base de datos es la misma");
 // Respuestas
 const R = (lineas) => `<env:Envelope><env:Body><tikR:RespuestaRegFactuSistemaFacturacion><tikR:CSV>A-1</tikR:CSV><tikR:TiempoEsperaEnvio>60</tikR:TiempoEsperaEnvio><tikR:EstadoEnvio>ParcialmenteCorrecto</tikR:EstadoEnvio>${lineas}</tikR:RespuestaRegFactuSistemaFacturacion></env:Body></env:Envelope>`;
 const L = (n, est, mas = "") => `<tikR:RespuestaLinea><tikR:IDFactura><tik:NumSerieFactura>${n}</tik:NumSerieFactura></tikR:IDFactura><tikR:EstadoRegistro>${est}</tikR:EstadoRegistro>${mas}</tikR:RespuestaLinea>`;

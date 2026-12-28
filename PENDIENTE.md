@@ -113,7 +113,7 @@ refuerzos de la auditoría, ficha de bebidas, reservados en el portal) y las fun
       peticiones por segundo. Supabase no lo trae en el plan gratuito; valorar Cloudflare delante o límites por IP.
 
 ## 2e. Facturación completa: trimestre, impuestos, presupuestos y Google Drive (28/12/2026) — PROGRAMADO, sin publicar
-Orden al publicar (importa: la app nueva necesita las tablas):
+Orden al publicar (sin las tablas, la app funciona como antes y no muestra las secciones nuevas):
 - [ ] Migraciones `20261228100000_ticket_fac_impuestos` y `20261228110000_ticket_fac_drive`.
 - [ ] Función `drive`, publicada **sin** verificación de JWT (Google y la tarea automática no la envían; la función comprueba la sesión).
 - [ ] La app.
@@ -138,6 +138,15 @@ Por confirmar con la gestoría:
 - [ ] Probar extractos reales de varios bancos (Norma 43, Excel y CSV).
 - [ ] Gestoría: revisar las cuentas que se asignan a cada gasto (`fac/contabilidad.js`) y las casillas del 390.
 - [ ] Cada enero: comprobar los diseños de registro del año y añadirlo en `FICHEROS` (`fac/reglasFiscales.js`). Mientras tanto, ese año no genera ficheros. Hoy están 2026 y 2027 (diseños publicados a 28/12/2026).
+
+### Fase 2: VERI*FACTU (28/12/2026) — PROGRAMADO, sin publicar
+Apagado para todos: sin los secretos de abajo no aparece en la app y las facturas se emiten como hasta ahora.
+- [ ] Migración `20261228150000_ticket_fac_verifactu`, después de todas las anteriores.
+- [ ] Función `verifactu`, publicada **sin** verificación de JWT (la función comprueba la sesión).
+- [ ] Secretos en Supabase › Edge Functions › Secrets: `VERIFACTU_CLAVE` (texto aleatorio de 32 caracteres o más; si se cambia, hay que volver a subir los certificados), `VERIFACTU_PRODUCTOR_NIF` y `VERIFACTU_PRODUCTOR_NOMBRE` (los datos de TIXFAST como fabricante, tal y como constan en Hacienda).
+- [ ] Declaración responsable de TIXFAST como fabricante del programa, visible dentro de la app. Hay que redactarla y firmarla antes de ofrecerlo a clientes.
+- [ ] Prueba real con un certificado: Ajustes › VERI*FACTU › subir certificado › «Probar conexión» (no toca ninguna factura). Confirma también que el servidor de Supabase admite conexiones con certificado; su documentación no lo aclara.
+- [ ] No incluye: tickets (facturas simplificadas), anular registros, IGIC, IPSI ni recargo de equivalencia.
 
 Más adelante: copia del ZIP de la gestoría en Drive; leer tickets desde una foto (necesita un servicio externo).
 
