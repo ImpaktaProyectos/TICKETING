@@ -118,3 +118,68 @@ begin
   assert not has_table_privilege('anon', 'public.ticket_fac_asientos', 'select'), 'sin sesión no se ve';
 end $$;
 select 'CONTABILIDAD: correcto';
+-- ---------- VERI*FACTU ----------
+do $$
+declare o uuid := gen_random_uuid(); a uuid; b uuid; c uuid; z uuid; f public.ticket_fac_facturas; r public.ticket_fac_vf_registros; r2 public.ticket_fac_vf_registros; x text;
+  li jsonb := '[{"concepto":"Sala","cantidad":1,"precio":1000,"iva":21}]'; cli jsonb := '{"nombre":"Ana","nif":"12345678-z"}'; msg text;
+begin
+  foreach x in array array['12345678Z','X1234567L','B12345674','A58818501','Q2826000H','P0800000B'] loop assert public.fac_nif_valido(x), x; end loop;
+  foreach x in array array['12345678A','B12345678','','123','FR12345678901'] loop assert not public.fac_nif_valido(x), x; end loop;
+  assert public.fac_pais('Países Bajos') = 'NL' and public.fac_pais(null) = 'ES' and public.fac_pais('Narnia') is null, 'países';
+  assert public.fac_hora('2027-07-01 10:00:00+00') = '2027-07-01T12:00:00+02:00' and public.fac_hora('2027-01-01 10:00:00+00') = '2027-01-01T11:00:00+01:00', 'hora';
+  insert into auth.users (id) values (o);
+  insert into public.ticket_fac_emisor (owner_id, razon_social, nif) values (o, 'Prueba SL', 'B12345674');
+  perform set_config('request.jwt.claim.sub', o::text, true);
+  insert into public.ticket_fac_facturas (owner_id, tipo, contacto, lineas) values (o, 'emitida', cli, li) returning id into a; f := public.fac_emitir(a);
+  assert not exists (select 1 from public.ticket_fac_vf_registros where owner_id = o) and f.huella_anterior is null, 'apagado: no se registra nada';
+  insert into public.ticket_fac_verifactu (owner_id, nif, certificado, caduca_en) values (o, 'B12345674', 'x', now() + interval '1 year');
+  begin perform public.fac_vf_activar(o); assert false, 'sin prueba'; exception when raise_exception then null; end;
+  update public.ticket_fac_verifactu set prueba_ok_en = now() where owner_id = o; perform public.fac_vf_activar(o);
+  insert into public.ticket_fac_facturas (owner_id, tipo, contacto, lineas, irpf_pct) values (o, 'emitida', cli, li, 15) returning id into b; f := public.fac_emitir(b);
+  select * into r from public.ticket_fac_vf_registros where factura_id = b;
+  assert f.huella_anterior is null and r.huella = f.huella and jsonb_typeof(r.datos -> 'anterior') = 'null', 'cadena nueva al activar';
+  assert (r.datos ->> 'importe')::numeric = 1210 and r.datos #>> '{destinatario,nif}' = '12345678Z' and r.datos ->> 'descripcion' = 'Sala', 'datos congelados';
+  assert upper(encode(extensions.digest(f.registro ->> 'cadena', 'sha256'), 'hex')) = r.huella, 'huella';
+  -- Sin IVA: hace falta el motivo. Un intento fallido no gasta número
+  insert into public.ticket_fac_facturas (owner_id, tipo, contacto, lineas) values (o, 'emitida', cli, '[{"concepto":"Clase","cantidad":1,"precio":50,"iva":0}]') returning id into c;
+  begin perform public.fac_emitir(c); assert false, 'sin motivo'; exception when raise_exception then get stacked diagnostics msg = message_text; assert msg like '%no lleva IVA%', msg; end;
+  update public.ticket_fac_facturas set iva_motivo = 'E1' where id = c; f := public.fac_emitir(c); assert f.numero = 3, 'sin huecos';
+  select * into r2 from public.ticket_fac_vf_registros where factura_id = c;
+  assert r2.huella_anterior = r.huella and r2.datos #>> '{anterior,codigo}' = r.codigo and r2.datos #>> '{desglose,0,motivo}' = 'E1', 'encadenada';
+  begin update public.ticket_fac_facturas set iva_motivo = 'E2' where id = c; assert false, 'motivo modificable'; exception when raise_exception then null; end;
+  foreach x in array array['{"nombre":"M","nif":"12345678A"}', '{"nombre":"M","nif":"1","pais":"Narnia"}'] loop
+    insert into public.ticket_fac_facturas (owner_id, tipo, contacto, lineas) values (o, 'emitida', x::jsonb, li) returning id into z;
+    begin perform public.fac_emitir(z); assert false, x; exception when raise_exception then null; end;
+  end loop;
+  insert into public.ticket_fac_facturas (owner_id, tipo, contacto, lineas, fecha_operacion) values (o, 'emitida', cli, li, current_date + 5) returning id into z;
+  begin perform public.fac_emitir(z); assert false, 'operación futura'; exception when raise_exception then null; end;
+  -- Rectificativa
+  insert into public.ticket_fac_facturas (owner_id, tipo, contacto, lineas, rectificativa, rectifica_id, motivo) values (o, 'emitida', cli, '[{"cantidad":-1,"precio":1000,"iva":21}]', true, b, 'Error') returning id into z; perform public.fac_emitir(z);
+  assert (select datos ->> 'tipo' = 'R1' and datos #>> '{rectifica,0,codigo}' = r.codigo and (datos ->> 'importe')::numeric = -1210 from public.ticket_fac_vf_registros where factura_id = z), 'rectificativa';
+  -- Correcciones
+  begin perform public.fac_vf_corregir(b, 'Ana Ruiz', '12345678Z'); assert false, 'aún pendiente'; exception when raise_exception then null; end;
+  update public.ticket_fac_vf_registros set estado = 'rechazado', enviado_en = now() where id = r.id;
+  perform public.fac_vf_corregir(b, 'Ana Ruiz', '12345678Z');
+  select * into r2 from public.ticket_fac_vf_registros where factura_id = b order by id desc limit 1;
+  assert r2.datos ->> 'rechazo_previo' = 'X' and r2.datos ->> 'subsanacion' = 'S' and r2.datos #>> '{destinatario,nombre}' = 'Ana Ruiz' and r2.datos #>> '{anterior,codigo}' like 'R%', 'corrección tras rechazo';
+  update public.ticket_fac_vf_registros set estado = 'con_errores' where id = r2.id; perform public.fac_vf_corregir(b, 'Ana R', '12345678Z');
+  select * into r2 from public.ticket_fac_vf_registros where factura_id = b order by id desc limit 1; assert r2.datos ->> 'rechazo_previo' = 'N', 'ya la tiene';
+  update public.ticket_fac_vf_registros set estado = 'rechazado' where id = r2.id; perform public.fac_vf_corregir(b, 'Ana R', '12345678Z');
+  select * into r2 from public.ticket_fac_vf_registros where factura_id = b order by id desc limit 1; assert r2.datos ->> 'rechazo_previo' = 'S', 'corrección rechazada';
+  assert (select count(*) = count(distinct coalesce(huella_anterior, '')) from public.ticket_fac_vf_registros where owner_id = o), 'cadena sin bifurcar';
+  -- Desactivar
+  begin perform public.fac_vf_desactivar(o); assert false, 'con pendientes'; exception when raise_exception then null; end;
+  update public.ticket_fac_vf_registros set estado = 'aceptado', enviado_en = now() where owner_id = o;
+  begin perform public.fac_vf_desactivar(o); assert false, 'mismo año'; exception when raise_exception then null; end;
+  update public.ticket_fac_vf_registros set enviado_en = now() - interval '1 year' where owner_id = o; perform public.fac_vf_desactivar(o);
+  -- NIF fiscal distinto del certificado
+  update public.ticket_fac_verifactu set activo = true where owner_id = o; update public.ticket_fac_emisor set nif = 'A58818501' where owner_id = o;
+  insert into public.ticket_fac_facturas (owner_id, tipo, contacto, lineas) values (o, 'emitida', cli, li) returning id into z;
+  begin perform public.fac_emitir(z); assert false, 'otro NIF'; exception when raise_exception then null; end;
+  assert public.fac_vf_ocupar(o) and not public.fac_vf_ocupar(o), 'un envío a la vez';
+  perform set_config('request.jwt.claim.sub', gen_random_uuid()::text, true);
+  begin perform public.fac_vf_corregir(b, 'X', '12345678Z'); assert false, 'factura ajena'; exception when no_data_found then null; end;
+  assert not has_table_privilege('authenticated', 'public.ticket_fac_verifactu', 'select') and not has_table_privilege('authenticated', 'public.ticket_fac_vf_registros', 'insert') and not has_table_privilege('anon', 'public.ticket_fac_vf_registros', 'select')
+    and not has_function_privilege('authenticated', 'public.fac_vf_activar(uuid)', 'execute') and not has_function_privilege('authenticated', 'public.fac_vf_ocupar(uuid)', 'execute'), 'permisos';
+end $$;
+select 'VERI*FACTU: correcto';
