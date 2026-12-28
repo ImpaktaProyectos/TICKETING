@@ -6,8 +6,8 @@
 //  · Comisiones: lo que se quedan el datáfono, Bizum, el banco o la ticketera.
 //  · IVA a Hacienda (si se activa): IVA de las ventas − IVA de los gastos CON factura.
 //    Así el beneficio queda sin IVA: ingresos sin IVA − gastos sin IVA (los gastos sin factura cuentan enteros).
-import { r2, isInvite } from "./ui";
-import { GRUPOS, catInfo, gcatInfo, fuenteAuto, COMIS_CAT, IVA_CAT, TICKETERA_CAT } from "./categorias";
+import { r2, isInvite } from "./numeros.js";
+import { GRUPOS, catInfo, gcatInfo, fuenteAuto, COMIS_CAT, IVA_CAT, TICKETERA_CAT } from "./categorias.js";
 
 export const AJUSTES_DEF = {
   comisiones: { tarjeta: 0, bizum: 0, transferencia: 0, ticketeraPct: 0, ticketeraFijo: 0 },

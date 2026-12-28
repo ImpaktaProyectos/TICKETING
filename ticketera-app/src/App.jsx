@@ -78,7 +78,7 @@ const fechaHora = (v) => { if (!v) return ""; const d = new Date(v); if (isNaN(d
 // Movimientos de caja: "gasto" = dinero que sale del cajón · "entrada" = cambio que se añade
 const isEntrada = (g) => g && g.tipo === "entrada";
 const sumMov = (arr, tipo) => round2((arr || []).filter(g => !g.voided && (tipo === "entrada" ? isEntrada(g) : !isEntrada(g))).reduce((t, g) => t + g.importe, 0));
-const APP_VERSION = "2026.12.25f";   // súbela al publicar cambios para verificar la actualización
+const APP_VERSION = "2026.12.28a";   // súbela al publicar cambios para verificar la actualización
 globalThis.TIXFAST_VERSION = APP_VERSION;
 // App instalada en iPhone: medidas junto a la versión, para ver en una captura si iOS da la pantalla entera
 // (alto real / alto que da iOS / margen de arriba-abajo)
@@ -1164,6 +1164,7 @@ export default function App() {
   useEffect(() => {
     repasarAvisos();
     const q = new URLSearchParams(window.location.search);
+    if (q.get("drive")) flash("Entra en el CRM para terminar de conectar Google Drive");
     if (q.get("aviso")) { q.delete("aviso"); q.delete("evento"); try { window.history.replaceState(null, "", window.location.pathname + (q.toString() ? `?${q}` : "")); } catch {} }
     const f = (e) => { if (e.data?.tipo !== "aviso") return; const x = new URLSearchParams(e.data.url || ""); setAvisoTocado({ ir: x.get("aviso"), evento: x.get("evento") }); };
     navigator.serviceWorker?.addEventListener("message", f);

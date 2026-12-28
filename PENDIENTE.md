@@ -112,6 +112,26 @@ refuerzos de la auditoría, ficha de bebidas, reservados en el portal) y las fun
 - [ ] **Protección ante abusos**: las funciones públicas (canje de puestos, compras, reservas) no tienen límite de
       peticiones por segundo. Supabase no lo trae en el plan gratuito; valorar Cloudflare delante o límites por IP.
 
+## 2e. Facturación completa: trimestre, impuestos, presupuestos y Google Drive (28/12/2026) — PROGRAMADO, sin publicar
+Orden al publicar (importa: la app nueva necesita las tablas):
+- [ ] Migraciones `20261228100000_ticket_fac_impuestos` y `20261228110000_ticket_fac_drive`.
+- [ ] Función `drive`, publicada **sin** verificación de JWT (Google y la tarea automática no la envían; la función comprueba la sesión).
+- [ ] La app.
+
+Para que aparezca «Conecta con tu Google Drive» (sin esto el botón no sale y todo lo demás funciona):
+1. En console.cloud.google.com, crear un proyecto y activar **Google Drive API**.
+2. Pantalla de consentimiento: tipo **Externo**, nombre TIXFAST, dominio y enlace a `/legal.html`, permiso `drive.file`. **Publicarla en producción**: en pruebas, Google corta la conexión a los 7 días.
+3. Credenciales › ID de cliente OAuth › Aplicación web, con esta dirección de vuelta: `https://xnhcquehlyalwgqmdiov.supabase.co/functions/v1/drive`
+4. En Supabase › Edge Functions › Secrets: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` y `DRIVE_CLAVE` (texto aleatorio de 32 caracteres o más; si se cambia, hay que volver a conectar).
+
+Por confirmar con la gestoría:
+- [ ] El 19 % del modelo 130 en 2027 y las fechas del RDL 43/2026 (no se han podido leer en la fuente oficial).
+- [ ] Que el importe del QR y de la huella VERI*FACTU sea base + IVA, sin descontar la retención.
+- [ ] El tratamiento de las ventas de los eventos en el 303 (tipos de IVA y trimestre por fecha del evento).
+- [ ] Compras a la UE e inversión del sujeto pasivo (casillas 10-13, 28-29 y 36-37).
+
+Más adelante: fichero para presentar en la sede de Hacienda y resúmenes anuales (390, 190, 180, 347); copia del ZIP de la gestoría en Drive.
+
 ## 3. Decisiones tuyas
 - [ ] ¿Obligamos a cambiar los PIN de fábrica (1234 / 0000) en el primer uso?
 - [ ] Planes, precios y permisos (Panel TIXFAST › Planes).

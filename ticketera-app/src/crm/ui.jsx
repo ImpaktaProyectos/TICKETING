@@ -2,16 +2,16 @@
 import React, { useEffect, useRef, useState } from "react";
 import { confirmar } from "../confirmar";
 import { Capa } from "../Capa";
+import { r2 } from "./numeros";
 import { vidrio, HUECO_NAV, VIDRIO_CLARO, VIDRIO_OSCURO } from "../vidrio";
 
 // Siempre con separador de miles (1.380,00 €): más fácil de leer de un vistazo
 const FMT = (() => { try { return new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR", useGrouping: "always" }); } catch { return new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" }); } })();
 export const money = (v) => FMT.format(v || 0);
-export const r2 = (v) => Math.round((Number(v) + Number.EPSILON) * 100) / 100;
+export { r2, isInvite } from "./numeros";
 export const hoy = () => new Date().toISOString().slice(0, 10);
 export const fechaCorta = (iso) => { try { return new Date(iso + "T12:00:00").toLocaleDateString("es-ES", { day: "2-digit", month: "short" }); } catch { return iso; } };
 export const parseImporte = (t) => { const v = parseFloat(String(t || "").replace(/\s/g, "").replace(",", ".")); return Number.isFinite(v) ? r2(v) : 0; };
-export const isInvite = (s) => !!(s && (s.invite || /^invitacion/.test(s.pago || "")));
 export function useIsMobile(bp = 720) {
   const [m, setM] = useState(typeof window !== "undefined" ? window.innerWidth < bp : false);
   useEffect(() => { const h = () => setM(window.innerWidth < bp); window.addEventListener("resize", h); return () => window.removeEventListener("resize", h); }, [bp]);

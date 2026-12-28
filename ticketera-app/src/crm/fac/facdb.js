@@ -1,7 +1,9 @@
 // ===================== FACTURACIÓN · acceso a datos =====================
 // Tablas propias (ticket_fac_*): NO se mezclan con los ingresos y gastos de los eventos.
 import { supabase } from "../../supabase";
-import { calcular, trimestre, MESES } from "./calculo";
+import { calcular, calcularGasto, MESES } from "./calculo";
+import { fechaFiscal, periodo } from "./impuestos";
+import { loadCuenta } from "../crmdb";
 
 const ok = ({ data, error }) => { if (error) throw new Error(traducir(error.message)); return data; };
 const traducir = (m = "") => {
@@ -14,16 +16,74 @@ const traducir = (m = "") => {
 };
 async function uid() { const { data } = await supabase.auth.getUser(); return data.user.id; }
 
-export async function cargar() {
-  const [em, cs, fs] = await Promise.all([
-    supabase.from("ticket_fac_emisor").select("*").maybeSingle(),
-    supabase.from("ticket_fac_contactos").select("*").order("nombre").range(0, 4999),
-    supabase.from("ticket_fac_facturas").select("*").order("fecha", { ascending: false }).order("numero", { ascending: false, nullsFirst: true }).range(0, 9999),
-  ]);
-  // Las plantillas recurrentes son opcionales: si la tabla aún no existe, el módulo sigue funcionando.
-  const rs = await supabase.from("ticket_fac_recurrentes").select("*").order("nombre");
-  return { emisor: ok(em), contactos: ok(cs) || [], facturas: ok(fs) || [], recurrentes: rs.error ? [] : rs.data || [], hayRecurrentes: !rs.error };
+// Supabase devuelve como mucho 1.000 filas por respuesta: se pide por páginas hasta el final.
+// Si una página falla, falla todo: mejor un aviso que unas sumas incompletas.
+async function todas(consulta) {
+  const out = [];
+  for (let i = 0; ; i += 1000) { const xs = ok(await consulta().range(i, i + 999)) || []; out.push(...xs); if (xs.length < 1000) return out; }
 }
+export async function cargar() {
+  const [em, contactos, fs] = await Promise.all([
+    supabase.from("ticket_fac_emisor").select("*").maybeSingle(),
+    todas(() => supabase.from("ticket_fac_contactos").select("*").order("nombre").order("id")),
+    todas(() => supabase.from("ticket_fac_facturas").select("*").order("id")),
+  ]);
+  const facturas = fs.sort((a, b) => b.fecha.localeCompare(a.fecha) || (b.numero ?? Infinity) - (a.numero ?? Infinity) || 0);
+  // Lo añadido después es opcional: si una tabla aún no existe, el resto del módulo sigue funcionando.
+  const [rs, aj, tr, ev, pr] = await Promise.all([
+    supabase.from("ticket_fac_recurrentes").select("*").order("nombre"),
+    supabase.from("ticket_fac_ajustes").select("*").maybeSingle(),
+    supabase.from("ticket_fac_trimestres").select("*"),
+    todas(() => supabase.from("ticket_fac_eventos").select("*").order("evento_id")).catch(() => null),
+    todas(() => supabase.from("ticket_fac_presupuestos").select("*").order("id")).catch(() => null),
+  ]);
+  return { emisor: ok(em), contactos, facturas, recurrentes: rs.error ? [] : rs.data || [], hayRecurrentes: !rs.error,
+    hayImpuestos: !aj.error && !tr.error && !!ev && !!pr, ajustes: aj.data || {}, trimestres: tr.data || [], decisiones: Object.fromEntries((ev || []).map(x => [x.evento_id, x.datos])),
+    presupuestos: (pr || []).sort((a, b) => b.fecha.localeCompare(a.fecha) || b.numero - a.numero) };
+}
+
+// ---------- Impuestos ----------
+export async function guardarAjustes(x) {
+  const CA = ["estimacion", "cifra_menor_250", "sin_130", "modo_202", "base_202", "gestoria_nombre", "gestoria_email"];
+  return ok(await supabase.from("ticket_fac_ajustes").upsert({ ...Object.fromEntries(CA.filter(k => x[k] !== undefined).map(k => [k, x[k] === "" ? null : x[k]])), owner_id: await uid(), actualizado_en: new Date().toISOString() }).select("*").single());
+}
+export async function guardarTrimestre(t) {
+  return ok(await supabase.from("ticket_fac_trimestres").upsert({ owner_id: await uid(), anio: t.anio, tri: t.tri, otros: t.otros || {}, importe_202: t.importe_202 ?? null, presentados: t.presentados || {}, actualizado_en: new Date().toISOString() }).select("*").single());
+}
+export async function guardarDecision(eventoId, datos) { ok(await supabase.from("ticket_fac_eventos").upsert({ owner_id: await uid(), evento_id: eventoId, datos, actualizado_en: new Date().toISOString() })); }
+// Eventos de un año entero (el modelo 130 es acumulado): ventas ya sumadas por el servidor, ingresos y gastos del CRM
+export async function cargarEventos(anio) {
+  const desde = `${anio}-01-01`, hasta = `${anio}-12-31`;
+  const [evs, ventas, cuenta, aj] = await Promise.all([
+    todas(() => supabase.from("ticket_eventos").select("id, nombre, fecha, ticket_style, ticket_puntos(id, nombre)").is("borrado_en", null).gte("fecha", desde).lte("fecha", hasta).order("id")),
+    todas(() => supabase.rpc("fac_ventas_eventos", { p_desde: desde, p_hasta: hasta }).order("punto_id")),
+    loadCuenta({ estricto: true }),
+    supabase.from("ticket_crm_ajustes").select("datos").maybeSingle(),
+  ]);
+  return { eventos: evs.map(e => ({ id: e.id, name: e.nombre, fecha: e.fecha, style: e.ticket_style || {}, puntos: (e.ticket_puntos || []).map(p => ({ id: p.id, name: p.nombre })) })), ventas, ...cuenta, ajustes: ok(aj)?.datos || {} };
+}
+
+// ---------- Presupuestos ----------
+const CAMPOS_P = ["estado", "fecha", "validez", "contacto_id", "contacto", "irpf_pct", "forma_pago", "notas", "plantilla"];
+export async function guardarPresupuesto(p) {
+  const t = calcular(p.lineas || [], p.irpf_pct);
+  const fila = { ...Object.fromEntries(CAMPOS_P.filter(k => p[k] !== undefined).map(k => [k, p[k] === "" ? null : p[k]])), lineas: p.lineas || [], base: t.base, cuota_iva: t.cuota_iva, cuota_irpf: t.cuota_irpf, total: t.total, desglose: t.desglose };
+  if (p.id) return ok(await supabase.from("ticket_fac_presupuestos").update(fila).eq("id", p.id).select("*").single());
+  return ok(await supabase.from("ticket_fac_presupuestos").insert(fila).select("*").single());
+}
+export async function estadoPresupuesto(id, estado) { return ok(await supabase.from("ticket_fac_presupuestos").update({ estado }).eq("id", id).select("*").single()); }
+export async function borrarPresupuesto(id) { ok(await supabase.from("ticket_fac_presupuestos").delete().eq("id", id)); }
+export async function facturarPresupuesto(id) { return ok(await supabase.rpc("fac_presupuesto_facturar", { p_id: id })); }
+
+// ---------- Google Drive ----------
+export async function drive(accion, extra = {}) {
+  const { data, error } = await supabase.functions.invoke("drive", { body: { accion, origen: window.location.origin, ...extra } });
+  if (error) throw new Error("No se ha podido conectar con Google Drive");
+  if (data?.error) throw new Error(data.error);
+  return data;
+}
+// Huella del archivo, para reconocer la misma factura subida dos veces
+export async function huellaArchivo(blob) { return [...new Uint8Array(await crypto.subtle.digest("SHA-256", await blob.arrayBuffer()))].map(b => b.toString(16).padStart(2, "0")).join(""); }
 
 const limpiaNif = (v) => String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 export async function guardarEmisor(e) {
@@ -42,9 +102,10 @@ export async function borrarContacto(id) { ok(await supabase.from("ticket_fac_co
 // Instantánea del contacto que va dentro de la factura (si luego cambias el contacto, la factura no cambia)
 export const fotoContacto = (c) => c ? { nombre: c.nombre, nif: c.nif || "", direccion: c.direccion || "", cp: c.cp || "", ciudad: c.ciudad || "", provincia: c.provincia || "", pais: c.pais || "España", email: c.email || "" } : {};
 
-const CAMPOS = ["tipo", "estado", "serie", "rectificativa", "rectifica_id", "motivo", "fecha", "fecha_operacion", "vencimiento", "contacto_id", "contacto", "lineas", "irpf_pct", "num_proveedor", "categoria", "forma_pago", "notas", "plantilla", "archivo_path", "pagada_en"];
+const CAMPOS = ["tipo", "estado", "serie", "rectificativa", "rectifica_id", "motivo", "fecha", "fecha_operacion", "vencimiento", "contacto_id", "contacto", "lineas", "irpf_pct", "num_proveedor", "categoria", "forma_pago", "notas", "plantilla", "archivo_path", "pagada_en",
+  "documento", "regimen", "iva_deducible", "irpf_deducible", "modelo_retencion", "fecha_declaracion", "archivo_huella"];
 export async function guardarFactura(f) {
-  const t = calcular(f.lineas || [], f.irpf_pct);
+  const t = f.tipo === "recibida" ? calcularGasto(f) : calcular(f.lineas || [], f.irpf_pct);
   const fila = Object.fromEntries(CAMPOS.filter(k => f[k] !== undefined).map(k => [k, f[k] === "" ? null : f[k]]));
   Object.assign(fila, { base: t.base, cuota_iva: t.cuota_iva, cuota_irpf: t.cuota_irpf, total: t.total, desglose: t.desglose });
   if (!fila.estado) fila.estado = f.tipo === "recibida" ? "pendiente" : "borrador";
@@ -58,8 +119,8 @@ export async function marcarPagada(f, pagada) {
 }
 export async function ponerArchivo(id, path) { ok(await supabase.from("ticket_fac_facturas").update({ archivo_path: path }).eq("id", id)); }
 export async function borrarFactura(f) {
+  ok(await supabase.from("ticket_fac_facturas").delete().eq("id", f.id));   // primero la ficha: si falla, el archivo no se pierde
   if (f.archivo_path) await supabase.storage.from("facturas").remove([f.archivo_path]).catch(() => {});
-  ok(await supabase.from("ticket_fac_facturas").delete().eq("id", f.id));
 }
 // Recordatorio de cobro: solo se anota cuándo se avisó (también en facturas ya emitidas)
 export async function marcarRecordada(id) { ok(await supabase.from("ticket_fac_facturas").update({ recordada_en: new Date().toISOString() }).eq("id", id)); }
@@ -79,10 +140,12 @@ export async function registro() { return ok(await supabase.from("ticket_fac_reg
 
 // ---------- Archivos: año / trimestre / mes / ingresos|gastos ----------
 const seguro = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9._-]+/g, "_").replace(/_+/g, "_").slice(0, 70);
-export const carpeta = (f) => { const [a, m] = (f.fecha || "").split("-"); const mi = parseInt(m, 10) - 1; return `${a}/T${trimestre(f.fecha)}/${m}-${MESES[mi] || ""}/${f.tipo === "recibida" ? "gastos" : "ingresos"}`; };
+export const carpeta = (f) => { const { anio, tri } = periodo(f), m = fechaFiscal(f).slice(5, 7); return `${anio}/T${tri}/${m}-${MESES[+m - 1] || ""}/${f.tipo === "recibida" ? "gastos" : "ingresos"}`; };
 export const nombreArchivo = (f, ext = "pdf") => f.tipo === "recibida" ? `${f.fecha}_${seguro(f.contacto?.nombre)}_${seguro(f.num_proveedor || "sin-numero")}.${ext}` : `${seguro(f.codigo || "borrador")}_${seguro(f.contacto?.nombre)}.${ext}`;
 export async function subirArchivo(f, blob, ext = "pdf") {
-  const path = `${await uid()}/${carpeta(f)}/${nombreArchivo(f, ext)}`;
+  const nombre = nombreArchivo(f, ext);
+  // En gastos se añade parte del identificador: dos tickets del mismo proveedor y día no pueden pisarse
+  const path = `${await uid()}/${carpeta(f)}/${f.tipo === "recibida" ? nombre.replace(/(\.[^.]+)$/, `_${f.id.slice(0, 8)}$1`) : nombre}`;
   ok(await supabase.storage.from("facturas").upload(path, blob, { upsert: true, contentType: blob.type || (ext === "pdf" ? "application/pdf" : "image/jpeg") }));
   return path;
 }

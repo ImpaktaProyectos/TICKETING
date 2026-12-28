@@ -6,7 +6,7 @@ import { supabase } from "./supabase";
 const TIPOS = ["image/jpeg", "image/png", "image/webp", "image/heic", "application/pdf"];
 export const MAX_MB = 15;
 
-async function reducir(file) {
+export async function reducir(file) {
   if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return file;            // PDF y HEIC tal cual
   try {
     const bmp = await createImageBitmap(file);

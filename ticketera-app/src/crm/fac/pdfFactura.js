@@ -29,12 +29,13 @@ function dibujarQR(doc, texto, x, y, lado) {
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) doc.rect(x + (c + 2) * m, y + (r + 2) * m, m + 0.02, m + 0.02, "F");
 }
 
+// op.presupuesto: el mismo diseño, con título «Presupuesto», validez y sin nada propio de una factura
 // f: factura (emitida o borrador) · emisor: datos fiscales actuales (para borradores) · opciones { color, logo, plantilla, qr }
 export async function pdfFactura(f, emisorActual, op = {}) {
   const E = f.emisor || emisorActual || {};
   const C = f.contacto || {};
-  const borrador = f.estado === "borrador" || !f.codigo;
-  const t = borrador ? calcular(f.lineas, f.irpf_pct) : { base: +f.base, cuota_iva: +f.cuota_iva, cuota_irpf: +f.cuota_irpf, total: +f.total, desglose: f.desglose || [] };
+  const pres = !!op.presupuesto, borrador = !pres && (f.estado === "borrador" || !f.codigo);
+  const t = borrador || pres ? calcular(f.lineas, f.irpf_pct) : { base: +f.base, cuota_iva: +f.cuota_iva, cuota_irpf: +f.cuota_irpf, total: +f.total, desglose: f.desglose || [] };
   const plantilla = op.plantilla || f.plantilla || emisorActual?.plantilla || "clasica";
   const col = rgb(op.color || emisorActual?.color);
   const logo = await imagen(op.logo || E.logo_url || emisorActual?.logo_url);
@@ -42,7 +43,7 @@ export async function pdfFactura(f, emisorActual, op = {}) {
   const W = 210, M = 16, AN = W - M * 2;
   const negro = [21, 23, 28], gris = [95, 102, 114], linea = [225, 228, 233];
   const txt = (s, x, y, o = {}) => { doc.setFont("helvetica", o.b ? "bold" : "normal"); doc.setFontSize(o.s || 9.5); doc.setTextColor(...(o.c || negro)); doc.text(limpiaPDF(s), x, y, { align: o.a || "left", maxWidth: o.w }); };
-  const titulo = f.rectificativa ? "FACTURA RECTIFICATIVA" : "FACTURA";
+  const titulo = pres ? "PRESUPUESTO" : f.rectificativa ? "FACTURA RECTIFICATIVA" : "FACTURA";
   let y = M;
 
   // ---------- Cabecera ----------
@@ -51,14 +52,14 @@ export async function pdfFactura(f, emisorActual, op = {}) {
     if (logo) { const h = 16, w = Math.min(50, h * logo.w / logo.h); doc.setFillColor(255, 255, 255); doc.roundedRect(M - 2, 12, w + 4, h + 4, 2, 2, "F"); doc.addImage(logo.data, "PNG", M, 14, w, h); }
     else txt(E.nombre_comercial || E.razon_social, M, 26, { s: 16, b: true, c: [255, 255, 255] });
     txt(titulo, W - M, 20, { s: f.rectificativa ? 15 : 22, b: true, c: [255, 255, 255], a: "right" });
-    txt(borrador ? "BORRADOR" : f.codigo, W - M, 29, { s: 12, b: true, c: [255, 255, 255], a: "right" });
+    txt(borrador ? "BORRADOR" : f.codigo || "", W - M, 29, { s: 12, b: true, c: [255, 255, 255], a: "right" });
     txt(`Fecha: ${fechaES(f.fecha)}`, W - M, 36, { s: 9.5, c: [255, 255, 255], a: "right" });
     y = 54;
   } else {
     if (logo) { const h = 18, w = Math.min(60, h * logo.w / logo.h); doc.addImage(logo.data, "PNG", M, y, w, h); }
     else txt(E.nombre_comercial || E.razon_social, M, y + 10, { s: 16, b: true, c: plantilla === "minimal" ? negro : col });
     txt(titulo, W - M, y + 8, { s: f.rectificativa ? 14 : 20, b: true, c: plantilla === "minimal" ? negro : col, a: "right" });
-    txt(borrador ? "BORRADOR" : f.codigo, W - M, y + 16, { s: 11, b: true, a: "right" });
+    txt(borrador ? "BORRADOR" : f.codigo || "", W - M, y + 16, { s: 11, b: true, a: "right" });
     txt(`Fecha: ${fechaES(f.fecha)}`, W - M, y + 22, { s: 9.5, c: gris, a: "right" });
     y += 30;
     doc.setDrawColor(...(plantilla === "minimal" ? negro : col)); doc.setLineWidth(plantilla === "minimal" ? 0.3 : 0.8); doc.line(M, y, W - M, y); y += 8;
@@ -78,6 +79,7 @@ export async function pdfFactura(f, emisorActual, op = {}) {
   // Datos de la factura (fechas, vencimiento, rectificación)
   const meta = [];
   if (f.fecha_operacion && f.fecha_operacion !== f.fecha) meta.push(["Fecha de la operación", fechaES(f.fecha_operacion)]);
+  if (pres && f.validez) meta.push(["Válido hasta", fechaES(f.validez)]);
   if (f.vencimiento) meta.push(["Vencimiento", fechaES(f.vencimiento)]);
   if (f.forma_pago) meta.push(["Forma de pago", f.forma_pago]);
   if (f.rectificativa) meta.push(["Rectifica a", op.rectificaCodigo || f.rectifica_codigo || "—"]);
@@ -123,7 +125,7 @@ export async function pdfFactura(f, emisorActual, op = {}) {
   const yTot = y; y += 14;
 
   // QR tributario (a la izquierda de los totales)
-  if (!borrador && (op.qr ?? emisorActual?.qr ?? false)) {
+  if (!borrador && !pres && (op.qr ?? emisorActual?.qr ?? false)) {
     const lado = 28, yq = yTot - 30;
     dibujarQR(doc, urlQR(f), M, yq, lado);
     txt("QR tributario", M + lado + 3, yq + 5, { s: 8, b: true, c: gris });
@@ -133,8 +135,8 @@ export async function pdfFactura(f, emisorActual, op = {}) {
   // Notas, pago y pie legal
   const notas = [];
   if (f.notas) notas.push(f.notas);
-  if ((f.lineas || []).some(l => num(l.iva) === 0) && !/exent|no sujet|inversi/i.test(f.notas || "")) notas.push("Operación con IVA al 0 %: indicar la causa de exención o no sujeción.");
-  if (E.iban) notas.push(`Pago por transferencia a ${E.iban}`);
+  if (!pres && (f.lineas || []).some(l => num(l.iva) === 0) && !/exent|no sujet|inversi/i.test(f.notas || "")) notas.push("Operación con IVA al 0 %: indicar la causa de exención o no sujeción.");
+  if (E.iban && !pres) notas.push(`Pago por transferencia a ${E.iban}`);
   if (notas.length) { notas.forEach(n => { const ls = doc.setFontSize(9).splitTextToSize(n, AN); if (y + ls.length * 4.4 > 280) { doc.addPage(); y = M; } txt(ls, M, y, { s: 9, c: gris }); y += ls.length * 4.4 + 2; }); }
   const pie = emisorActual?.pie || E.pie;
   const n = doc.getNumberOfPages();

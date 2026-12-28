@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { calcular, baseLinea, num, trimestre, diasVencida, textoRecordatorio, urlQR } from "./calculo.js";
+import { calcularGasto, calcular, baseLinea, num, trimestre, diasVencida, textoRecordatorio, urlQR } from "./calculo.js";
 import { interpretarGasto, textoDePaginas, nifs } from "./leerGasto.js";
 let n = 0; const ok = (name, f) => { f(); n++; console.log("✓", name); };
 
@@ -44,6 +44,12 @@ ok("sin líneas, todo a cero", () => { const t = calcular([]); assert.equal(t.to
 ok("trimestre de cada fecha", () => {
   assert.equal(trimestre("2026-01-01"), 1); assert.equal(trimestre("2026-03-31"), 1); assert.equal(trimestre("2026-04-01"), 2); assert.equal(trimestre("2026-12-31"), 4);
 });
+
+ok("gasto: cuota de IVA corregida para que cuadre con la factura (hasta 1 €)", () => {
+  assert.equal(calcularGasto({ lineas: [{ cantidad: 1, precio: 10.03, iva: 21, cuota: "2,10" }] }).total, 12.13);
+  assert.equal(calcularGasto({ lineas: [{ cantidad: 1, precio: 100, iva: 21, cuota: 50 }] }).cuota_iva, 21);
+});
+ok("el QR lleva base + IVA aunque haya retención", () => { assert.match(urlQR({ total: 1060, cuota_irpf: 150, codigo: "F1", fecha: "2027-01-01" }), /importe=1210\.00$/); });
 
 // ---------- Vencidas y recordatorios ----------
 ok("días vencida", () => {

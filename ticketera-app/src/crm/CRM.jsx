@@ -60,7 +60,7 @@ export default function CRM({ events, sales, gastosCaja: gastosCajaTPV = [], clo
   const [nuevoEv, setNuevoEv] = useState(false);
   const isMobile = useIsMobile();
   const acc = useAcceso();
-  const [tab, setTab] = useState("dashboard");
+  const [tab, setTab] = useState(() => (new URLSearchParams(window.location.search).get("drive") ? "facturacion" : "dashboard"));   // vuelta de conectar Google Drive
   const [data, setData] = useState(null);      // { socios, participacion, ingresos, fuentes }
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);

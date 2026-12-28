@@ -1,6 +1,6 @@
 # Facturación · fase 1: trimestre, gastos, Google Drive y gestoría
 
-Estado: pendiente de aprobación.
+Estado: aprobado el 28/12/2026, con impuestos rellenos, datos de los eventos para la gestoría y presupuestos.
 
 ## Para qué
 Facturación debe acabar siendo un programa de gestión completo dentro de TIXFAST. Holded es solo la referencia de lo que se
@@ -12,8 +12,8 @@ resumen de IVA y ZIP trimestral. Se amplía ese módulo; no se crea otro.
 
 | Fase | Contenido |
 |---|---|
-| **1 (este documento)** | Trimestre, gastos, Google Drive, revisión y paquete para la gestoría |
-| 2 | Factura exprés, presupuestos y proformas, envío por correo |
+| **1 (este documento)** | Trimestre, gastos, presupuestos, impuestos rellenos, Google Drive, revisión y paquete para la gestoría |
+| 2 | Factura exprés, proformas, envío por correo desde la app |
 | 3 | Envío a la AEAT (VERI*FACTU) con certificado |
 | 4 | Tesorería y banco |
 | 5 | Contabilidad |
@@ -26,9 +26,10 @@ resumen de IVA y ZIP trimestral. Se amplía ese módulo; no se crea otro.
 - Lista de lo que falta antes de enviar el trimestre a la gestoría.
 
 ## No objetivos
-- **Ventas de los eventos** (barra, entradas, cajas). Decidido por el usuario: solo cuentan las facturas.
-- Presentar modelos en la AEAT o generar sus ficheros de presentación.
-- Contabilidad, banco, presupuestos y envío a VERI*FACTU: fases posteriores.
+- Sumar las ventas de los eventos en la pantalla **Trimestre**: ahí solo cuentan las facturas (decidido por el usuario). Sí entran,
+  en línea aparte, en **Impuestos** y en el paquete de la gestoría.
+- Presentar modelos en la AEAT desde la app: los revisa y presenta la persona o su gestoría.
+- Contabilidad, banco y envío a VERI*FACTU: fases posteriores.
 - Leer fotos o PDF escaneados. Se sigue leyendo solo el PDF con texto.
 - Prorrata, recargo de equivalencia, criterio de caja, módulos, IVA mensual (SII), IGIC e IPSI.
 
@@ -53,7 +54,7 @@ resumen de IVA y ZIP trimestral. Se amplía ese módulo; no se crea otro.
 - Conexión desde el navegador: menos piezas, pero el permiso caduca pronto y no puede reintentar en segundo plano.
 
 ## Cómo se ve
-Pestañas: **Trimestre · Ventas · Gastos · Contactos · Ajustes**. «Trimestre» sustituye a «Resumen» y «Ajustes» reúne
+Pestañas: **Trimestre · Ventas · Presupuestos · Gastos · Impuestos · Contactos · Ajustes**. «Trimestre» sustituye a «Resumen» y «Ajustes» reúne
 los datos fiscales, los impuestos y Google Drive.
 
 ```
@@ -134,6 +135,28 @@ El formulario actual gana, sin alargar lo habitual:
 
 Los gastos existentes quedan como «factura», deducibles al 100 % y nacionales: sus cifras no cambian.
 
+## Presupuestos
+- Cliente, conceptos, IVA, validez (30 días por defecto) y notas, con el mismo editor y plantillas de PDF que las facturas.
+- Numeración propia (`P2027-0001`), que no interviene en la de las facturas. No es una factura ni entra en ninguna suma ni en la huella.
+- Estados: borrador, enviado, aceptado, rechazado y facturado; «caducado» se deduce de la fecha.
+- Se comparte el PDF, o se abre WhatsApp o el correo con el mensaje escrito.
+- **«Pasar a factura»** crea un borrador de factura con sus datos y los enlaza. Un presupuesto no se factura dos veces, salvo que
+  se borre ese borrador.
+- Se puede duplicar, cambiar y borrar mientras no esté facturado.
+
+## Impuestos
+Cada modelo (303, 130 o 202, 111 y 115) se muestra relleno, casilla por casilla, con su plazo, su estado (falta algo, listo para
+revisar, presentado) y las facturas o eventos de los que sale cada casilla. Acciones: descargar PDF y marcar como presentado.
+- Parte del mismo cálculo que Trimestre y le suma los **eventos** del periodo: ventas cobradas (con el IVA de Ajustes › Comisiones e
+  IVA) y gastos con factura. Se muestran como línea propia, con cada evento desglosado.
+- **Sin contar dos veces:** cada evento se confirma como «Sumar», «Ya está en facturas» o «Sumar en parte». Por defecto, «Por revisar»:
+  mientras quede alguno, el modelo no aparece como «Listo para revisar».
+- La fecha del evento decide su trimestre.
+- Por ello Trimestre e Impuestos pueden dar importes distintos: ambas pantallas lo explican y muestran la diferencia.
+- Se propone el número de casilla; la gestoría debe confirmarlo antes del primer uso real.
+- **Segunda entrega:** fichero para importar en la web de la AEAT, con sus diseños de registro oficiales, y resúmenes anuales 390, 190,
+  180 y 347. No se construye el fichero sin tener delante el formato oficial.
+
 ## Google Drive
 1. Ajustes › **«Conecta con tu Google Drive»** abre la página de Google, se acepta y se vuelve a TIXFAST.
 2. Se crea `TIXFAST Facturas / 2027 / T1 / Ingresos` y `Gastos`.
@@ -166,6 +189,9 @@ pasos. Mientras falten las claves, el botón no aparece y el resto funciona.
 
 Los avisos no impiden preparar el paquete.
 
+**Eventos en el paquete:** carpeta `Eventos` con las ventas por tipo y los gastos de cada evento, sus fotos y su decisión de cómputo.
+Sus totales van separados. Un gasto con el mismo importe y fecha cercana a una factura de gasto sale como posible duplicado.
+
 **Paquete ZIP** (amplía el actual): facturas por mes, libros de emitidas y recibidas en CSV con los datos nuevos, resumen en PDF
 con el cálculo de cada modelo y lista de avisos pendientes. Si un archivo no se puede descargar, se indica en esa lista; hoy se omite
 en silencio. Después ofrece compartir el ZIP o abrir un correo a la gestoría ya escrito, cuya dirección se guarda en Ajustes.
@@ -182,6 +208,8 @@ Van primero y se pueden publicar por separado, a ser posible antes de emitir la 
   del archivo. En facturas emitidas siguen bloqueados por el control actual de cambios.
 - `ticket_fac_emisor`: régimen de estimación, tipo del 130, exención del 130, base y modalidad del 202, correo de la gestoría.
 - `ticket_fac_trimestres` (cuenta + año + trimestre): otros importes, retenciones de nóminas, resultados presentados y copia del cálculo.
+- `ticket_fac_presupuestos`: presupuestos, con su contador propio y enlace a la factura creada.
+- `ticket_fac_eventos` (cuenta + evento): si se suma, en qué parte, o si ya está en facturas.
 - `ticket_fac_drive` y `ticket_fac_drive_archivos`: conexión y estado de cada copia. Sin acceso directo desde el navegador.
 - Función de servidor `drive`, con conexión, vuelta de Google, copia, reintentos y desconexión.
 - Cada cuenta solo accede a lo suyo (RLS). Mantiene el permiso de plan de Facturación.
@@ -194,8 +222,11 @@ de uso limitado que exige Google.
 1. Correcciones previas.
 2. Datos nuevos y formulario de gastos.
 3. Cálculo y pantalla Trimestre.
-4. Revisión y paquete para la gestoría.
-5. Google Drive.
+4. Presupuestos.
+5. Impuestos con eventos.
+6. Revisión y paquete para la gestoría.
+7. Google Drive.
+8. Fichero para la AEAT y resúmenes anuales, cuando se disponga de los formatos oficiales.
 
 ## Cómo se da por bueno
 - Pruebas de cada modelo con casos resueltos a mano: autónomo y sociedad, IVA negativo entre trimestres, rectificativas,
@@ -222,3 +253,8 @@ Por confirmar con la gestoría antes de publicar:
 ## A criterio de quien lo construya
 Nombres internos, reparto en archivos (conviene dividir `Facturacion.jsx`, que ya supera las 700 líneas), forma de la cola de copias
 y detalles visuales dentro de las reglas de diseño del proyecto.
+
+## Precisiones durante la programación
+- El IVA a compensar solo pasa al trimestre siguiente cuando el anterior está marcado como presentado (o se apunta a mano). Si no, se avisa.
+- La vuelta de Google pasa por la función, pero la conexión la termina la app con la sesión abierta: un enlace enviado por otra persona no puede conectar una cuenta ajena.
+- El ZIP de la gestoría no se copia en Drive en esta fase: las facturas sueltas ya están allí.
