@@ -8,6 +8,7 @@ import { reserva } from "./impuestos";
 import { parecido } from "./eventosFiscal";
 import { SelectorPeriodo, plazoCorto, fila } from "./Trimestre";
 import { FilaFactura, descargarBlob, hoyISO } from "./piezas";
+import { Fichero, ResumenesAnio } from "./Presentar";
 
 const ESTADO = { presentado: ["Presentado", "var(--green)"], listo: ["Listo para revisar", "var(--green)"], falta: ["Faltan datos", "var(--amber)"] };
 const nota = { fontSize: 12.5, color: "var(--muted)", lineHeight: 1.5 };
@@ -46,6 +47,7 @@ export default function Impuestos({ d, anio, tri, setAnio, setTri, eventos, erro
         <button onClick={onGestoria} style={{ ...fila, cursor: "pointer" }}><Icon n="download" s={18} c="var(--muted)" /><span style={{ flex: 1, minWidth: 0 }}><b style={{ display: "block", fontSize: 14.5 }}>Preparar para la gestoría</b><span style={{ fontSize: 12.5, color: "var(--muted)" }}>Facturas, gastos, eventos y modelos en un archivo</span></span><Icon n="right" s={16} c="var(--muted)" /></button>
       </section>
       {evs.length > porRevisar.length && <section style={C.panel}><div style={{ fontWeight: 740, marginBottom: 4 }}>Eventos revisados</div>{evs.filter(v => v.estado === "listo").map(v => <FilaEvento key={v.id} v={v} onClick={() => setEvento(v)} />)}</section>}
+      <ResumenesAnio {...{ d, anio, eventos, flash }} />
       <div style={{ ...nota, padding: "0 4px" }}>Las cifras son una ayuda para rellenar los modelos y revisarlos con tu gestoría. TIXFAST no los presenta en Hacienda. Casos como prorrata, recargo de equivalencia, IGIC o regímenes especiales no están incluidos.</div>
     </>}
     {m && <Modelo key={m.k} m={m} {...{ d, anio, tri, T, busy, flash, eventos, onVer }} onCerrar={() => setAbierto(null)} onGuardar={(p, x) => onTrimestre({ ...T, ...x, presentados: { ...T.presentados, [m.k]: p } })} />}
@@ -59,7 +61,7 @@ const FilaEvento = ({ v, onClick }) => <button onClick={onClick} style={{ ...fil
 
 /* ---------------- Un modelo, casilla a casilla ---------------- */
 function Modelo({ m, d, anio, tri, T, busy, flash, eventos, onVer, onCerrar, onGuardar }) {
-  const [todas, setTodas] = useState(false), [detalle, setDetalle] = useState(null), [marcar, setMarcar] = useState(false);
+  const [todas, setTodas] = useState(false), [detalle, setDetalle] = useState(null), [marcar, setMarcar] = useState(false), [fich, setFich] = useState(false);
   const [imp, setImp] = useState(plano(m.pagar)), [comp, setComp] = useState(plano(m.compensar || 0)), [dev, setDev] = useState(false), [fecha, setFecha] = useState(hoyISO()), [man, setMan] = useState(plano(T.importe_202));
   const vis = m.casillas.filter(c => todas || (!c.oculta && (c.v || c.total)));
   const val = (c) => (c.unidades ? String(c.v) : eur(c.v));
@@ -89,8 +91,9 @@ function Modelo({ m, d, anio, tri, T, busy, flash, eventos, onVer, onCerrar, onG
             <b style={{ fontSize: 14.5, fontVariantNumeric: "tabular-nums" }}>{val(c)}</b>
             <button onClick={() => copiar(c)} aria-label={`Copiar ${c.t}`} style={{ width: 44, height: 44, display: "grid", placeItems: "center", background: "none", border: "none", color: "var(--muted)", cursor: "pointer" }}><Icon n="copy" s={16} /></button>
           </div>); })}</div>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}><button onClick={() => setTodas(t => !t)} style={C.btnSm}>{todas ? "Ver solo las que tienen importe" : "Ver todas las casillas"}</button><a href="https://sede.agenciatributaria.gob.es/" target="_blank" rel="noopener noreferrer" style={{ ...C.btnSm, textDecoration: "none" }}><Icon n="link" s={15} />Sede de la Agencia Tributaria</a></div>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}><button onClick={() => setTodas(t => !t)} style={C.btnSm}>{todas ? "Ver solo las que tienen importe" : "Ver todas las casillas"}</button><a href="https://sede.agenciatributaria.gob.es/" target="_blank" rel="noopener noreferrer" style={{ ...C.btnSm, textDecoration: "none" }}><Icon n="link" s={15} />Sede de la Agencia Tributaria</a>{["303", "111", "115", "130"].includes(m.k) && <button onClick={() => setFich(true)} style={C.btnSm}><Icon n="download" s={15} />Fichero para Hacienda</button>}</div>
       </>}
+      {fich && <Fichero {...{ m, d, anio, tri, flash }} onCerrar={() => setFich(false)} />}
       {detalle && <Sheet title={detalle.n ? `Casilla ${detalle.n}` : detalle.t} onClose={() => setDetalle(null)}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 10, marginBottom: 8 }}><span>{detalle.t}</span><b>{val(detalle)}</b></div>
         {d.facturas.filter(f => detalle.ids?.includes(f.id)).map(f => <FilaFactura key={f.id} f={f} onClick={() => { setDetalle(null); onCerrar(); onVer(f); }} />)}
