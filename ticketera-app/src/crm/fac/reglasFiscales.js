@@ -9,7 +9,7 @@ const REGLAS = {
 };
 export const reglas = (anio) => REGLAS[anio] || null;
 // Años cuyo diseño de fichero de la AEAT está comprobado. Cada enero hay que revisarlo antes de añadir el año.
-const FICHEROS = new Set([2026]);
+const FICHEROS = new Set([2026, 2027]);
 export const disenoComprobado = (anio) => FICHEROS.has(anio);
 
 // Fin de semana → lunes. Los festivos no se tienen en cuenta.

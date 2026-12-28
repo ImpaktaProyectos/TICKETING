@@ -142,7 +142,7 @@ function Ajustes({ d, busy, onCerrar, onGuardar }) {
     {aut ? <>
       <Field l="Estimación directa"><Seg full size="sm" valor={a.estimacion} onChange={v => set("estimacion", v)} opciones={[{ k: "simplificada", t: "Simplificada" }, { k: "normal", t: "Normal" }]} /><div style={{ ...nota, marginTop: 6 }}>Lo habitual es la simplificada: permite restar un 5 % más de gastos, hasta 2.000 € al año.</div></Field>
       {check("sin_130", "No presento el modelo 130", "Por ejemplo, si al menos el 70 % de tus ingresos lleva retención.")}
-      {check("cifra_menor_250", "Facturo menos de 250.000 € al año", "Desde 2027 se aplica el 19 % en lugar del 20 %. Confírmalo con tu gestoría.")}
+      {check("cifra_menor_250", "Facturo menos de 250.000 € al año", "Desde 2027 se aplica el 19 % en lugar del 20 %. Cuenta la facturación del último año ya declarado; también vale si entonces no había actividad.")}
     </> : <>
       <Field l="Pago a cuenta de Sociedades (modelo 202)"><Seg full size="sm" valor={a.modo_202} onChange={v => set("modo_202", v)} opciones={[{ k: "cuota", t: "Calcular" }, { k: "gestoria", t: "Gestoría" }, { k: "no", t: "No presento" }]} /></Field>
       {a.modo_202 === "cuota" && <Field l="Cuota del último Impuesto sobre Sociedades (€)"><input inputMode="decimal" value={a.base_202} onChange={e => set("base_202", e.target.value)} style={C.input} /><div style={{ ...nota, marginTop: 6 }}>Cuota menos deducciones, bonificaciones y retenciones. Se paga el 18 %.</div></Field>}

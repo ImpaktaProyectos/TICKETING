@@ -125,8 +125,9 @@ Para que aparezca «Conecta con tu Google Drive» (sin esto el botón no sale y 
 4. En Supabase › Edge Functions › Secrets: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` y `DRIVE_CLAVE` (texto aleatorio de 32 caracteres o más; si se cambia, hay que volver a conectar).
 
 Por confirmar con la gestoría:
-- [ ] El 19 % del modelo 130 en 2027 y las fechas del RDL 43/2026 (no se han podido leer en la fuente oficial).
-- [ ] Que el importe del QR y de la huella VERI*FACTU sea base + IVA, sin descontar la retención.
+- [x] Comprobado en el BOE (RDL 43/2026, BOE-A-2026-24701, convalidado el 22/12/2026): 19 % del modelo 130 desde 2027 por debajo de 250.000 €, y VERI*FACTU obligatorio antes del 6 de octubre de 2028.
+- [x] Comprobado en la Agencia Tributaria: el importe del QR y de la huella VERI*FACTU es base + IVA, sin descontar la retención.
+- [ ] Desde 2027 hay un régimen voluntario de IVA con una sola declaración al año para autónomos que facturen hasta 85.000 €, y otra forma de calcular el modelo 130 con cargo automático. TIXFAST no los incluye: quien los elija no debe usar esos dos modelos trimestrales.
 - [ ] El tratamiento de las ventas de los eventos en el 303 (tipos de IVA y trimestre por fecha del evento).
 - [ ] Compras a la UE e inversión del sujeto pasivo (casillas 10-13, 28-29 y 36-37).
 
@@ -136,7 +137,7 @@ Por confirmar con la gestoría:
 - [ ] Importar en la web de Hacienda un fichero de cada modelo (303, 111, 115, 130 y 347) antes de ofrecerlo a clientes: solo están contrastados con los diseños de registro.
 - [ ] Probar extractos reales de varios bancos (Norma 43, Excel y CSV).
 - [ ] Gestoría: revisar las cuentas que se asignan a cada gasto (`fac/contabilidad.js`) y las casillas del 390.
-- [ ] Cada enero: comprobar los diseños de registro del año y añadirlo en `FICHEROS` (`fac/reglasFiscales.js`). Mientras tanto, ese año no genera ficheros. Hoy solo está 2026.
+- [ ] Cada enero: comprobar los diseños de registro del año y añadirlo en `FICHEROS` (`fac/reglasFiscales.js`). Mientras tanto, ese año no genera ficheros. Hoy están 2026 y 2027 (diseños publicados a 28/12/2026).
 
 Más adelante: copia del ZIP de la gestoría en Drive; leer tickets desde una foto (necesita un servicio externo).
 

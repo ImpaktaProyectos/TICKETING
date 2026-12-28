@@ -1,5 +1,5 @@
 // ===================== FICHEROS PARA LA AGENCIA TRIBUTARIA =====================
-// Texto de posiciones fijas según los diseños de registro oficiales (303 v1.01 de 2026, 111 v1.9, 115 v1.3, 130 v1.2 y 347).
+// Texto de posiciones fijas según los diseños de registro oficiales (303 v1.01 de 2026 y v1.00 de 2027, 111 v1.9, 115 v1.3, 130 v1.2 y 347).
 // Regla: si un dato no cabe con certeza en su casilla, no se genera el fichero y se explica por qué.
 import { num } from "./calculo.js";
 import { disenoComprobado } from "./reglasFiscales.js";
@@ -74,16 +74,18 @@ function p303(m, c, { F, iban, nif, anio, per, tri, quien }) {
   A.pon(13, F.k); A.pon(14, nif); A.pon(23, alfa(quien, 80)); A.pon(103, String(anio)); A.pon(107, per);
   // 109-117: foral, devolución mensual, solo régimen general (3), conjunta, criterio de caja (2), prorrata especial (2) y concurso → no
   A.pon(109, "223222222"); A.pon(127, "2"); A.pon(128, tri === 4 ? "2" : "0"); A.pon(129, "0"); A.pon(130, "0");
-  A.ceros(131, 1035);
+  const n27 = anio >= 2027;   // en 2027 cambian de sitio varios datos de la página 3
+  A.ceros(131, n27 ? 1036 : 1035);
   [[226, "00400"], [304, "01000"], [343, "02100"], [484, "00175"], [523, "00050"], [601, "00140"], [640, "00520"]].forEach(([p, s]) => A.pon(p, s));
   const q = (n) => `La casilla ${n} del 303`;
   [["01", 209], ["03", 231], ["04", 287], ["06", 309], ["07", 326], ["09", 348], ["10", 365], ["11", 382], ["12", 399], ["13", 416], ["28", 713], ["29", 730], ["36", 849], ["37", 866]].forEach(([n, p]) => A.eur(p, c(n), q(n)));
   [["14", 433], ["15", 450], ["27", 696], ["45", 1002], ["46", 1019]].forEach(([n, p]) => A.eur(p, c(n), q(n), true));
-  const B = pagina(1017, "<T30303000>", "</T30303000>"); B.ceros(12, 424); B.ceros(441, 457);
+  const B = pagina(1017, "<T30303000>", "</T30303000>"); B.ceros(12, n27 ? 441 : 424);
+  (n27 ? [[443, 526], [542, 558], [561, 611]] : [[441, 457]]).forEach(([a, b]) => B.ceros(a, b));
   B.eur(199, c("46"), q("64"), true); B.pon(216, "10000"); B.eur(221, c("46"), q("66"), true);
   B.eur(255, c("110"), q("110")); B.eur(272, c("78"), q("78")); B.eur(289, c("87"), q("87"));
-  B.eur(340, c("71"), q("69"), true); B.eur(408, c("71"), q("71"), true);
-  if (!m.casillas.some(x => !x.unidades && num(x.v))) B.pon(425, "X");
+  B.eur(340, c("71"), q("69"), true); B.eur(n27 ? 425 : 408, c("71"), q("71"), true);
+  if (!m.casillas.some(x => !x.unidades && num(x.v))) B.pon(n27 ? 442 : 425, "X");
   if (!F.iban) return A.texto() + B.texto();
   const D = pagina(823, "<T303DID00>", "</T303DID00>"); D.pon(23, iban); D.pon(194, F.k === "D" ? "1" : "0");
   return A.texto() + B.texto() + D.texto();
@@ -115,6 +117,7 @@ function p1xx(m, c, { F, iban, nif, anio, per, ape, nom }) {
 // filas: las de anuales.js → { nif, nombre, provincia, clave, isp, total, tris:[4] }
 export function fichero347(filas, { emisor, anio, telefono = "", contacto = "", op = {} }) {
   try {
+    if (!disenoComprobado(anio)) throw new Falta(`El formato de Hacienda para ${anio} todavía no está incorporado`);
     if (!filas.length) throw new Falta("No hay clientes ni proveedores que superen el importe mínimo");
     const mal = filas.find(f => f.faltas?.length); if (mal) throw new Falta(`${mal.nombre}: ${mal.faltas[0].toLowerCase()}`);
     if (!emisor?.nif) throw new Falta("Faltan tus datos fiscales, en Ajustes");

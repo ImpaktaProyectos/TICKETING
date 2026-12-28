@@ -14,7 +14,8 @@ const cual = (ms, k) => ms.find(m => m.k === k), pag = 328;                     
   assert.equal(en(a, 13, 1), "I"); assert.equal(en(a, 23, 80).trim(), "SALA Y COPAS SL"); assert.equal(en(a, 326, 17), "00000000000100000"); assert.equal(en(a, 348, 17), "00000000000021000"); assert.equal(en(a, 309, 17), "00000000000002000"); assert.equal(en(a, 730, 17), "00000000000006300");
   const b = a.slice(1581); assert.equal(en(b, 408, 17), "00000000000016700"); assert.equal(en(b, 216, 5), "10000"); assert.equal(en(b, 425, 1), " ");
   assert.equal(txt(ficheroModelo(m, { emisor: SOC, anio: 2026, tri: 1, op: { forma: "U", iban: "ES91 2100 0418 4502 0005 1332" } })).slice(pag + 2598).slice(22, 46), "ES9121000418450200051332");
-  assert.match(ficheroModelo(m, { emisor: SOC, anio: 2026, tri: 1, op: { forma: "U", iban: "ES91" } }).error, /IBAN/); assert.match(ficheroModelo(m, { emisor: SOC, anio: 2027, tri: 1 }).error, /2027/);
+  assert.match(ficheroModelo(m, { emisor: SOC, anio: 2026, tri: 1, op: { forma: "U", iban: "ES91" } }).error, /IBAN/); assert.match(ficheroModelo(m, { emisor: SOC, anio: 2028, tri: 1 }).error, /2028/);
+  const s7 = txt(ficheroModelo(m, { emisor: SOC, anio: 2027, tri: 1 })), b7 = s7.slice(pag + 1581); assert.ok(s7.startsWith("<T303020271T0000>")); assert.equal(en(b7, 425, 17), "00000000000016700"); assert.equal(en(b7, 408, 17), "0".repeat(17)); assert.equal(en(b7, 442, 1), " "); assert.equal(en(b7, 443, 84), "0".repeat(84));
 }
 { // a compensar, devolución y sin actividad
   const m = cual(M([f("recibida", "2026-11-03", 100)], { tri: 4 }), "303"); assert.deepEqual(formas(m, 4).map(x => x.k), ["C", "D"]); assert.deepEqual(formas(m, 3).map(x => x.k), ["C"]);
