@@ -16,6 +16,7 @@ import Impuestos from "./Impuestos";
 import Presupuestos, { VerPresupuesto } from "./Presupuestos";
 import FormGasto from "./FormGasto";
 import Gestoria from "./Gestoria";
+import Banco from "./Banco";
 import Drive from "./Drive";
 
 export default function Facturacion({ flash }) {
@@ -83,7 +84,7 @@ export default function Facturacion({ flash }) {
     const P = fs.filter(Boolean).map(periodo).find(p => Object.keys(d.trimestres.find(t => t.anio === p.anio && t.tri === p.tri)?.presentados || {}).length);
     return !P || preguntar(`El ${P.tri}T ${P.anio} ya consta como presentado. ¿Continuar y cambiar sus importes?`);
   };
-  const VISTAS = [{ k: "trimestre", t: "Trimestre", i: "chart" }, { k: "ventas", t: "Ventas", i: "file" }, ...(d.hayImpuestos ? [{ k: "presupuestos", t: "Presupuestos", i: "clipboard" }] : []), { k: "gastos", t: "Gastos", i: "receipt" }, ...(d.hayImpuestos ? [{ k: "impuestos", t: "Impuestos", i: "percent" }] : []), { k: "contactos", t: "Contactos", i: "users" }, { k: "ajustes", t: "Ajustes", i: "gear" }].map(v => isMobile ? { k: v.k, t: v.t } : v);
+  const VISTAS = [{ k: "trimestre", t: "Trimestre", i: "chart" }, { k: "ventas", t: "Ventas", i: "file" }, ...(d.hayImpuestos ? [{ k: "presupuestos", t: "Presupuestos", i: "clipboard" }] : []), { k: "gastos", t: "Gastos", i: "receipt" }, ...(d.hayBanco ? [{ k: "banco", t: "Banco", i: "bank" }] : []), ...(d.hayImpuestos ? [{ k: "impuestos", t: "Impuestos", i: "percent" }] : []), { k: "contactos", t: "Contactos", i: "users" }, { k: "ajustes", t: "Ajustes", i: "gear" }].map(v => isMobile ? { k: v.k, t: v.t } : v);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
@@ -111,6 +112,10 @@ export default function Facturacion({ flash }) {
       {vista === "presupuestos" && <Presupuestos d={d} onNuevo={() => nuevoPresupuesto()} onAbrir={setVerPres} />}
       {vista === "ventas" && <Lista d={d} tipo="emitida" isMobile={isMobile} onNueva={() => nuevaFactura()} onAbrir={(f) => f.estado === "borrador" ? setEditor(f) : setVer(f)} />}
       {vista === "gastos" && <Lista d={d} tipo="recibida" isMobile={isMobile} onNueva={() => setGasto(gastoVacio())} onAbrir={(f) => setGasto(f)} />}
+      {vista === "banco" && <Banco d={d} busy={busy} flash={flash} onGasto={setGasto}
+        onImportar={async (xs) => { const r = await run(() => fdb.importarMovimientos(xs), xs.length === 1 ? "1 movimiento importado" : `${xs.length} movimientos importados`); await cargar(); return r; }}
+        onConciliar={async (id, ls, t) => { const r = await run(() => fdb.conciliar(id, ls, t), "Guardado"); await cargar(); return r; }}
+        onBorrar={async (x) => { const r = await run(() => fdb.borrarMovimientos(x), x.id ? "Movimiento borrado" : "Importación quitada"); await cargar(); return r; }} />}
       {vista === "contactos" && <Contactos d={d} isMobile={isMobile} onAbrir={(c) => setContacto(c)} />}
       {vista === "ajustes" && <Drive estado={drive} recargar={cargarDrive} flash={flash} />}
       {vista === "ajustes" && <DatosFiscales E={E} busy={busy} isMobile={isMobile} flash={flash}
@@ -135,7 +140,7 @@ export default function Facturacion({ flash }) {
         onArchivar={async (f) => { if (await run(() => archivarPdf(f), "PDF guardado en el archivo")) { cargar(); sincronizar(); } }}
         onRecordar={(f) => setRecordar(f)}
         onRepetir={d.hayRecurrentes ? (f) => { setVer(null); setRecurrente(nuevaRecurrente(f)); } : null}
-        onPagada={async (f, v) => { if (await run(() => fdb.marcarPagada(f, v), v ? "Marcada como cobrada" : "Marcada como pendiente")) cargar(); }}
+        onPagada={async (f, v) => { if (d.conciliaciones.some(c => c.factura_id === f.id)) { flash("El cobro viene del banco: se cambia en Banco, en su movimiento", "warn"); return; } if (await run(() => fdb.marcarPagada(f, v), v ? "Marcada como cobrada" : "Marcada como pendiente")) cargar(); }}
         onDuplicar={(f) => { setVer(null); nuevaFactura({ contacto_id: f.contacto_id, contacto: f.contacto, lineas: f.lineas.map(l => ({ ...l, id: nuevoId() })), irpf_pct: f.irpf_pct, forma_pago: f.forma_pago, notas: f.notas, plantilla: f.plantilla }); }}
         onRectificar={(f) => { setVer(null); nuevaFactura({ rectificativa: true, rectifica_id: f.id, contacto_id: f.contacto_id, contacto: f.contacto, lineas: f.lineas.map(l => ({ ...l, id: nuevoId(), cantidad: -num(l.cantidad) })), irpf_pct: f.irpf_pct, motivo: "", plantilla: f.plantilla }); }} />}
       {gasto && <FormGasto g={gasto} d={d} busy={busy} onCerrar={() => setGasto(null)}
@@ -144,7 +149,10 @@ export default function Facturacion({ flash }) {
           const antes = d.facturas.find(z => z.id === x.id), rel = (z) => JSON.stringify([z.base, z.cuota_iva, z.iva_deducible, z.irpf_deducible, z.documento, z.regimen, z.modelo_retencion, z.irpf_pct, periodo(z)].map(v => typeof v === "object" ? v : String(v ?? "")));
           if ((!antes || rel(antes) !== rel({ ...antes, ...x, ...calcularGasto(x) })) && !await permitir(x, antes)) return;
           const r = await run(async () => { let g = await fdb.guardarFactura(x); if (archivo) { const ext = (archivo.name.split(".").pop() || "pdf").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5); const path = await fdb.subirArchivo(g, archivo, ext); g = await fdb.guardarFactura({ ...g, archivo_path: path }); } return g; }, x.id ? "Gasto actualizado" : "Gasto añadido");
-          if (r) { setGasto(null); cargar(); sincronizar(); } }}
+          if (!r) return;
+          // Gasto creado desde el banco: se empareja con su movimiento. Si no se puede, el gasto queda guardado igualmente
+          if (x.movimiento && num(r.total) > 0) await run(() => fdb.conciliar(x.movimiento.id, [...x.movimiento.enlaces, { factura: r.id, importe: Math.min(num(r.total), x.movimiento.resto) }], null), "Gasto añadido y emparejado");
+          setGasto(null); cargar(); sincronizar(); }}
         onBorrar={async (x) => { if (!await preguntar("¿Borrar este gasto y su archivo?") || !await permitir(x)) return; if (await run(() => fdb.borrarFactura(x), "Gasto borrado")) { setGasto(null); cargar(); sincronizar(); } }} />}
       {verPres && (() => { const p = d.presupuestos.find(x => x.id === verPres.id) || verPres, copia = { contacto_id: p.contacto_id, contacto: p.contacto, lineas: (p.lineas || []).map(l => ({ ...l, id: nuevoId() })), irpf_pct: p.irpf_pct, forma_pago: p.forma_pago, notas: p.notas, plantilla: p.plantilla }; return <VerPresupuesto p={p} {...{ d, E, busy, flash }} onCerrar={() => setVerPres(null)}
         onEditar={() => { setVerPres(null); setEditor({ ...p, presupuesto: true }); }} onDuplicar={() => { setVerPres(null); nuevoPresupuesto(copia); }}

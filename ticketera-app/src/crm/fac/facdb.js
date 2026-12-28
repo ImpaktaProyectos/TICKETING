@@ -30,17 +30,30 @@ export async function cargar() {
   ]);
   const facturas = fs.sort((a, b) => b.fecha.localeCompare(a.fecha) || (b.numero ?? Infinity) - (a.numero ?? Infinity) || 0);
   // Lo añadido después es opcional: si una tabla aún no existe, el resto del módulo sigue funcionando.
-  const [rs, aj, tr, ev, pr] = await Promise.all([
+  const [rs, aj, tr, ev, pr, mo, co] = await Promise.all([
     supabase.from("ticket_fac_recurrentes").select("*").order("nombre"),
     supabase.from("ticket_fac_ajustes").select("*").maybeSingle(),
     supabase.from("ticket_fac_trimestres").select("*"),
     todas(() => supabase.from("ticket_fac_eventos").select("*").order("evento_id")).catch(() => null),
     todas(() => supabase.from("ticket_fac_presupuestos").select("*").order("id")).catch(() => null),
+    todas(() => supabase.from("ticket_fac_movimientos").select("*").order("id")).catch(() => null),
+    todas(() => supabase.from("ticket_fac_conciliaciones").select("*").order("movimiento_id").order("factura_id")).catch(() => null),
   ]);
   return { emisor: ok(em), contactos, facturas, recurrentes: rs.error ? [] : rs.data || [], hayRecurrentes: !rs.error,
     hayImpuestos: !aj.error && !tr.error && !!ev && !!pr, ajustes: aj.data || {}, trimestres: tr.data || [], decisiones: Object.fromEntries((ev || []).map(x => [x.evento_id, x.datos])),
-    presupuestos: (pr || []).sort((a, b) => b.fecha.localeCompare(a.fecha) || b.numero - a.numero) };
+    presupuestos: (pr || []).sort((a, b) => b.fecha.localeCompare(a.fecha) || b.numero - a.numero),
+    hayBanco: !!mo && !!co, movimientos: (mo || []).sort((a, b) => b.fecha.localeCompare(a.fecha) || String(b.creado_en).localeCompare(String(a.creado_en))), conciliaciones: co || [] };
 }
+
+// ---------- Banco ----------
+// Todos llevan la misma marca de tiempo: así se puede quitar una importación entera
+export async function importarMovimientos(xs) {
+  const creado_en = new Date().toISOString(), owner_id = await uid();
+  const filas = xs.map(x => ({ owner_id, cuenta: x.cuenta, fecha: x.fecha, concepto: x.concepto || "", importe: x.importe, saldo: x.saldo ?? null, huella: x.huella, creado_en }));
+  for (let i = 0; i < filas.length; i += 500) ok(await supabase.from("ticket_fac_movimientos").upsert(filas.slice(i, i + 500), { onConflict: "owner_id,huella", ignoreDuplicates: true }));
+}
+export async function borrarMovimientos(x) { ok(await (x.id ? supabase.from("ticket_fac_movimientos").delete().eq("id", x.id) : supabase.from("ticket_fac_movimientos").delete().eq("creado_en", x.creado_en))); }
+export async function conciliar(id, lineas, tipo) { ok(await supabase.rpc("fac_conciliar", { p_movimiento: id, p_lineas: lineas || [], p_tipo: tipo || null })); }
 
 // ---------- Impuestos ----------
 export async function guardarAjustes(x) {

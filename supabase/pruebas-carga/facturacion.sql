@@ -68,3 +68,38 @@ begin
   assert not exists (select 1 from public.fac_ventas_eventos('2027-01-01', '2027-12-31')), 'otra cuenta no ve nada';
 end $$;
 select 'VENTAS DE EVENTOS: correcto';
+-- ---------- Banco ----------
+do $$
+declare o uuid := gen_random_uuid(); otro uuid := gen_random_uuid(); v uuid; w uuid; g uuid; a uuid; ab uuid; m1 uuid; m2 uuid; m3 uuid; bo uuid;
+begin
+  insert into auth.users (id) values (o), (otro);
+  perform set_config('request.jwt.claim.sub', o::text, true); perform set_config('tixfast.fac_emitiendo', 'si', true);
+  insert into public.ticket_fac_facturas (owner_id, tipo, estado, fecha, total, codigo, serie, numero, huella) values (o, 'emitida', 'emitida', '2027-01-10', 1000, 'F1', 'F', 1, 'h') returning id into v;
+  insert into public.ticket_fac_facturas (owner_id, tipo, estado, fecha, total, codigo, serie, numero, huella) values (o, 'emitida', 'emitida', '2027-01-11', -100, 'R1', 'F', 2, 'h') returning id into ab;
+  insert into public.ticket_fac_facturas (owner_id, tipo, estado, fecha, total, pagada_en) values (o, 'recibida', 'pagada', '2027-01-12', 200, '2027-01-13') returning id into g;
+  insert into public.ticket_fac_facturas (owner_id, tipo, estado, fecha, total) values (o, 'emitida', 'borrador', '2027-01-12', 50) returning id into bo;
+  insert into public.ticket_fac_movimientos (owner_id, cuenta, fecha, importe, huella) values (o, 'c', '2027-02-01', 600, 'huella-1') returning id into m1;
+  insert into public.ticket_fac_movimientos (owner_id, cuenta, fecha, importe, huella) values (o, 'c', '2027-02-05', 400, 'huella-2') returning id into m2;
+  insert into public.ticket_fac_movimientos (owner_id, cuenta, fecha, importe, huella) values (o, 'c', '2027-02-06', -200, 'huella-3') returning id into m3;
+  begin insert into public.ticket_fac_movimientos (owner_id, cuenta, fecha, importe, huella) values (o, 'c', '2027-02-01', 600, 'huella-1'); assert false, 'repetido'; exception when unique_violation then null; end;
+  perform public.fac_conciliar(m1, jsonb_build_array(jsonb_build_object('factura', v, 'importe', 600)));
+  assert (select estado from public.ticket_fac_facturas where id = v) = 'emitida', 'cobro parcial';
+  begin perform public.fac_conciliar(m2, jsonb_build_array(jsonb_build_object('factura', v, 'importe', 400.01))); assert false, 'se pasa'; exception when raise_exception then null; end;
+  perform public.fac_conciliar(m2, jsonb_build_array(jsonb_build_object('factura', v, 'importe', 400)));
+  assert (select (estado, pagada_en) = ('pagada', '2027-02-05'::date) from public.ticket_fac_facturas where id = v), 'cobrada con la fecha del banco';
+  perform public.fac_conciliar(m2); assert (select estado = 'emitida' and pagada_en is null from public.ticket_fac_facturas where id = v), 'deshacer';
+  perform public.fac_conciliar(m1, jsonb_build_array(jsonb_build_object('factura', v, 'importe', 700), jsonb_build_object('factura', ab, 'importe', 100)));
+  assert (select estado from public.ticket_fac_facturas where id = ab) = 'pagada', 'abono descontado del cobro';
+  begin perform public.fac_conciliar(m2, jsonb_build_array(jsonb_build_object('factura', g, 'importe', 200))); assert false, 'cobro con gasto'; exception when raise_exception then null; end;
+  begin perform public.fac_conciliar(m2, jsonb_build_array(jsonb_build_object('factura', bo, 'importe', 50))); assert false, 'borrador'; exception when raise_exception then null; end;
+  perform public.fac_conciliar(m3, jsonb_build_array(jsonb_build_object('factura', g, 'importe', 200)));
+  assert (select pagada_en from public.ticket_fac_facturas where id = g) = '2027-02-06', 'manda la fecha del banco';
+  delete from public.ticket_fac_movimientos where id = m3;
+  assert (select (estado, pagada_en) = ('pagada', '2027-01-13'::date) from public.ticket_fac_facturas where id = g), 'al borrar el movimiento recupera la fecha apuntada a mano';
+  perform public.fac_conciliar(m2, '[]', 'comision'); assert (select tipo from public.ticket_fac_movimientos where id = m2) = 'comision', 'tipo';
+  perform set_config('request.jwt.claim.sub', otro::text, true);
+  begin perform public.fac_conciliar(m2); assert false, 'movimiento ajeno'; exception when no_data_found then null; end;
+  assert not has_table_privilege('authenticated', 'public.ticket_fac_conciliaciones', 'insert') and not has_table_privilege('authenticated', 'public.ticket_fac_movimientos', 'update'), 'solo por fac_conciliar';
+  perform set_config('tixfast.fac_emitiendo', '', true);
+end $$;
+select 'BANCO: correcto';
