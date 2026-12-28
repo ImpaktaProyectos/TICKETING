@@ -3,7 +3,8 @@
 Estado: pendiente de aprobación.
 
 ## Para qué
-Facturación debe acabar sustituyendo a Holded dentro de TIXFAST. Esta primera fase responde a tres preguntas:
+Facturación debe acabar siendo un programa de gestión completo dentro de TIXFAST. Holded es solo la referencia de lo que se
+espera; no hay que conectarse a él ni traer sus datos. Esta primera fase responde a tres preguntas:
 **cuánto llevamos facturado y gastado, cuánto habrá que pagar este trimestre y si está todo listo para la gestoría.**
 
 La plataforma ya tiene facturas emitidas con numeración bloqueada, gastos con archivo, contactos, facturas que se repiten,
@@ -12,7 +13,7 @@ resumen de IVA y ZIP trimestral. Se amplía ese módulo; no se crea otro.
 | Fase | Contenido |
 |---|---|
 | **1 (este documento)** | Trimestre, gastos, Google Drive, revisión y paquete para la gestoría |
-| 2 | Factura exprés, presupuestos y proformas, envío por correo, importación desde Holded |
+| 2 | Factura exprés, presupuestos y proformas, envío por correo |
 | 3 | Envío a la AEAT (VERI*FACTU) con certificado |
 | 4 | Tesorería y banco |
 | 5 | Contabilidad |
@@ -39,9 +40,9 @@ resumen de IVA y ZIP trimestral. Se amplía ese módulo; no se crea otro.
 
 ## Enfoques considerados
 **Alcance global**
-- **A. Por fases, empezando por impuestos y gastos (elegido por el usuario).** Se usa desde el primer día; durante un tiempo convive con Holded.
+- **A. Por fases, empezando por impuestos y gastos (elegido por el usuario).** Cada parte se usa en cuanto está terminada.
 - B. Todo de una vez: un solo cambio, pero mucho más tarde y con los errores juntos.
-- C. Conectar con Holded: rápido, pero mantiene la suscripción que se quiere sustituir.
+- C. Conectar con un programa externo: rápido, pero no sería una herramienta propia.
 
 **Qué suma el trimestre**
 - A. Facturas más ventas y gastos de los eventos: más completo, con riesgo de duplicar.
@@ -114,7 +115,7 @@ y se puede cambiar. Las retenciones de nóminas se escriben a mano en cada trime
 abril, octubre y diciembre. Si cae en fin de semana, pasa al lunes; los festivos no se calculan.
 
 **Otros importes del trimestre** (opcional, a cero): ingresos, gastos, IVA, retenciones y pagos que no están en TIXFAST. Sirve
-para empezar con el IVA a compensar que venga de Holded o a mitad de año. Se muestran siempre como línea aparte.
+para empezar con un IVA a compensar de trimestres anteriores o a mitad de año. Se muestran siempre como línea aparte.
 
 **«Marcar como presentado»**: guarda el importe real de cada modelo y una copia del cálculo. Esos importes reales son los que
 usan los trimestres siguientes. Después, añadir, cambiar o borrar una factura de ese trimestre pide confirmación, y la
