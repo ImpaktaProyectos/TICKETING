@@ -32,7 +32,8 @@ import { nextFolios, prefijoDePunto, peekFolio, getDeviceTag, resetFolios, seedF
 import QrCodigo from "./qr/QrCodigo";
 import { crearToken } from "./qr/token";
 import InformeQR from "./qr/InformeQR";
-import { esMultipuesto, MODALIDADES } from "./multipuesto/modelo";
+import { esMultipuesto, estadoPuesto, MODALIDADES } from "./multipuesto/modelo";
+import { usePuestos } from "./multipuesto/usePuestos";
 import { Icono as IcoUI, enTexto as ikUI } from "./iconos";
 const Puestos = React.lazy(() => import("./multipuesto/Puestos").then(m => ({ default: m.Puestos })));
 const InformePuestos = React.lazy(() => import("./multipuesto/InformePuestos"));
@@ -79,7 +80,7 @@ const fechaHora = (v) => { if (!v) return ""; const d = new Date(v); if (isNaN(d
 // Movimientos de caja: "gasto" = dinero que sale del cajón · "entrada" = cambio que se añade
 const isEntrada = (g) => g && g.tipo === "entrada";
 const sumMov = (arr, tipo) => round2((arr || []).filter(g => !g.voided && (tipo === "entrada" ? isEntrada(g) : !isEntrada(g))).reduce((t, g) => t + g.importe, 0));
-const APP_VERSION = "2026.12.29d";   // súbela al publicar cambios para verificar la actualización
+const APP_VERSION = "2026.12.29g";   // súbela al publicar cambios para verificar la actualización
 globalThis.TIXFAST_VERSION = APP_VERSION;
 // App instalada en iPhone: medidas junto a la versión, para ver en una captura si iOS da la pantalla entera
 // (alto real / alto que da iOS / margen de arriba-abajo)
@@ -2976,8 +2977,12 @@ function EventConfig({ sec, setSec, onIr, state, ev, punto, evSales, role, onRes
   const activas = ev.puntos.filter(p => !p.archivado);
   const vacias = activas.filter(p => !p.products.length);
   const sinNada = vacias.length === activas.length;
+  const mp = esMultipuesto(ev), puestosEv = usePuestos(mp ? ev.id : null, sec);
+  const sinListo = mp && !ev.closed && puestosEv ? puestosEv.find(p => ["productos", "movil"].includes(estadoPuesto(p).falta)) : null;
+  const textoPuestos = !puestosEv ? "Quién entrega cada producto" : !puestosEv.length ? "Ninguno todavía" : `${puestosEv.length} ${puestosEv.length === 1 ? "puesto" : "puestos"}`;
   const pasos = [
     !activas.length ? ["productos", "Crear una barra"] : sinNada ? ["productos", "Añadir productos"] : vacias.length ? ["productos", `Añadir productos a ${vacias[0].name}`, vacias[0].id] : null,
+    mp && !ev.closed && !sinNada && puestosEv && !puestosEv.length ? ["puestos", "Añadir los puestos"] : sinListo ? ["puestos", `Terminar de preparar ${sinListo.nombre}`] : null,
     ev.qrActivo && !ev.endsAt && ["datos", "Poner la hora a la que termina"],
     pinsDeFabrica(ev) && ["pin", "Cambiar el PIN de fábrica"],
   ].filter(Boolean);
@@ -3005,6 +3010,7 @@ function EventConfig({ sec, setSec, onIr, state, ev, punto, evSales, role, onRes
       <Grupo titulo="Qué se vende">
         {fila("productos", "store", "Barras y productos", `${plural(activas.length, "barra", "barras")}, ${nProd ? plural(nProd, "producto", "productos") : "sin productos"}`)}
         {fila("bonos", "gift", "Bonos y ofertas", nBonos ? plural(nBonos, "bono", "bonos") : "Ninguno")}
+        {mp && fila("puestos", "users", "Puestos", textoPuestos)}
       </Grupo>
       <Grupo titulo="Cómo se cobra">
         {fila("cobro", "cash", "Cobro y cambio", ev.advanced ? "Pregunta efectivo o tarjeta" : "Cobro directo")}
@@ -3012,7 +3018,7 @@ function EventConfig({ sec, setSec, onIr, state, ev, punto, evSales, role, onRes
       </Grupo>
       <Grupo titulo="El evento">
         {fila("datos", "calendar", "Datos del evento", ev.venue ? `Nombre, horario y recinto` : "Nombre y horario")}
-        {fila("tipo", "users", "Tipo de evento", esMultipuesto(ev) ? "Multipuesto" : "Estándar")}
+        {fila("tipo", "list", "Tipo de evento", esMultipuesto(ev) ? "Multipuesto" : "Estándar")}
         {fila("pin", "lock", "PIN de administrador", pin.protegido ? "Protegido" : pin.fabrica ? "Sigue siendo el de fábrica" : "Sin proteger", pin.protegido ? undefined : "ambar")}
       </Grupo>
       {isAdmin && <Grupo titulo="Al terminar">
@@ -3141,23 +3147,18 @@ function EventConfig({ sec, setSec, onIr, state, ev, punto, evSales, role, onRes
           <Field label="Recinto"><input style={S.input} value={ev.venue} onChange={e => dispatch({ type: "UPDATE_EVENT", id: ev.id, patch: { venue: e.target.value } })} /></Field>
     </div>],
 
-    tipo: ["Tipo de evento", "Se elige antes de la primera venta.", () => <>
-          <div style={{ display: "grid", gap: 8 }}>
-            {Object.entries(MODALIDADES).map(([k, m]) => { const on = (esMultipuesto(ev) ? "multipuesto" : "estandar") === k; const fijo = evSales.some(x => !x.voided); return (
-              <button key={k} type="button" role="radio" aria-checked={on} disabled={fijo && !on} onClick={async () => {
-                if (on) return;
-                if (k === "multipuesto" && !await confirmar("¿Pasar a Multipuesto? Tus cajas venderán tickets con QR y los puestos que añadas los canjearán con su móvil.")) return;
-                dispatch({ type: "UPDATE_EVENT", id: ev.id, patch: k === "multipuesto" ? { qrActivo: true, style: { ...(ev.style || {}), modalidad: "multipuesto", qrDesde: ev.style?.qrDesde || Date.now() } } : { style: { ...(ev.style || {}), modalidad: "estandar" } } });
-                flash(k === "multipuesto" ? "Evento Multipuesto: añade los puestos aquí abajo" : "Evento estándar");
-              }} style={{ textAlign: "left", padding: "12px 14px", minHeight: 52, borderRadius: 12, border: `1px solid ${on ? "var(--accent)" : "var(--line)"}`, background: on ? "color-mix(in srgb, var(--accent) 10%, transparent)" : "var(--surface2)", color: "var(--text)", cursor: fijo && !on ? "not-allowed" : "pointer", opacity: fijo && !on ? .5 : 1, font: "inherit" }}>
-                <b>{m.t}</b><span style={{ display: "block", fontSize: 12.5, color: "var(--muted)", marginTop: 2 }}>{m.d}</span></button>); })}
-          </div>
-          {evSales.some(x => !x.voided) && <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 8 }}>La modalidad ya no se puede cambiar: el evento tiene ventas.</div>}
-      {esMultipuesto(ev) && <div style={{ marginTop: 22 }}>
-        <h3 style={S.h3}>Puestos (food trucks, casetas…)</h3>
-        <React.Suspense fallback={<div style={{ color: "var(--muted)" }}>Cargando…</div>}><Puestos ev={ev} flash={flash} /></React.Suspense>
-      </div>}
-    </>],
+    ...(mp ? { puestos: ["Puestos", "Quién entrega cada producto y con qué comisión.", () => <React.Suspense fallback={<div style={{ color: "var(--muted)" }}>Cargando…</div>}><Puestos ev={ev} flash={flash} onProductos={() => setSec("productos")} /></React.Suspense>] } : {}),
+
+    tipo: ["Tipo de evento", "Se elige antes de la primera venta.", () => { const act = mp ? "multipuesto" : "estandar"; return <>
+      {evSales.some(x => !x.voided) ? <Grupo pie="Ya no se puede cambiar: el evento tiene ventas."><Fila t={MODALIDADES[act].t} sub={MODALIDADES[act].d} /></Grupo>
+        : <Respuestas label="Tipo de evento" valor={act} items={Object.entries(MODALIDADES).map(([k, m]) => ({ k, t: m.t, sub: m.d }))} onElegir={async (k) => {
+          if (k === act) return;
+          if (k === "multipuesto" && !await confirmar("¿Pasar a Multipuesto? Las cajas venderán tickets con QR y los puestos que añadas los canjearán con su móvil.")) return;
+          dispatch({ type: "UPDATE_EVENT", id: ev.id, patch: k === "multipuesto" ? { qrActivo: true, style: { ...(ev.style || {}), modalidad: "multipuesto", qrDesde: ev.style?.qrDesde || Date.now() } } : { style: { ...(ev.style || {}), modalidad: "estandar" } } });
+          flash(k === "multipuesto" ? "Evento Multipuesto. Ahora, añade los puestos." : "Evento estándar");
+        }} />}
+      {mp && <Grupo><Fila ico={<Ic n="users" s={18} />} t="Puestos" sub={textoPuestos} onClick={() => setSec("puestos")} /></Grupo>}
+    </>; }],
 
     pin: ["PIN de administrador", "Protege los precios, los informes y el CRM.", () => <div style={S.panel}><AccesoSeguro ev={ev} dispatch={dispatch} flash={flash} /></div>],
 
@@ -3883,8 +3884,9 @@ function Informes({ tab, setTab, onIr, onCopias, res, ev, evSales, evGastos = []
         </Plegable>}
         {(res?.reservados || []).length > 0 && <Plegable ico={<Ic n="vip" s={18} />} t="Reservados" sub={`${res.reservados.length} en total`}><InformeReservados plano ev={ev} res={res} sales={evSales} isMobile={isMobile} /></Plegable>}
       </Grupo>
-      {esMultipuesto(ev) && <React.Suspense fallback={null}><InformePuestos ev={ev} evSales={evSales} /></React.Suspense>}
     </>,
+
+    ...(esMultipuesto(ev) ? { puestos: () => <React.Suspense fallback={<div style={{ color: "var(--muted)" }}>Cargando…</div>}><InformePuestos ev={ev} evSales={evSales} onPuestos={() => onIr("config", "puestos")} /></React.Suspense> } : {}),
 
     tickets: () => <div style={dosCol}>
       <div>
@@ -3909,7 +3911,7 @@ function Informes({ tab, setTab, onIr, onCopias, res, ev, evSales, evGastos = []
     <>
     <div ref={raiz}>
       <Titulo t="Informes" />
-      <Pestanas label="Apartados de Informes" valor={tab} onCambio={cambiar} items={[["resumen", "Resumen"], ["cajas", "Cajas"], ["ventas", "Ventas"], ["tickets", "Tickets"]]} />
+      <Pestanas label="Apartados de Informes" valor={tab} onCambio={cambiar} items={[["resumen", "Resumen"], ["cajas", "Cajas"], ...(esMultipuesto(ev) ? [["puestos", "Puestos"]] : []), ["ventas", "Ventas"], ["tickets", "Tickets"]]} />
       {avisoCopias}
       <div key={tab} className="tx-vista">{(TABS[tab] || TABS.resumen)()}</div>
     </div>

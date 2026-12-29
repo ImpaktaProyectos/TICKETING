@@ -1,7 +1,7 @@
 // Pruebas de las reglas de Multipuesto: node src/multipuesto/multipuesto.test.mjs
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { esMultipuesto, claveConsumicion, comision, comisionDe, consumicionesDelEvento, vendidasPorConsumicion, validarPuesto, liquidacionPorPuesto, csv, textoComision } from "./modelo.js";
+import { esMultipuesto, claveConsumicion, comision, comisionDe, consumicionesDelEvento, vendidasPorConsumicion, validarPuesto, liquidacionPorPuesto, csv, textoComision, estadoPuesto, repartoEjemplo } from "./modelo.js";
 
 let n = 0; const t = (nombre, f) => { f(); n++; console.log("✓ " + nombre); };
 const EV = { style: { modalidad: "multipuesto" }, puntos: [
@@ -55,6 +55,20 @@ t("ficha del puesto: valida y deja lista para guardar", () => {
   assert.ok(validarPuesto({ nombre: "", comision_valor: 0, productos: [{ consumicion: "x" }] }).errores.length);
   assert.ok(validarPuesto({ nombre: "A", comision_tipo: "pct", comision_valor: 120, productos: [{ consumicion: "x" }] }).errores.length);
   assert.ok(validarPuesto({ nombre: "A", comision_valor: 10, productos: [] }).errores.some(e => /al menos un producto/.test(e)));
+});
+t("estado del puesto: dice lo siguiente que falta", () => {
+  const p = { activo: true, productos: [{ consumicion: "x" }], sesiones: 2, tiene_pin: true };
+  assert.equal(estadoPuesto(p).t, "Listo, 2 móviles");
+  assert.equal(estadoPuesto({ ...p, sesiones: 0 }).falta, "movil");
+  assert.equal(estadoPuesto({ ...p, tiene_pin: false }).falta, "pin");
+  assert.equal(estadoPuesto({ ...p, productos: [], sesiones: 0 }).falta, "productos");
+  assert.equal(estadoPuesto({ ...p, activo: false, productos: [] }).t, "Desactivado");
+});
+t("ejemplo de reparto: las mismas cuentas que la liquidación", () => {
+  assert.deepEqual(repartoEjemplo(10, "pct", "15"), { precio: 10, organizacion: 1.5, puesto: 8.5 });
+  assert.deepEqual(repartoEjemplo(2, "fijo", "3"), { precio: 2, organizacion: 2, puesto: 0 });
+  assert.equal(repartoEjemplo(10, "pct", "120"), null);
+  assert.equal(repartoEjemplo(null, "pct", "10"), null);
 });
 t("liquidación por puesto: suma unidades, valor, comisión y lo que se le paga", () => {
   const l = liquidacionPorPuesto([
