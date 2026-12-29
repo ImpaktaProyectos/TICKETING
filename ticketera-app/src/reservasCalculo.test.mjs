@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { totalReserva, gastosGestion, importes, packsDeMesa, telefonoValido, emailValido } from "./reservasCalculo.js";
 import { normalizar, crear, mover, redimensionar, girar, sinColocar, colocarReservados, plantilla, enlazar, ajustar, TIPOS, paraGuardar, mesasQueFaltan } from "./plano/modelo.js";
+import { nombresLibres, limpiarTarifa, resumenReservados } from "./reservadosAjustes.js";
 
 let n = 0; const t = (nombre, f) => { f(); n++; console.log("✓ " + nombre); };
 const PACK = { id: "t1", nombre: "Pack Cabina", precio: 250, botellas: 2, tamano: "grande" };
@@ -83,5 +84,21 @@ t("Mis planos: se guarda sin enlaces y al cargarlo en otro club se crean solo la
   const listo = colocarReservados(enlazar(g, todos), todos);
   assert.deepEqual(listo.elementos.filter(e => e.tipo === "mesa").map(e => e.reservadoId).sort(), ["b1", "b2"]);
   assert.equal(listo.elementos.length, 3);
+});
+t("plano: las mesas nuevas van a la zona VIP y nunca encima de la pista", () => {
+  const res = Array.from({ length: 12 }, (_, i) => ({ id: "m" + i, nombre: "R" + i, tamano: i % 3 ? "pequeno" : "grande" }));
+  const p = colocarReservados(plantilla("sala"), res), pista = p.elementos.find(e => e.tipo === "pista"), ms = p.elementos.filter(e => e.tipo === "mesa");
+  const pisa = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  assert.equal(ms.length, 12); assert.ok(ms.every(m => !pisa(m, pista)));
+  assert.ok(ms.every((m, i) => ms.every((o, j) => i === j || !pisa(m, o))));
+  assert.ok(ms[0].x >= 17);
+});
+t("configuración: nombres sin repetir, tarifas limpias y lo que falta", () => {
+  assert.deepEqual(nombresLibres([{ nombre: "R1" }, { nombre: "r7" }, { nombre: "Palco" }], 2), ["R8", "R9"]);
+  assert.deepEqual(limpiarTarifa({ nombre: " ", tamano: "grande", botellas: "2", precio: "220,5" }, "tarifas"), { nombre: "MESA GRANDE 2 BOT.", tamano: "grande", botellas: 2, precio: 220.5 });
+  const vacio = { tarifas: [], extras: [], puntos: [], promotores: [], socios: [], plano: null };
+  assert.equal(resumenReservados(vacio, [], []).faltan, 3);
+  const r = resumenReservados({ ...vacio, tarifas: [{ precio: 100 }], puntos: ["p"] }, [{ id: "a", tamano: "grande" }], [{ id: "p", name: "Barra VIP" }]);
+  assert.equal(r.faltan, 0); assert.equal(r.cobro.t, "Barra VIP"); assert.equal(r.mesas.t, "1 mesa · 1 grande");
 });
 console.log(`\n${n} pruebas de reservas online y plano correctas`);

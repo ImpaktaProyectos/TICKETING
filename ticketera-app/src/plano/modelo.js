@@ -111,25 +111,25 @@ export function sinColocar(plano, reservados) {
   return (reservados || []).filter(r => !puestos.has(r.id));
 }
 
-// Coloca en fila los reservados que falten (de izquierda a derecha, de arriba abajo, sin pisar nada)
+// Coloca los reservados que falten: primero dentro de la zona VIP y, si no caben, en el resto de la sala.
+// Sin pisar nada; la pista y las demás zonas quedan libres salvo que no haya otro sitio.
 export function colocarReservados(plano, reservados) {
-  const p = normalizar(plano);
-  const faltan = sinColocar(p, reservados);
-  const sep = 0.6;
-  let x = 1, y = 1;
-  const out = [...p.elementos];
-  const choca = (a) => out.some(b => b.tipo !== "carpa" && b.tipo !== "zona" && b.tipo !== "pista" && a.x < b.x + b.w + 0.1 && a.x + a.w + 0.1 > b.x && a.y < b.y + b.h + 0.1 && a.y + a.h + 0.1 > b.y);
-  for (const r of faltan) {
-    const grande = r.tamano === "grande";
-    const w = grande ? 2.6 : 1.8, h = grande ? 2 : 1.8;
-    let el, intentos = 0;
-    do {
-      if (x + w > p.ancho - 0.5) { x = 1; y = r2(y + 2.6); }
-      if (y + h > p.largo - 0.5) { y = 1; x = 1; break; }
-      el = { id: nuevoId(), tipo: "mesa", w, h, x: ajustar(x), y: ajustar(y), rot: 0, forma: grande ? "sofa" : "redonda", reservadoId: r.id };
-      x = r2(x + w + sep);
-    } while (choca(el) && ++intentos < 200);
-    out.push(el);
+  const p = normalizar(plano), out = [...p.elementos], AIRE = 0.6;
+  const hueco = (e) => { const a = (e.rot || 0) * Math.PI / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)), w = e.w * c + e.h * s, h = e.w * s + e.h * c; return { x: e.x + (e.w - w) / 2, y: e.y + (e.h - h) / 2, w, h, tipo: e.tipo }; };
+  const choca = (a, evitar) => out.some(e => { if (e.tipo === "carpa" || e.tipo === "texto" || (!evitar && (e.tipo === "pista" || e.tipo === "zona"))) return false; const b = hueco(e), m = e.tipo === "mesa" ? AIRE - 0.05 : 0.1; return a.x < b.x + b.w + m && a.x + a.w + m > b.x && a.y < b.y + b.h + m && a.y + a.h + m > b.y; });
+  const buscar = (caja, w, h, evitar) => {
+    const paso = Math.max(0.25, ajustar(Math.max(caja.w, caja.h) / 120));
+    for (let y = ajustar(caja.y); y + h <= caja.y + caja.h + 0.01; y = r2(y + paso)) for (let x = ajustar(caja.x); x + w <= caja.x + caja.w + 0.01; x = r2(x + paso)) if (!choca({ x, y, w, h }, evitar)) return { x, y };
+    return null;
+  };
+  const vip = p.elementos.filter(e => e.tipo === "zona" && /vip|reserv|palco/i.test(e.texto || "")).map(e => { const b = hueco(e); return { x: b.x + 0.25, y: b.y + 0.5, w: b.w - 0.5, h: b.h - 0.75 }; });
+  const sala = { x: 1, y: 1, w: p.ancho - 1.5, h: p.largo - 1.5 };
+  for (const r of sinColocar(p, reservados)) {
+    const grande = r.tamano === "grande", w = grande ? 2.6 : 1.8, h = grande ? 2 : 1.8;
+    let sitio = null;
+    for (const z of vip) if ((sitio = buscar(z, w, h, false))) break;
+    sitio = sitio || buscar(sala, w, h, true) || buscar(sala, w, h, false) || { x: 1, y: 1 };
+    out.push({ id: nuevoId(), tipo: "mesa", w, h, ...sitio, rot: 0, forma: grande ? "sofa" : "redonda", reservadoId: r.id });
   }
   return { ...p, elementos: out };
 }

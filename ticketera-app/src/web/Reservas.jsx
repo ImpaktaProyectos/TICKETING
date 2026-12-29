@@ -8,7 +8,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icono } from "../iconos";
 import { supabase } from "../supabase";
-import { Plano } from "../plano/Plano";
+import { Visor } from "../plano/Visor";
 import { enlazar } from "../plano/modelo";
 import { importes, packsDeMesa, telefonoValido, emailValido } from "../reservasCalculo";
 import { Mensaje, eur, fecha, LETRA } from "./comun";
@@ -146,7 +146,7 @@ function Reservar({ token, cancelada, slug = "", color, embebido = false }) {
             </div>}
           </div>
           {plano ? <>
-            <Plano plano={plano} mesas={infoMesas} modo="publico" vista={vista} tema={temaPlano} seleccion={plano.elementos.find(e => e.reservadoId === sel)?.id} altura="min(64dvh, 620px)" alTocar={(e) => { const m = mesas.find(x => x.id === e.reservadoId); if (m?.libre) elegir(m.id); }} />
+            <Visor plano={plano} mesas={infoMesas} modo="publico" vista={vista} tema={temaPlano} seleccion={plano.elementos.find(e => e.reservadoId === sel)?.id} altura="min(56dvh, 620px)" alTocar={(e) => { const m = mesas.find(x => x.id === e.reservadoId); if (m?.libre) elegir(m.id); }} />
             <div style={{ display: "flex", gap: 14, flexWrap: "wrap", fontSize: 13, color: "var(--muted)", fontWeight: 700, marginTop: 10 }}>
               <span style={{ display: "inline-flex", gap: 6, alignItems: "center" }}><i style={{ width: 12, height: 12, borderRadius: 4, background: "rgba(34,211,166,.35)", border: "2px solid #22d3a6" }} />Disponible</span>
               <span style={{ display: "inline-flex", gap: 6, alignItems: "center" }}><i style={{ width: 12, height: 12, borderRadius: 4, background: "repeating-linear-gradient(45deg,#4a4f5c 0 3px,transparent 3px 6px)", border: "2px solid #4a4f5c" }} />Reservada</span>

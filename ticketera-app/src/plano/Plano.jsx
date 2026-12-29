@@ -3,7 +3,7 @@
 //   modo "ver"     → equipo: mesas con su estado y cliente; tocar una mesa abre su ficha
 //   modo "editar"  → diseñador: arrastrar, girar y cambiar tamaño (lo controla EditorPlano)
 //   modo "publico" → página de reservas: solo «Disponible» / «Reservada», sin datos de nadie
-// Vista "2d" (plano) o "3d" (perspectiva con volumen).
+// El 3D está en Plano3D.jsx; Visor.jsx elige uno u otro.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { TIPOS, capa, normalizar, COLOR_ESTADO } from "./modelo";
 import { RUTAS } from "../iconos";
@@ -12,12 +12,10 @@ import { RUTAS } from "../iconos";
 const IcoPlano = ({ n, x, y, s, color }) => RUTAS[n] ? <svg x={x - s / 2} y={y - s / 2} width={s} height={s} viewBox="0 0 24 24" overflow="visible" pointerEvents="none"><path d={RUTAS[n]} fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></svg> : null;
 
 const MARGEN = 1.4;   // metros alrededor de la sala para las cotas
-const TEMA_APP = { suelo: "#14161d", fondo: "#0b0c10", pared: "#5b6274", linea: "rgba(255,255,255,.06)", texto: "#eceef5", muted: "#838aa0", acento: "#ff5a3c", libre: "#22d3a6", ocupada: "#5b6274" };
-const ALTO_MESA = 0.75;
-const altoDe = (e) => (e.tipo === "mesa" ? ALTO_MESA : TIPOS[e.tipo]?.alto || 0);
+export const TEMA_APP = { suelo: "#14161d", fondo: "#0b0c10", pared: "#5b6274", linea: "rgba(255,255,255,.06)", texto: "#eceef5", muted: "#838aa0", acento: "#ff5a3c", libre: "#22d3a6", ocupada: "#5b6274" };
 const corto = (s, n) => (s && s.length > n ? s.slice(0, n - 1) + "…" : s || "");
 
-export function Plano({ plano: p0, mesas = {}, modo = "ver", vista = "2d", tema: tema0, seleccion = null, alTocar, editor = null, altura = null, zoomInicial = null }) {
+export function Plano({ plano: p0, mesas = {}, modo = "ver", tema: tema0, seleccion = null, alTocar, editor = null, altura = null, zoomInicial = null }) {
   const plano = useMemo(() => normalizar(p0), [p0]);
   const tema = { ...TEMA_APP, ...(tema0 || {}) };
   const caja = useRef(null), svgRef = useRef(null);
@@ -30,7 +28,6 @@ export function Plano({ plano: p0, mesas = {}, modo = "ver", vista = "2d", tema:
   }, []);
   const W = plano.ancho + MARGEN * 2, H = plano.largo + MARGEN * 2;
   const escala = (anchoCaja / W) * zoom;   // píxeles por metro
-  const tresD = vista === "3d";
   const elementos = useMemo(() => [...plano.elementos].sort((a, b) => capa(a.tipo) - capa(b.tipo)), [plano.elementos]);
 
   // ---------- Editor: arrastrar, girar, cambiar tamaño ----------
@@ -75,11 +72,10 @@ export function Plano({ plano: p0, mesas = {}, modo = "ver", vista = "2d", tema:
   return (
     <div style={{ position: "relative", width: "100%", height: modo === "editar" ? altura || "auto" : undefined, borderRadius: 16, background: tema.fondo, overflow: "hidden" }}>
     <div ref={caja} style={{ width: "100%", height: modo === "editar" ? "100%" : undefined, maxHeight: modo === "editar" ? undefined : altura || undefined, overflow: "auto", WebkitOverflowScrolling: "touch", overscrollBehavior: "contain", touchAction: "pan-x pan-y" }}>
-      <div style={{ perspective: tresD ? 1400 : undefined, padding: tresD ? `${Math.round(H * escala * 0.02)}px 0 ${Math.round(H * escala * 0.06) + 44}px` : "0 0 52px" }}>
+      <div style={{ padding: "0 0 52px" }}>
         <svg ref={svgRef} role="img" aria-label="Plano de la sala" viewBox={`${-MARGEN} ${-MARGEN} ${W} ${H}`} width={W * escala} height={H * escala}
           onPointerMove={mover} onPointerUp={soltar} onPointerCancel={soltar} onClick={fondoClic}
-          style={{ display: "block", margin: "0 auto", userSelect: "none", WebkitUserSelect: "none", transformOrigin: "50% 50%", transition: "transform .5s cubic-bezier(.2,.8,.2,1)",
-            transform: tresD ? "rotateX(50deg) rotateZ(-26deg) scale(.88)" : "none", fontFamily: "Inter, -apple-system, sans-serif" }}>
+          style={{ display: "block", margin: "0 auto", userSelect: "none", WebkitUserSelect: "none", fontFamily: "Inter, -apple-system, sans-serif" }}>
           <defs>
             <pattern id="pl-grid" width="1" height="1" patternUnits="userSpaceOnUse"><path d="M1 0H0V1" fill="none" stroke={tema.linea} strokeWidth="0.03" /></pattern>
             <pattern id="pl-rayas" width="0.35" height="0.35" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="0.35" height="0.35" fill={tema.ocupada} opacity=".35" /><line x1="0" y1="0" x2="0" y2="0.35" stroke={tema.ocupada} strokeWidth="0.12" /></pattern>
@@ -98,15 +94,10 @@ export function Plano({ plano: p0, mesas = {}, modo = "ver", vista = "2d", tema:
             <line x1={-0.6} y1={0} x2={-0.6} y2={plano.largo} /><line x1={-0.8} y1={0} x2={-0.4} y2={0} /><line x1={-0.8} y1={plano.largo} x2={-0.4} y2={plano.largo} />
             <text x={-0.82} y={plano.largo / 2} textAnchor="middle" stroke="none" transform={`rotate(-90 ${-0.82} ${plano.largo / 2})`}>{fmt(plano.largo)} m</text>
           </g>
-          {/* Volumen (3D): sombra extruida debajo de cada elemento con altura */}
-          {tresD && elementos.map(e => { const a = altoDe(e); if (!a) return null; return (
-            <g key={"s" + e.id} transform={`translate(${a * 0.32} ${a * 0.46}) rotate(${e.rot || 0} ${e.x + e.w / 2} ${e.y + e.h / 2})`} opacity={0.6}>
-              <Forma e={e} relleno="#000" borde="none" />
-            </g>); })}
           {elementos.map(e => {
             const sel = seleccion === e.id;
             const g = { transform: `rotate(${e.rot || 0} ${e.x + e.w / 2} ${e.y + e.h / 2})` };
-            if (e.tipo === "mesa") return <Mesa key={e.id} e={e} g={g} info={mesas[e.reservadoId]} modo={modo} tema={tema} sel={sel} tresD={tresD}
+            if (e.tipo === "mesa") return <Mesa key={e.id} e={e} g={g} info={mesas[e.reservadoId]} modo={modo} tema={tema} sel={sel}
               onPointerDown={(ev) => empezar(ev, e, "mover")} onClick={(ev) => { ev.stopPropagation(); tocarMesa(e); }} />;
             return <Elemento key={e.id} e={e} g={g} tema={tema} sel={sel} editable={modo === "editar"} onPointerDown={(ev) => empezar(ev, e, "mover")} onClick={(ev) => ev.stopPropagation()} />;
           })}
@@ -130,7 +121,7 @@ export function Plano({ plano: p0, mesas = {}, modo = "ver", vista = "2d", tema:
 }
 const fmt = (v) => String(Math.round(v * 100) / 100).replace(".", ",");
 
-// Silueta de cada elemento (también se usa para la sombra en 3D)
+// Silueta de cada elemento
 function Forma({ e, relleno, borde, grosor = 0.06, guiones }) {
   const { x, y, w, h } = e;
   if (e.tipo === "mesa" && e.forma === "redonda") return <ellipse cx={x + w / 2} cy={y + h / 2} rx={w / 2} ry={h / 2} fill={relleno} stroke={borde} strokeWidth={grosor} strokeDasharray={guiones} />;
@@ -139,7 +130,7 @@ function Forma({ e, relleno, borde, grosor = 0.06, guiones }) {
   return <rect x={x} y={y} width={w} height={h} rx={Math.min(rx, w / 2, h / 2)} fill={relleno} stroke={borde} strokeWidth={grosor} strokeDasharray={guiones} />;
 }
 
-function Mesa({ e, g, info, modo, tema, sel, tresD, onPointerDown, onClick }) {
+function Mesa({ e, g, info, modo, tema, sel, onPointerDown, onClick }) {
   const publico = modo === "publico";
   const estado = info?.estado || "libre";
   const libre = publico ? info?.libre !== false : estado === "libre";
@@ -159,7 +150,7 @@ function Mesa({ e, g, info, modo, tema, sel, tresD, onPointerDown, onClick }) {
         fill="none" stroke={col} strokeWidth={0.32} strokeLinecap="round" opacity={0.9} />}
       <Forma e={e} relleno={publico && !libre ? "url(#pl-rayas)" : hexA(col, libre ? 0.16 : 0.38)} borde={elegida ? tema.acento : col} grosor={elegida ? 0.14 : 0.07} guiones={e.forma === "palco" ? "0.22 0.12" : undefined} />
       {elegida && <Forma e={e} relleno="none" borde={tema.acento} grosor={0.05} />}
-      {publico && libre && !tresD && <circle cx={e.x + e.w - 0.2} cy={e.y + 0.2} r={0.14} fill={tema.libre} filter="url(#pl-brillo)" />}
+      {publico && libre && <circle cx={e.x + e.w - 0.2} cy={e.y + 0.2} r={0.14} fill={tema.libre} filter="url(#pl-brillo)" />}
       <g transform={`rotate(${-(e.rot || 0)} ${cx} ${cy})`} pointerEvents="none">
         <text x={cx} y={cy + (sub ? -t * 0.15 : t * 0.35)} textAnchor="middle" fontSize={t} fontWeight={900} fill={publico && !libre ? tema.muted : tema.texto}>{corto(nombre, 8)}</text>
         {sub && <text x={cx} y={cy + t * 0.95} textAnchor="middle" fontSize={t * 0.62} fontWeight={700} fill={publico ? (libre ? tema.libre : tema.muted) : col}>{sub}</text>}

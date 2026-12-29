@@ -66,6 +66,12 @@ export function Interruptor({ on, onChange, label, disabled }) {
 }
 export const FilaSwitch = ({ t, sub, on, onChange, disabled, tono }) => <Fila t={t} sub={sub} tono={tono}><Interruptor on={on} onChange={onChange} disabled={disabled} label={t} /></Fila>;
 
+// Fila con un número que sube y baja
+export function Contador({ t, sub, valor, onCambio, min = 0, max = 99 }) {
+  const b = (d, l, s) => <button type="button" aria-label={`${l}: ${t}`} disabled={d < 0 ? valor <= min : valor >= max} onClick={() => onCambio(Math.min(max, Math.max(min, valor + d)))} style={{ flexShrink: 0, width: 44, height: 44, padding: 0, borderRadius: 15, border: "1px solid var(--line)", background: "var(--surface2)", color: "var(--text)", fontSize: 22, fontWeight: 600, lineHeight: 1, cursor: "pointer", opacity: (d < 0 ? valor <= min : valor >= max) ? .4 : 1 }}>{s}</button>;
+  return <Fila t={t} sub={sub}><span style={{ display: "flex", alignItems: "center", gap: 4 }}>{b(-1, "Quitar", "−")}<b aria-live="polite" style={{ minWidth: 36, textAlign: "center", fontSize: 19, fontVariantNumeric: "tabular-nums" }}>{valor}</b>{b(1, "Añadir", "+")}</span></Fila>;
+}
+
 // Fila que se despliega y enseña su contenido debajo
 export function Plegable({ ico, t, sub, valor, children, abierto = false }) {
   const [on, setOn] = useState(abierto);

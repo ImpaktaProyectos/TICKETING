@@ -54,6 +54,7 @@ export const RUTAS = {
   camion: "M2.5 6h11v10h-11zM13.5 9.5h4.2l2.8 3.3V16h-7M7.5 18a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zM18.5 18a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0z",
   texto: "M4.5 6V4.5h15V6M12 4.5v15M9 19.5h6",
   // Interfaz (sustituyen a los emojis de botones y títulos)
+  cubo: "M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3zM4 7.5l8 4.5 8-4.5M12 12v9",
   mas: "M12 5v14M5 12h14",
   regalo: "M3.5 8h17v4h-17zM5 12h14v8.5H5zM12 8v12.5M12 8C11 5 7.5 3 7 5.5S10 8 12 8zM12 8c1-3 4.5-5 5-2.5S14 8 12 8z",
   recibo: "M5.5 3h13v18l-2.2-1.5-2.1 1.5-2.2-1.5L9.8 21l-2.1-1.5L5.5 21zM9 8h6M9 12h6M9 16h3",

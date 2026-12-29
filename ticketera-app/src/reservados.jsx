@@ -5,23 +5,22 @@
 // aquí solo se apunta a qué reservado va cada una.
 import { secretoDe, comprobar as comprobarPin, leerBloqueo, acierto, fallo } from "./pin";
 import { Capa } from "./Capa";
-import { IconoProducto, SelectorIcono } from "./iconosProducto";
+import { IconoProducto } from "./iconosProducto";
 import { Icono, enTexto as IK } from "./iconos";
 import { enlacePedirBebidas, waNumero } from "./mensajesReservados";
 import { vidrio } from "./vidrio";
+import { nombresLibres } from "./reservadosAjustes";
 import React, { useEffect, useMemo, useRef, useState, lazy, Suspense } from "react";
 import * as db from "./db";
 import { uid, supabase } from "./supabase";
-import { useAcceso, puede, hoyLocal } from "./cuenta";
-import { Escaparate } from "./Escaparate";
 const PlanoReservados = lazy(() => import("./plano/VistaPlano"));
-const ReservaOnline = lazy(() => import("./ReservaOnlineConfig").then(m => ({ default: m.ReservaOnlineConfig })));
+const ConfigReservados = lazy(() => import("./reservadosConfig"));
 
 const r2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 const money = (n) => (Number(n) || 0).toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" }) + " €";
 const num = (v) => { const n = parseFloat(String(v ?? "").replace(",", ".")); return Number.isFinite(n) ? n : 0; };
 const hora = (t) => { try { return new Date(t).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }); } catch { return ""; } };
-const COLORES = ["#a855f7", "#ffb400", "#ff5a3c", "#3b82f6", "#22d3a6", "#ec4899", "#eab308", "#14b8a6"];
+export const COLORES = ["#a855f7", "#ffb400", "#ff5a3c", "#3b82f6", "#22d3a6", "#ec4899", "#eab308", "#14b8a6"];
 
 export const ESTADOS = {
   libre: { t: "Libre", c: "#838aa0", bg: "rgba(131,138,160,.12)" },
@@ -197,7 +196,7 @@ function useAtras(onClose) {
     };
   }, []);
 }
-function Hoja({ title, sub, onClose, children, footer, ancho = 560 }) {
+export function Hoja({ title, sub, onClose, children, footer, ancho = 560 }) {
   useAtras(onClose);
   return (<Capa>
     <div style={R.wrap} onClick={onClose}>
@@ -213,7 +212,7 @@ function Hoja({ title, sub, onClose, children, footer, ancho = 560 }) {
     </div>
   </Capa>);
 }
-function Estado({ e, big }) { const x = ESTADOS[e] || ESTADOS.libre; return <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: big ? 13 : 11.5, fontWeight: 680, color: x.c, background: x.bg, borderRadius: 20, padding: big ? "5px 11px" : "3px 9px", whiteSpace: "nowrap" }}><span style={{ width: 7, height: 7, borderRadius: 7, background: x.c }} />{x.t}</span>; }
+export function Estado({ e, big }) { const x = ESTADOS[e] || ESTADOS.libre; return <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: big ? 13 : 11.5, fontWeight: 680, color: x.c, background: x.bg, borderRadius: 20, padding: big ? "5px 11px" : "3px 9px", whiteSpace: "nowrap" }}><span style={{ width: 7, height: 7, borderRadius: 7, background: x.c }} />{x.t}</span>; }
 
 /* ============================================================
    LÍNEA «RESERVADOS» EN EL TPV (solo en los puntos elegidos)
@@ -319,12 +318,13 @@ export function ReservadosVista({ ev, punto, role, res, sales, isMobile, flash, 
   const [vistaRes, setVistaRes] = useState(() => { try { return localStorage.getItem("tixfast_res_vista") || "tarjetas"; } catch { return "tarjetas"; } });
   const elegirVista = (v) => { setVistaRes(v); try { localStorage.setItem("tixfast_res_vista", v); } catch {} };
   // Mesa nueva desde el plano. Al cargar un plano guardado se crean varias seguidas con su nombre
-  const ultimoOrden = useRef(0);
+  const ultimoOrden = useRef(0), creadas = useRef([]);
+  const [dibujar, setDibujar] = useState(false);   // al venir de Configuración sin plano, abre el diseñador
   const crearReservado = async ({ nombre, tamano } = {}) => {
     const n = Math.max(res.reservados.length, ...res.reservados.map(x => Number(x.orden) || 0), ultimoOrden.current) + 1;
     ultimoOrden.current = n;
-    const r = { id: uid(), nombre: String(nombre || `R${n}`).slice(0, 40), tamano: tamano === "grande" ? "grande" : "pequeno", personas: null, orden: n, estado: "libre", cliente: "", telefono: "", nota: "", tarifaId: "", senal: 0, senalMetodo: "", senalSocio: "", promotorId: "", llegadaEn: null };
-    await res.guardar(r); return r;
+    const r = { id: uid(), nombre: String(nombre || nombresLibres(res.reservados.concat(creadas.current), 1)[0]).slice(0, 40), tamano: tamano === "grande" ? "grande" : "pequeno", personas: null, orden: n, estado: "libre", cliente: "", telefono: "", nota: "", tarifaId: "", senal: 0, senalMetodo: "", senalSocio: "", promotorId: "", llegadaEn: null };
+    creadas.current.push(r); await res.guardar(r); return r;
   };
   const porUuid = useMemo(() => mapaVentas(sales), [sales]);
   const stats = useMemo(() => Object.fromEntries(res.reservados.map(r => [r.id, statsReservado(r, res.ventas, porUuid)])), [res.reservados, res.ventas, porUuid]);
@@ -380,8 +380,8 @@ export function ReservadosVista({ ev, punto, role, res, sales, isMobile, flash, 
           {role === "admin" && <div style={{ display: "inline-flex", background: "var(--surface2)", border: "1px solid var(--line)", borderRadius: 12, padding: 3 }}>
             {[["mapa", "Mapa"], ["config", "Configuración"]].map(([k, t]) => <button key={k} onClick={() => setTab(k)} style={{ border: "none", borderRadius: 9, minHeight: 44, padding: "0 14px", fontWeight: 680, fontSize: 13.5, cursor: "pointer", background: tab === k ? "var(--accent)" : "transparent", color: tab === k ? "#fff" : "var(--text)" }}>{t}</button>)}
           </div>}
-          {tab === "mapa" && res.reservados.length > 0 && <button onClick={exportar} disabled={exportando} style={{ ...R.small, padding: "9px 13px", opacity: exportando ? .6 : 1 }} title="Hoja para imprimir con todos los reservados"><Icono n="imprimir" s={15} style={IK} />{exportando ? "Preparando…" : "Exportar reservados"}</button>}
-          {onCerrar && <button onClick={onCerrar} style={R.small}>← Volver al TPV</button>}
+          {tab === "mapa" && res.reservados.length > 0 && <button onClick={exportar} disabled={exportando} style={{ ...R.small, padding: "9px 13px", opacity: exportando ? .6 : 1 }} title="Hoja para imprimir con todos los reservados"><Icono n="imprimir" s={15} style={IK} />{exportando ? "Preparando…" : isMobile ? "Exportar" : "Exportar reservados"}</button>}
+          {onCerrar && !enBarra && <button onClick={onCerrar} style={R.small}>← Volver al TPV</button>}
         </div>
       </div>
 
@@ -412,10 +412,10 @@ export function ReservadosVista({ ev, punto, role, res, sales, isMobile, flash, 
           </div>
         )}
         {!sinConfig && <div role="tablist" aria-label="Vista de los reservados" style={{ display: "inline-flex", background: "var(--surface2)", border: "1px solid var(--line)", borderRadius: 12, padding: 3, marginBottom: 12 }}>
-          {[["tarjetas", <><Icono n="tarjetas" s={14} style={IK} />Tarjetas</>], ["plano", <><Icono n="mapa" s={14} style={IK} />Plano de la sala</>]].map(([k, t]) => <button key={k} role="tab" aria-selected={vistaRes === k} onClick={() => elegirVista(k)} style={{ border: "none", borderRadius: 9, minHeight: 44, padding: "0 14px", fontWeight: 680, fontSize: 13.5, cursor: "pointer", background: vistaRes === k ? "var(--accent)" : "transparent", color: vistaRes === k ? "#fff" : "var(--text)" }}>{t}</button>)}
+          {[["tarjetas", <><Icono n="tarjetas" s={14} style={IK} />Tarjetas</>], ["plano", <><Icono n="mapa" s={14} style={IK} />Plano</>], ["3d", <><Icono n="cubo" s={14} style={IK} />3D</>]].map(([k, t]) => <button key={k} role="tab" aria-selected={vistaRes === k} onClick={() => elegirVista(k)} style={{ border: "none", borderRadius: 9, minHeight: 44, padding: "0 14px", fontWeight: 680, fontSize: 13.5, cursor: "pointer", background: vistaRes === k ? "var(--accent)" : "transparent", color: vistaRes === k ? "#fff" : "var(--text)" }}>{t}</button>)}
         </div>}
-        {vistaRes === "plano" && !sinConfig && <Suspense fallback={<div style={{ color: "var(--muted)", padding: 20 }}>Cargando el plano…</div>}>
-          <PlanoReservados cfg={cfg} res={res} role={role} nombreEvento={ev.venue || ev.name || ""} isMobile={isMobile} onAbrir={(id) => setFicha({ id })}
+        {vistaRes !== "tarjetas" && !sinConfig && <Suspense fallback={<div style={{ color: "var(--muted)", padding: 20 }}>Cargando el plano…</div>}>
+          <PlanoReservados vista={vistaRes === "3d" ? "3d" : "2d"} cfg={cfg} res={res} role={role} nombreEvento={ev.venue || ev.name || ""} isMobile={isMobile} onAbrir={(id) => setFicha({ id })} editarYa={dibujar} onEditado={() => setDibujar(false)}
             onCrearReservado={crearReservado} onGuardarPlano={async (plano) => { await onGuardarCfg({ ...cfg, plano }); flash("Plano guardado"); }} />
         </Suspense>}
         {(() => { const sinBeb = res.reservados.filter(z => ["reservado", "llegado"].includes(z.estado) && !(pedidoDe(z)?.botellas?.length)); return !sinConfig && sinBeb.length > 0 && (
@@ -423,7 +423,7 @@ export function ReservadosVista({ ev, punto, role, res, sales, isMobile, flash, 
             <span style={{ color: "var(--amber)", fontSize: 13.5, fontWeight: 680 }}><Icono n="aviso" s={14} style={IK} />{sinBeb.length === 1 ? "1 reserva sin bebidas apuntadas" : `${sinBeb.length} reservas sin bebidas apuntadas`} · pídelas antes del evento:</span>
             {sinBeb.map(z => <button key={z.id} onClick={() => setFicha({ id: z.id })} style={{ ...R.small, minHeight: 44, borderColor: "rgba(255,180,0,.5)", color: "var(--amber)", fontWeight: 680 }}>{z.nombre}{z.cliente ? ` · ${z.cliente}` : ""}</button>)}
           </div>); })()}
-        {(vistaRes !== "plano" || sinConfig) && <div style={{ display: "grid", gridTemplateColumns: isMobile ? "repeat(2,minmax(0,1fr))" : "repeat(auto-fill, minmax(190px,1fr))", gap: isMobile ? 10 : 12, alignItems: isMobile ? "start" : "stretch" }}>
+        {(vistaRes === "tarjetas" || sinConfig) && <div style={{ display: "grid", gridTemplateColumns: isMobile ? "repeat(2,minmax(0,1fr))" : "repeat(auto-fill, minmax(190px,1fr))", gap: isMobile ? 10 : 12, alignItems: isMobile ? "start" : "stretch" }}>
           {res.reservados.map(r => { const e = ESTADOS[r.estado] || ESTADOS.libre; const s = stats[r.id]; const t = tarifaDe(r); const P = calcPedido(r, cfg); return (
             <button key={r.id} onClick={() => setFicha({ id: r.id })} style={{ textAlign: "left", background: `linear-gradient(180deg, ${e.bg}, var(--surface))`, border: `2px solid ${e.c}`, borderRadius: 18, padding: 14, color: "var(--text)", cursor: "pointer", minHeight: isMobile && r.estado === "libre" ? 0 : 150, display: "flex", flexDirection: "column", gap: 4 }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 6 }}>
@@ -443,7 +443,7 @@ export function ReservadosVista({ ev, punto, role, res, sales, isMobile, flash, 
         </div>}
       </>)}
 
-      {tab === "config" && role === "admin" && <ConfigReservados ev={ev} cfg={cfg} res={res} isMobile={isMobile} flash={flash} onGuardarCfg={onGuardarCfg} />}
+      {tab === "config" && role === "admin" && <Suspense fallback={null}><ConfigReservados key={ev.id} ev={ev} cfg={cfg} res={res} isMobile={isMobile} flash={flash} onGuardarCfg={onGuardarCfg} onIrMapa={() => setTab("mapa")} onIrPlano={() => { elegirVista(vistaRes === "3d" ? "3d" : "plano"); setDibujar(!cfg.plano); setTab("mapa"); }} /></Suspense>}
 
       {isMobile && tab === "mapa" && puedeReservar && (
         <div style={{ position: "sticky", bottom: enBarra ? -12 : 0, zIndex: 5, display: "flex", gap: 8, padding: enBarra ? "12px 0 12px" : "12px 0 calc(4px + env(safe-area-inset-bottom))", marginTop: 12, background: "linear-gradient(180deg, transparent, var(--bg) 30%)" }}>
@@ -673,127 +673,6 @@ function FichaReservado({ ev, cfg, r, reservados, conVentas, stats, nueva, puede
 }
 
 /* ---------- Configuración (solo administrador) ---------- */
-function ConfigReservados({ ev, cfg, res, isMobile, flash, onGuardarCfg }) {
-  const acc = useAcceso();
-  const [d, setD] = useState(cfg);
-  useEffect(() => { setD(resCfg(ev)); }, [ev.id]);
-  const cambiado = JSON.stringify(d) !== JSON.stringify(cfg);
-  const set = (k, v) => setD(o => ({ ...o, [k]: v }));
-  const upd = (k, id, patch) => set(k, d[k].map(x => x.id === id ? { ...x, ...patch } : x));
-  const del = (k, id) => set(k, d[k].filter(x => x.id !== id));
-  const guardar = () => {
-    const limpio = { ...d,
-      tarifas: d.tarifas.map(t => ({ ...t, nombre: String(t.nombre || "").trim().toUpperCase() || "RESERVADO", precio: r2(Math.max(0, num(t.precio))), botellas: Math.max(0, Math.min(50, parseInt(t.botellas, 10) || 0)) })),
-      extras: d.extras.map(t => ({ ...t, nombre: String(t.nombre || "").trim().toUpperCase() || "EXTRA", precio: r2(Math.max(0, num(t.precio))), botellas: Math.max(0, Math.min(50, parseInt(t.botellas, 10) || 0)) })),
-      promotores: d.promotores.filter(p => String(p.nombre || "").trim()).map(p => ({ ...p, nombre: String(p.nombre).trim().slice(0, 60), telefono: String(p.telefono || "").trim().slice(0, 30) })),
-      socios: d.socios.filter(p => String(p.nombre || "").trim()).map(p => ({ ...p, nombre: String(p.nombre).trim().slice(0, 60) })) };
-    onGuardarCfg(limpio); setD(limpio); flash("Configuración de reservados guardada");
-  };
-  // Reservados (mesas): se guardan al momento
-  const ventasDe = (id) => res.ventas.some(v => v.reservadoId === id);
-  const nuevoRes = () => { const n = res.reservados.length + 1; res.guardar({ id: uid(), nombre: `R${n}`, tamano: "pequeno", personas: null, orden: n, estado: "libre", cliente: "", telefono: "", nota: "", tarifaId: "", senal: 0, senalMetodo: "", senalSocio: "", promotorId: "", llegadaEn: null }); };
-  const quitarUltimo = () => {
-    const ult = res.reservados[res.reservados.length - 1]; if (!ult) return;
-    if (ult.estado !== "libre" || ventasDe(ult.id)) { flash(`${ult.nombre} tiene cliente o ventas: no se quita`, "warn"); return; }
-    res.borrar(ult);
-  };
-  const filaTarifa = (t, k) => (
-    <div key={t.id} style={{ border: "1px solid var(--line)", borderRadius: 14, padding: 12, marginBottom: 10, background: "var(--surface2)" }}>
-      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : (k === "tarifas" ? "2fr 1fr 1fr 1fr" : "2fr 1fr 1fr"), gap: 8 }}>
-        <Field label="Nombre" style={{ gridColumn: isMobile ? "1 / -1" : "auto", marginBottom: 6 }}><input value={t.nombre} maxLength={40} onChange={e => upd(k, t.id, { nombre: e.target.value })} placeholder={k === "tarifas" ? "RESERVADO GRANDE 2 BOT." : "BOTELLA EXTRA"} style={R.input} /></Field>
-        {k === "tarifas" && <Field label="Tamaño" style={{ marginBottom: 6 }}><select value={t.tamano || "pequeno"} onChange={e => upd(k, t.id, { tamano: e.target.value })} style={R.input}><option value="pequeno">Pequeño</option><option value="grande">Grande</option></select></Field>}
-        <Field label={k === "tarifas" ? "Botellas incluidas" : "Cuenta como botellas"} style={{ marginBottom: 6 }}><input value={t.botellas ?? ""} inputMode="numeric" onChange={e => upd(k, t.id, { botellas: e.target.value.replace(/\D/g, "").slice(0, 2) })} style={R.input} /></Field>
-        <Field label="Precio (€)" style={{ marginBottom: 6 }}><input value={t.precio ?? ""} inputMode="decimal" onChange={e => upd(k, t.id, { precio: e.target.value.replace(/[^\d.,]/g, "").slice(0, 8) })} style={{ ...R.input, fontWeight: 680 }} /></Field>
-      </div>
-      {k === "tarifas" && <Field label="Qué incluye" style={{ marginBottom: 6 }}><input value={t.incluye || ""} maxLength={140} onChange={e => upd(k, t.id, { incluye: e.target.value })} placeholder="2 botellas + refrescos + hielo" style={R.input} /></Field>}
-      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 4 }}>
-        <SelectorIcono value={t.emoji || (k === "tarifas" ? "i:reservado" : "i:botella")} color={t.color} onChange={v => upd(k, t.id, { emoji: v })} size={44} />
-        <div style={{ display: "flex", gap: 4 }}>{COLORES.map(c => <button key={c} onClick={() => upd(k, t.id, { color: c })} aria-label={"Color " + c} style={{ width: 24, height: 24, borderRadius: 24, background: c, border: (t.color || "") === c ? "3px solid #fff" : "2px solid transparent", cursor: "pointer" }} />)}</div>
-        <label style={{ display: "inline-flex", alignItems: "center", gap: 8, marginLeft: "auto", fontWeight: 640, fontSize: 13.5, cursor: "pointer" }}>
-          <input type="checkbox" checked={t.mostrar !== false} onChange={e => upd(k, t.id, { mostrar: e.target.checked })} style={{ width: 18, height: 18 }} />Mostrar en el TPV
-        </label>
-        {k === "tarifas" && <label style={{ display: "inline-flex", alignItems: "center", gap: 8, fontWeight: 640, fontSize: 13.5, cursor: "pointer" }}>
-          <input type="checkbox" checked={t.online !== false} onChange={e => upd(k, t.id, { online: e.target.checked })} style={{ width: 18, height: 18 }} />Reservable por la web
-        </label>}
-        <button onClick={() => del(k, t.id)} style={{ ...R.small, color: "var(--red)" }}>Quitar</button>
-      </div>
-    </div>
-  );
-  const bloque = (titulo, sub, children) => <div style={{ ...R.panel, marginBottom: 14 }}><div style={R.h3}>{titulo}</div>{sub && <div style={{ ...R.sub, marginBottom: 12 }}>{sub}</div>}{children}</div>;
-  return (
-    <div>
-      {bloque("1 · Dónde se cobran los reservados", "Elige los puntos de venta donde aparece la línea «Reservados» y el cobro en taquilla. El mapa se ve desde cualquier barra.",
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          {ev.puntos.filter(p => !p.archivado).map(p => { const on = d.puntos.includes(p.id); return <button key={p.id} onClick={() => set("puntos", on ? d.puntos.filter(x => x !== p.id) : [...d.puntos, p.id])} style={{ ...R.chip, borderColor: on ? "var(--accent)" : "var(--line)", background: on ? "rgba(255,90,60,.12)" : "transparent" }}>{on ? "✓ " : ""}{p.name}</button>; })}
-        </div>)}
-
-      {bloque(`2 · Reservados del evento (${res.reservados.length})`, "Se guardan al momento. Toca un reservado en el Mapa para apuntar reservas y señales.",
-        <>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
-            <button onClick={quitarUltimo} disabled={!res.reservados.length} style={{ ...R.ghost, width: 48, padding: "10px 0", fontSize: 20 }} aria-label="Quitar el último reservado">−</button>
-            <div style={{ fontSize: 30, fontWeight: 740, minWidth: 44, textAlign: "center" }}>{res.reservados.length}</div>
-            <button onClick={nuevoRes} style={{ ...R.primary, width: 48, padding: "10px 0", fontSize: 20 }} aria-label="Añadir un reservado">+</button>
-            <span style={{ ...R.sub, marginTop: 0 }}>reservados</span>
-          </div>
-          {res.reservados.map(r => (
-            <div key={r.id} style={{ ...R.row, flexWrap: "wrap" }}>
-              <input defaultValue={r.nombre} maxLength={40} onBlur={e => { const v = e.target.value.trim(); if (v && v !== r.nombre) res.guardar({ ...r, nombre: v }); }} aria-label="Nombre" style={{ ...R.input, width: 120, fontWeight: 680 }} />
-              <select value={r.tamano} onChange={e => res.guardar({ ...r, tamano: e.target.value })} aria-label="Tamaño" style={{ ...R.input, width: 130 }}><option value="pequeno">Pequeño</option><option value="grande">Grande</option></select>
-              <input defaultValue={r.personas ?? ""} inputMode="numeric" placeholder="Personas" onBlur={e => { const v = e.target.value.replace(/\D/g, ""); if (String(r.personas ?? "") !== v) res.guardar({ ...r, personas: v === "" ? null : Number(v) }); }} aria-label="Personas" style={{ ...R.input, width: 110 }} />
-              <Estado e={r.estado} />
-            </div>
-          ))}
-        </>)}
-
-      {bloque("3 · Tarifas de reservado", "El precio de cada reservado (grande o pequeño, con una o dos botellas…). Al cobrar en taquilla se descuenta la señal.",
-        <>
-          {d.tarifas.map(t => filaTarifa(t, "tarifas"))}
-          <button onClick={() => set("tarifas", [...d.tarifas, { id: uid(), nombre: "", tamano: "grande", botellas: 2, precio: "", incluye: "", mostrar: true, emoji: "i:reservado", color: "#a855f7" }])} style={R.ghost}>+ Añadir tarifa</button>
-        </>)}
-
-      {bloque("4 · Extras para reservados", "Lo que piden durante la noche: botella extra, botella premium, bengalas… Cada uno cuenta las botellas que digas.",
-        <>
-          {d.extras.map(t => filaTarifa(t, "extras"))}
-          <button onClick={() => set("extras", [...d.extras, { id: uid(), nombre: "", botellas: 1, precio: "", mostrar: true, emoji: "i:botella", color: "#ffb400" }])} style={R.ghost}>+ Añadir extra</button>
-        </>)}
-
-      {bloque("5 · Promotores", "Quienes cobran las señales antes del evento. Se eligen en la ficha de cada reservado.",
-        <>
-          {d.promotores.map(p => (
-            <div key={p.id} style={{ display: "flex", gap: 8, marginBottom: 8, flexWrap: "wrap" }}>
-              <input value={p.nombre} maxLength={60} onChange={e => upd("promotores", p.id, { nombre: e.target.value })} placeholder="Nombre" style={{ ...R.input, flex: "2 1 160px" }} />
-              <input value={p.telefono || ""} maxLength={30} inputMode="tel" onChange={e => upd("promotores", p.id, { telefono: e.target.value })} placeholder="Teléfono" style={{ ...R.input, flex: "1 1 130px" }} />
-              <button onClick={() => del("promotores", p.id)} style={{ ...R.small, color: "var(--red)" }}>Quitar</button>
-            </div>))}
-          <button onClick={() => set("promotores", [...d.promotores, { id: uid(), nombre: "", telefono: "" }])} style={R.ghost}>+ Añadir promotor</button>
-        </>)}
-
-      {bloque("6 · Socios", "Quienes pueden vender reservados y botellas desde su móvil, en cualquier punto de la sala (sin ticket, con el PIN de administrador). También se eligen en la ficha del reservado cuando un socio se queda con la señal. Todo lo que tienen sale en Informes y en el CRM hasta que se confirma que lo han devuelto.",
-        <>
-          {d.socios.map(p => (
-            <div key={p.id} style={{ display: "flex", gap: 8, marginBottom: 8 }}>
-              <input value={p.nombre} maxLength={60} onChange={e => upd("socios", p.id, { nombre: e.target.value })} placeholder="Nombre del socio" style={{ ...R.input, flex: 1 }} />
-              <button onClick={() => del("socios", p.id)} style={{ ...R.small, color: "var(--red)" }}>Quitar</button>
-            </div>))}
-          <button onClick={() => set("socios", [...d.socios, { id: uid(), nombre: "" }])} style={R.ghost}>+ Añadir socio</button>
-        </>)}
-
-      {bloque("7 · Ticket", null,
-        <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, fontWeight: 640, cursor: "pointer" }}>
-          <span>Añadir la línea «RESERVADO R3» al ticket<span style={{ display: "block", ...R.sub }}>El resto del ticket sale igual (misma plantilla y opciones). Si hay señal, se imprime también lo pagado antes y ahora.</span></span>
-          <input type="checkbox" checked={d.lineaTicket} onChange={e => set("lineaTicket", e.target.checked)} style={{ width: 22, height: 22, flexShrink: 0 }} />
-        </label>)}
-
-      <Escaparate activo={!puede(acc, "reserva_online", ev, hoyLocal())} funcion="reserva_online"><Suspense fallback={null}><ReservaOnline ev={ev} cfg={d} flash={flash} tieneplano={!!cfg.plano?.elementos?.length} /></Suspense></Escaparate>
-
-      <div style={{ position: "sticky", bottom: 0, background: "var(--bg)", padding: "10px 0", display: "flex", alignItems: "center", gap: 10, justifyContent: "flex-end" }}>
-        {cambiado && <span style={{ color: "var(--amber)", fontWeight: 640, fontSize: 13 }}>Cambios sin guardar</span>}
-        <button onClick={guardar} disabled={!cambiado} style={{ ...R.primary, opacity: cambiado ? 1 : .45 }}>Guardar configuración</button>
-      </div>
-    </div>
-  );
-}
-
 /* ============================================================
    VENTA DE UN SOCIO DESDE EL MÓVIL (sin ticket, con PIN de admin)
    ============================================================ */
