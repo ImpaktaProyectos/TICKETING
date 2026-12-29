@@ -1,6 +1,6 @@
 // Pruebas de la reserva online y del plano: node src/reservasCalculo.test.mjs
 import assert from "node:assert/strict";
-import { totalReserva, gastosGestion, importes, packsDeMesa, telefonoValido, emailValido } from "./reservasCalculo.js";
+import { tarifasDeMesa, condicionMesa, conRegla, sinTarifa, reglasCopiadas, totalReserva, gastosGestion, importes, packsDeMesa, telefonoValido, emailValido } from "./reservasCalculo.js";
 import { normalizar, crear, mover, redimensionar, girar, sinColocar, colocarReservados, plantilla, enlazar, ajustar, TIPOS, paraGuardar, mesasQueFaltan } from "./plano/modelo.js";
 import { nombresLibres, limpiarTarifa, resumenReservados } from "./reservadosAjustes.js";
 
@@ -100,5 +100,22 @@ t("configuración: nombres sin repetir, tarifas limpias y lo que falta", () => {
   assert.equal(resumenReservados(vacio, [], []).faltan, 3);
   const r = resumenReservados({ ...vacio, tarifas: [{ precio: 100 }], puntos: ["p"] }, [{ id: "a", tamano: "grande" }], [{ id: "p", name: "Barra VIP" }]);
   assert.equal(r.faltan, 0); assert.equal(r.cobro.t, "Barra VIP"); assert.equal(r.mesas.t, "1 mesa · 1 grande");
+});
+t("condiciones por mesa: mínimo, tarifas elegidas y tarifa propia", () => {
+  const T = [{ id: "g2", nombre: "GRANDE 2", tamano: "grande", precio: 220 }, { id: "g3", nombre: "PALCO 3", tamano: "grande", precio: 350 }, { id: "p1", nombre: "PEQUEÑA", tamano: "pequeno", precio: 120 }];
+  const base = { tarifas: T, reglas: {} }, m = { id: "A", tamano: "grande" }, ids = (c, z = m, w) => tarifasDeMesa(c, z, w).map(t => t.id);
+  assert.deepEqual(ids(base), ["g2", "g3", "p1"]); assert.deepEqual(ids(base, m, true), ["g2", "g3"]);
+  assert.deepEqual(ids(conRegla(base, "A", { modo: "minimo", minimo: 300 })), ["g3"]);
+  const min = conRegla(base, "A", { modo: "minimo", minTarifa: "g3" });
+  assert.deepEqual(ids(min), ["g3"]); assert.equal(condicionMesa(min, m), "desde 350 €"); assert.deepEqual(ids(min, { id: "B", tamano: "grande" }, true), ["g2", "g3"]);
+  assert.equal(condicionMesa(sinTarifa(min, "g3"), m), "desde 350 €"); assert.deepEqual(ids(sinTarifa(min, "g3")), []);
+  const el = conRegla(base, "A", { modo: "tarifas", tarifas: ["p1"] });
+  assert.deepEqual(ids(el), ["p1"]); assert.equal(condicionMesa(sinTarifa(el, "p1"), m), "falta elegir la tarifa");
+  const pr = conRegla(base, "A", { modo: "propia" }, { id: "x", nombre: "MESA A", precio: 500 });
+  assert.deepEqual(ids(pr), ["x"]); assert.ok(!ids(pr, { id: "B", tamano: "grande" }).includes("x")); assert.equal(condicionMesa(pr, m), "tarifa propia de 500 €");
+  const cop = reglasCopiadas(pr, { A: "Z" }); assert.deepEqual(ids(cop, { id: "Z", tamano: "grande" }), ["x"]); assert.equal(cop.reglas.A, undefined);
+  assert.deepEqual(conRegla(pr, "A", null).tarifas, T);
+  assert.equal(resumenReservados({ ...sinTarifa(el, "p1"), extras: [], puntos: [], promotores: [], socios: [] }, [{ ...m, nombre: "R4" }], []).mesas.falta, true);
+  assert.deepEqual(packsDeMesa(T, { tamano: "grande", tarifas: ["p1"] }).map(t => t.id), ["p1"]);
 });
 console.log(`\n${n} pruebas de reservas online y plano correctas`);

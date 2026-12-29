@@ -3,13 +3,14 @@
 // las mismas preguntas de una en una. Todo se guarda al momento: no hay botón de guardar.
 import React, { lazy, Suspense, useRef, useState } from "react";
 import { Hoja, Estado, COLORES } from "./reservados";
-import { Titulo, Grupo, Fila, FilaSwitch, Opciones, Plegable, Contador, Pasos, subirDesde } from "./ajustes";
+import { Titulo, Grupo, Fila, FilaSwitch, Opciones, Plegable, Contador, Pasos, Respuestas, subirDesde } from "./ajustes";
 import { SelectorIcono } from "./iconosProducto";
 import { Icono } from "./iconos";
 import { confirmar } from "./confirmar";
 import { uid } from "./supabase";
 import { useAcceso, puede, hoyLocal } from "./cuenta";
 import { Escaparate } from "./Escaparate";
+import { reglaDe, tarifasComunes, tarifasDeMesa, condicionMesa, conRegla, sinTarifa } from "./reservasCalculo";
 import { nombresLibres, limpiarTarifa, resumenReservados } from "./reservadosAjustes";
 const ReservaOnline = lazy(() => import("./ReservaOnlineConfig").then(m => ({ default: m.ReservaOnlineConfig })));
 
@@ -42,7 +43,9 @@ export default function ConfigReservados({ ev, cfg, res, isMobile, flash, onGuar
   const [precios, setPrecios] = useState({ grande: { precio: "", botellas: 2 }, pequeno: { precio: "", botellas: 1 } });
   const inicio = useRef(null);
   const ultima = useRef(cfg); ultima.current = cfg;     // siempre sobre lo último guardado
-  const set = (k, f) => { const n = { ...ultima.current, [k]: f(ultima.current[k]) }; ultima.current = n; onGuardarCfg(n); };
+  const cambiar = (n) => { ultima.current = n; onGuardarCfg(n); };
+  const set = (k, f) => cambiar({ ...ultima.current, [k]: f(ultima.current[k]) });
+  const comunes = tarifasComunes(cfg);
   const poner = (k, x) => set(k, l => (l.some(y => y.id === x.id) ? l.map(y => (y.id === x.id ? x : y)) : [...l, x]));
   const quitar = (k, id) => set(k, l => l.filter(y => y.id !== id));
   const arriba = () => subirDesde(inicio.current);
@@ -68,16 +71,34 @@ export default function ConfigReservados({ ev, cfg, res, isMobile, flash, onGuar
     set("tarifas", l => [...l, ...conPrecio.map(t => limpiarTarifa({ id: uid(), nombre: "", tamano: t, ...precios[t], incluye: "", mostrar: true, emoji: "i:reservado", color: t === "grande" ? COLORES[0] : COLORES[3] }, "tarifas"))]);
     setPrecios(p => ({ grande: { ...p.grande, precio: "" }, pequeno: { ...p.pequeno, precio: "" } }));
   };
+  const ligadas = (t) => res.reservados.filter(r => reglaDe(cfg, r.id)?.tarifas?.includes(t.id)).map(r => r.nombre);
   const quitarMesa = async (r) => {
     if (r.estado !== "libre" || res.ventas.some(v => v.reservadoId === r.id)) { flash(`${r.nombre} tiene cliente o ventas: no se puede quitar`, "warn"); return; }
     if (!await confirmar(`¿Quitar la mesa ${r.nombre}? También desaparece del plano.`)) return;
     res.borrar(r);
     if (ultima.current.plano?.elementos?.some(e => e.reservadoId === r.id)) set("plano", p => ({ ...p, elementos: p.elementos.filter(e => e.reservadoId !== r.id) }));
+    cambiar(conRegla(ultima.current, r.id, null));
     setHoja(null);
   };
+  // Datos de la mesa y sus condiciones (también en las otras mesas elegidas)
+  const guardarMesa = (r, d) => {
+    const nuevos = { nombre: d.nombre.trim(), tamano: d.tamano, personas: d.personas || null };
+    if (Object.keys(nuevos).some(k => nuevos[k] !== r[k])) res.guardar({ ...r, ...nuevos });
+    if (d.modo && !reglaLista(d)) { flash("Las condiciones de la mesa estaban sin terminar: no se han cambiado", "warn"); return; }
+    if (!d.tocada && !(d.modo === "propia" && nuevos.nombre !== r.nombre)) return;   // la tarifa propia lleva el nombre de la mesa
+    let c = ultima.current;
+    for (const m of [{ ...r, ...nuevos }, ...res.reservados.filter(x => d.otras.includes(x.id))]) {
+      const previa = c.tarifas.find(t => t.mesaId === m.id);
+      const regla = d.modo === "minimo" ? { modo: "minimo", minTarifa: d.minTarifa, minimo: d.minTarifa ? 0 : aNumero(d.minimo) } : d.modo === "tarifas" ? { modo: "tarifas", tarifas: d.tarifas } : d.modo === "propia" ? { modo: "propia" } : null;
+      const propia = d.modo === "propia" && limpiarTarifa({ emoji: "i:reservado", color: COLORES[0], ...previa, ...d.propia, id: previa?.id || uid(), nombre: /^mesa\b/i.test(m.nombre) ? m.nombre : `MESA ${m.nombre}`, tamano: m.tamano }, "tarifas");
+      c = conRegla(c, m.id, regla, propia);
+    }
+    cambiar(c);
+    if (d.otras.length) flash(`Condiciones puestas en ${d.otras.length + 1} mesas`);
+  };
   const quitarDe = async (k, x, usos) => {
-    if (!await confirmar(`¿Quitar «${x.nombre}»?${usos ? ` Aparece en ${plural(usos, "reserva", "reservas")}.` : ""}`)) return;
-    quitar(k, x.id); setHoja(null);
+    if (!await confirmar(`¿Quitar «${x.nombre}»?${usos ? ` Aparece en ${plural(usos, "reserva", "reservas")}.` : ""}${ligadas(x).length ? ` Dejará de ofrecerse en ${ligadas(x).join(", ")}.` : ""}`)) return;
+    if (k === "tarifas") cambiar(sinTarifa(ultima.current, x.id)); else quitar(k, x.id); setHoja(null);
   };
 
   // ---------- Apartados ----------
@@ -89,14 +110,14 @@ export default function ConfigReservados({ ev, cfg, res, isMobile, flash, onGuar
   </Grupo>;
   const Mesas = () => n === 0
     ? <>{formMesas()}{guia == null && <Boton principal disabled={!total} onClick={crearMesas} style={{ width: "100%" }}>{total ? `Crear ${plural(total, "mesa", "mesas")}` : "Crear mesas"}</Boton>}</>
-    : <Grupo pie="Toca una mesa para cambiar su nombre, su tamaño o las personas que caben.">
-      {res.reservados.map(r => <Fila key={r.id} t={r.nombre} sub={`${r.tamano === "grande" ? "Grande" : "Pequeña"}${r.personas ? ` · ${plural(r.personas, "persona", "personas")}` : ""}`} onClick={() => setHoja({ tipo: "mesa", id: r.id })}>{r.estado !== "libre" && <Estado e={r.estado} />}</Fila>)}
+    : <Grupo pie="Toca una mesa para cambiar sus datos o decidir con qué tarifas se vende.">
+      {res.reservados.map(r => <Fila key={r.id} t={r.nombre} sub={`${r.tamano === "grande" ? "Grande" : "Pequeña"}${r.personas ? ` · ${plural(r.personas, "persona", "personas")}` : ""}${condicionMesa(cfg, r) ? ` · ${condicionMesa(cfg, r)}` : ""}`} onClick={() => setHoja({ tipo: "mesa", id: r.id })}>{r.estado !== "libre" && <Estado e={r.estado} />}</Fila>)}
       <Anadir t="Añadir mesas" onClick={() => setHoja({ tipo: "mesas" })} />
     </Grupo>;
   const filaPrecio = (x, k) => <Fila key={x.id} ico={<span style={{ width: 14, height: 14, borderRadius: 14, background: x.color || "var(--accent)" }} />} t={x.nombre} valor={money(x.precio)} onClick={() => setHoja({ tipo: k, id: x.id })}
     sub={[k === "tarifas" && (x.tamano === "grande" ? "Mesa grande" : "Mesa pequeña"), x.botellas > 0 && plural(x.botellas, "botella", "botellas"), x.mostrar === false && "No sale en el TPV"].filter(Boolean).join(" · ") || "No cuenta como botella"} />;
   const Tarifas = () => {
-    if (!cfg.tarifas.length && tamanos.length) return <>
+    if (!comunes.length && tamanos.length) return <>
       {tamanos.map(t => <Grupo key={t} titulo={t === "grande" ? "Mesa grande" : "Mesa pequeña"}>
         <Fila t="Precio"><input aria-label={`Precio de la mesa ${t === "grande" ? "grande" : "pequeña"}`} value={precios[t].precio} inputMode="decimal" placeholder="0" onChange={e => { const v = euros(e.target.value); setPrecios(p => ({ ...p, [t]: { ...p[t], precio: v } })); }} style={{ ...C.input, width: 110, textAlign: "right", fontWeight: 680 }} /><b>€</b></Fila>
         <Contador t="Botellas incluidas" valor={precios[t].botellas} max={50} onCambio={v => setPrecios(p => ({ ...p, [t]: { ...p[t], botellas: v } }))} />
@@ -104,8 +125,9 @@ export default function ConfigReservados({ ev, cfg, res, isMobile, flash, onGuar
       {guia == null && <Boton principal disabled={!conPrecio.length} onClick={crearPrecios} style={{ width: "100%", marginBottom: 22 }}>Guardar precios</Boton>}
     </>;
     return <Grupo titulo={guia == null ? "Tarifas de las mesas" : null} pie="Al cobrar en taquilla se descuenta la señal que ya se pagó.">
-      {cfg.tarifas.map(x => filaPrecio(x, "tarifas"))}
+      {comunes.map(x => filaPrecio(x, "tarifas"))}
       <Anadir t="Añadir tarifa" onClick={() => setHoja({ tipo: "tarifas", nuevo: { tamano: "grande", botellas: 2, color: COLORES[0], emoji: "i:reservado" } })} />
+      {guia == null && n > 0 && <Fila ico={<Icono n="mesa" s={18} />} t="Condiciones por mesa" sub="Un mínimo, tarifas concretas o un precio propio" onClick={() => abrir("mesas")} />}
     </Grupo>;
   };
   const Extras = () => { const ideas = IDEAS_EXTRA.filter(i => !cfg.extras.some(x => String(x.nombre).toUpperCase() === i[0].toUpperCase())); return <Grupo titulo={guia == null ? "Extras durante la noche" : null} pie={guia == null ? "Lo que piden en la mesa además de su tarifa." : null}>
@@ -140,7 +162,7 @@ export default function ConfigReservados({ ev, cfg, res, isMobile, flash, onGuar
   const usos = (x) => res.reservados.filter(r => (lista === "tarifas" ? r.tarifaId === x.id : lista === "promotores" ? r.promotorId === x.id : lista === "socios" ? r.senalSocio === x.nombre : false)).length;
   const hojas = <>
     {hoja?.tipo === "mesas" && <Hoja title="Añadir mesas" onClose={() => setHoja(null)} footer={<Boton principal disabled={!total} onClick={() => { crearMesas(); setHoja(null); }} style={{ width: "100%" }}>{total ? `Añadir ${plural(total, "mesa", "mesas")}` : "Añadir mesas"}</Boton>}>{formMesas()}</Hoja>}
-    {mesaAbierta && <HojaMesa key={mesaAbierta.id} r={mesaAbierta} onClose={() => setHoja(null)} onQuitar={() => quitarMesa(mesaAbierta)} onGuardar={x => res.guardar(x)} />}
+    {mesaAbierta && <HojaMesa key={mesaAbierta.id} r={mesaAbierta} cfg={cfg} mesas={res.reservados} onClose={() => setHoja(null)} onQuitar={() => quitarMesa(mesaAbierta)} onGuardar={d => guardarMesa(mesaAbierta, d)} />}
     {lista && item && (lista === "tarifas" || lista === "extras"
       ? <HojaPrecio key={hoja.id || "n"} x={item} k={lista} nuevo={!!hoja.nuevo} onClose={() => setHoja(null)} onGuardar={x => poner(lista, limpiarTarifa({ ...x, id: x.id || uid() }, lista))} onQuitar={() => quitarDe(lista, item, usos(item))} />
       : <HojaPersona key={hoja.id || "n"} x={item} k={lista} nuevo={!!hoja.nuevo} onClose={() => setHoja(null)} onGuardar={x => poner(lista, { ...x, id: x.id || uid() })} onQuitar={() => quitarDe(lista, item, usos(item))} />)}
@@ -161,7 +183,7 @@ export default function ConfigReservados({ ev, cfg, res, isMobile, flash, onGuar
       </Grupo>],
     ];
     const fin = NOMBRES.length, [t, sub, pinta] = PASOS[guia];
-    const crea = guia === 0 && n === 0 ? "mesas" : guia === 1 && !cfg.tarifas.length ? "precios" : null;
+    const crea = guia === 0 && n === 0 ? "mesas" : guia === 1 && !comunes.length ? "precios" : null;
     const bloqueado = crea === "mesas" && !total;
     const seguir = () => { if (guia === fin) { onIrMapa(); return; } if (crea === "mesas") crearMesas(); if (crea === "precios" && conPrecio.length) crearPrecios(); paso(guia + 1); };
     return (
@@ -211,14 +233,60 @@ function useHoja(x, nuevo, listo, onGuardar, onClose) {
   return [d, cambiar, guardar, nuevo ? onClose : guardar];
 }
 
-function HojaMesa({ r, onClose, onGuardar, onQuitar }) {
-  const [d, cambiar, guardar, cerrar] = useHoja({ nombre: r.nombre, tamano: r.tamano === "grande" ? "grande" : "pequeno", personas: r.personas || 0 }, false, d => !!d.nombre.trim(), d => onGuardar({ ...r, nombre: d.nombre.trim(), tamano: d.tamano, personas: d.personas || null }), onClose);
-  return <Hoja title={`Mesa ${r.nombre}`} onClose={cerrar} footer={<Pie listo={!!d.nombre.trim()} onListo={guardar} onQuitar={onQuitar} />}>
+const aNumero = (v) => Math.max(0, parseFloat(String(v ?? "").replace(",", ".")) || 0);
+const reglaLista = (d) => (d.modo === "minimo" ? !!d.minTarifa || aNumero(d.minimo) > 0 : d.modo === "tarifas" ? d.tarifas.length > 0 : d.modo === "propia" ? aNumero(d.propia.precio) > 0 : true);
+const MODOS = [
+  { k: "", t: "Cualquier tarifa", sub: "Las de su tamaño en la web y todas en el TPV" },
+  { k: "minimo", t: "A partir de un mínimo", sub: "No se ofrece nada más barato" },
+  { k: "tarifas", t: "Solo las tarifas que elijas", sub: "Una o varias, y ninguna más" },
+  { k: "propia", t: "Su propia tarifa", sub: "Un precio solo para esta mesa" },
+];
+const Ficha = ({ on, children, ...p }) => <button type="button" aria-pressed={on} {...p} style={{ minHeight: 44, padding: "0 14px", borderRadius: 15, border: `1px solid ${on ? "var(--accent)" : "var(--line)"}`, background: on ? "color-mix(in srgb, var(--accent) 14%, var(--surface2))" : "var(--surface2)", color: "var(--text)", fontWeight: 640, fontSize: 14.5, cursor: "pointer", textAlign: "left" }}>{children}</button>;
+const Fichas = ({ label, children }) => <div role="group" aria-label={label} style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 14 }}>{children}</div>;
+
+function HojaMesa({ r, cfg, mesas, onClose, onGuardar, onQuitar }) {
+  const regla = reglaDe(cfg, r.id), suya = cfg.tarifas.find(t => t.mesaId === r.id), comunes = tarifasComunes(cfg);
+  const [d, cambiar, guardar, cerrar] = useHoja({
+    nombre: r.nombre, tamano: r.tamano === "grande" ? "grande" : "pequeno", personas: r.personas || 0,
+    modo: regla?.modo || "", minTarifa: regla?.minTarifa || "", minimo: regla?.minimo ? String(regla.minimo).replace(".", ",") : "", tarifas: (regla?.tarifas || []).filter(id => comunes.some(t => t.id === id)),
+    propia: { precio: suya?.precio ?? "", botellas: suya?.botellas ?? (r.tamano === "grande" ? 2 : 1), incluye: suya?.incluye || "", mostrar: suya?.mostrar !== false, online: suya?.online !== false }, otras: [], tocada: false,
+  }, false, x => !!x.nombre.trim(), onGuardar, onClose);
+  const detalle = useRef(null);
+  const poner = (k, v) => { cambiar(k, v); cambiar("tocada", true); };
+  const propia = (k, v) => poner("propia", { ...d.propia, [k]: v });
+  const alternar = (k, id) => poner(k, d[k].includes(id) ? d[k].filter(x => x !== id) : [...d[k], id]);
+  const mesa = { id: r.id, tamano: d.tamano }, deTalla = comunes.filter(t => !t.tamano || t.tamano === d.tamano);
+  const ofrece = d.modo === "minimo" && reglaLista(d) ? tarifasDeMesa(conRegla(cfg, r.id, { modo: "minimo", minTarifa: d.minTarifa, minimo: aNumero(d.minimo) }), mesa) : null;
+  const listo = !!d.nombre.trim() && reglaLista(d), demas = mesas.filter(m => m.id !== r.id);
+  return <Hoja title={`Mesa ${r.nombre}`} onClose={cerrar} footer={<Pie listo={listo} onListo={guardar} onQuitar={onQuitar} />}>
     <Campo t="Nombre"><input value={d.nombre} maxLength={40} onChange={e => cambiar("nombre", e.target.value)} style={C.input} /></Campo>
     <Grupo>
       <Opciones t="Tamaño" valor={d.tamano} onCambio={v => cambiar("tamano", v)} items={TAM} />
       <Contador t="Personas que caben" valor={d.personas} max={99} onCambio={v => cambiar("personas", v)} />
     </Grupo>
+    <span style={C.lbl}>¿Con qué tarifas se vende?</span>
+    <Respuestas label="Con qué tarifas se vende" items={MODOS} valor={d.modo} onElegir={v => { poner("modo", v); if (v) setTimeout(() => detalle.current?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" }), 60); }} />
+    <div ref={detalle}>
+    {d.modo === "minimo" && <>
+      {deTalla.length > 0 && <><span style={C.lbl}>Desde esta tarifa</span>
+        <Fichas label="Desde esta tarifa">{deTalla.map(t => <Ficha key={t.id} on={d.minTarifa === t.id} onClick={() => { poner("minTarifa", t.id); cambiar("minimo", ""); }}>{t.nombre} · {money(t.precio)}</Ficha>)}</Fichas></>}
+      <Campo t={deTalla.length ? "O desde este importe (€)" : "Desde este importe (€)"}><input value={d.minimo} inputMode="decimal" placeholder="0" onChange={e => { poner("minimo", euros(e.target.value)); cambiar("minTarifa", ""); }} style={{ ...C.input, fontWeight: 680 }} /></Campo>
+      {ofrece && <p role="status" style={{ ...C.p, color: ofrece.length ? "var(--muted)" : "var(--amber)" }}>{ofrece.length ? `Se podrá reservar con: ${ofrece.map(t => t.nombre).join(", ")}` : "Ninguna tarifa de su tamaño llega a ese importe. Añade una en Precios o ponle su propia tarifa."}</p>}
+    </>}
+    {d.modo === "tarifas" && (comunes.length ? <Fichas label="Tarifas de esta mesa">{comunes.map(t => <Ficha key={t.id} on={d.tarifas.includes(t.id)} onClick={() => alternar("tarifas", t.id)}>{t.nombre} · {money(t.precio)}</Ficha>)}</Fichas> : <p style={C.p}>Aún no hay tarifas. Se añaden en Precios.</p>)}
+    {d.modo === "propia" && <>
+      <Campo t="Precio de esta mesa (€)"><input value={d.propia.precio} inputMode="decimal" placeholder="0" onChange={e => propia("precio", euros(e.target.value))} style={{ ...C.input, fontSize: 22, minHeight: 56, fontWeight: 700 }} /></Campo>
+      <Campo t="Qué incluye"><input value={d.propia.incluye} maxLength={140} onChange={e => propia("incluye", e.target.value)} placeholder="3 botellas, refrescos y hielo" style={C.input} /></Campo>
+      <Grupo>
+        <Contador t="Botellas incluidas" valor={parseInt(d.propia.botellas, 10) || 0} max={50} onCambio={v => propia("botellas", v)} />
+        <FilaSwitch t="Botón en el TPV" on={d.propia.mostrar} onChange={v => propia("mostrar", v)} />
+        <FilaSwitch t="Se puede reservar por la web" on={d.propia.online} onChange={v => propia("online", v)} />
+      </Grupo>
+    </>}
+    </div>
+    {demas.length > 0 && <Grupo><Plegable t="Poner lo mismo en otras mesas" sub={d.otras.length ? demas.filter(m => d.otras.includes(m.id)).map(m => m.nombre).join(", ") : "Copia estas condiciones, no el nombre ni el tamaño"}>
+      <Fichas label="Otras mesas">{demas.map(m => <Ficha key={m.id} on={d.otras.includes(m.id)} onClick={() => alternar("otras", m.id)}>{m.nombre}</Ficha>)}</Fichas>
+    </Plegable></Grupo>}
   </Hoja>;
 }
 

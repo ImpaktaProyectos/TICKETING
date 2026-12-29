@@ -1,4 +1,5 @@
 // Cálculos de la configuración de reservados (sin React, probados en reservasCalculo.test.mjs)
+import { reglaDe, tarifasDeMesa, tarifasComunes } from "./reservasCalculo.js";
 const r2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 const num = (v) => { const n = parseFloat(String(v ?? "").replace(",", ".")); return Number.isFinite(n) ? n : 0; };
 const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
@@ -19,11 +20,12 @@ export function limpiarTarifa(t, tipo) {
 // Qué hay y qué falta en cada apartado
 export function resumenReservados(cfg, reservados, puntos) {
   const n = reservados.length, g = reservados.filter(r => r.tamano === "grande").length, p = n - g;
-  const mesas = n ? { t: [plural(n, "mesa", "mesas"), g && plural(g, "grande", "grandes"), p && plural(p, "pequeña", "pequeñas")].filter(Boolean).join(" · ") } : { t: "Aún no hay mesas", falta: true };
+  const sinVenta = reservados.filter(r => reglaDe(cfg, r.id) && !tarifasDeMesa(cfg, r).length), comunes = tarifasComunes(cfg);
+  const mesas = sinVenta.length ? { t: `${plural(sinVenta.length, "mesa", "mesas")} sin tarifa que ofrecer: ${sinVenta.slice(0, 3).map(r => r.nombre).join(", ")}`, falta: true } : n ? { t: [plural(n, "mesa", "mesas"), g && plural(g, "grande", "grandes"), p && plural(p, "pequeña", "pequeñas")].filter(Boolean).join(" · ") } : { t: "Aún no hay mesas", falta: true };
   const sinPrecio = cfg.tarifas.filter(t => !(Number(t.precio) > 0)).length;
   const precios = !cfg.tarifas.length ? { t: "Falta poner los precios", falta: true }
     : sinPrecio ? { t: `${plural(sinPrecio, "tarifa", "tarifas")} sin precio`, falta: true }
-    : { t: [plural(cfg.tarifas.length, "tarifa", "tarifas"), cfg.extras.length && plural(cfg.extras.length, "extra", "extras")].filter(Boolean).join(" · ") };
+    : { t: [plural(comunes.length, "tarifa", "tarifas"), cfg.extras.length && plural(cfg.extras.length, "extra", "extras")].filter(Boolean).join(" · ") };
   const donde = puntos.filter(x => cfg.puntos.includes(x.id)).map(x => x.name);
   const cobro = donde.length ? { t: donde.join(", ") } : { t: "Falta elegir dónde se cobra", falta: true };
   const equipo = { t: [cfg.promotores.length && plural(cfg.promotores.length, "promotor", "promotores"), cfg.socios.length && plural(cfg.socios.length, "socio", "socios")].filter(Boolean).join(" · ") || "Opcional: promotores y socios" };

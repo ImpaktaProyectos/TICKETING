@@ -5,6 +5,7 @@
 // /b/<token>             → ficha de bebidas de un reservado (solo su mesa y las listas, nada más)
 // /p/<enlace>            → puesto de un evento Multipuesto (con su PIN): escanear y ver sus ventas
 // No necesita sesión. Solo habla con las funciones públicas del servidor (nunca con las tablas).
+import { packsDeMesa } from "../reservasCalculo";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../supabase";
 import { avisosDe } from "./avisos";
@@ -390,7 +391,7 @@ function SeccionReservados({ slug, T }) {
       setToken(data);
       const { data: d } = await supabase.rpc("reservas_publico", { p_token: data });
       if (!vivo || !d) return;
-      const precios = (d.tarifas || []).map(t => Number(t.precio)).filter(n => n > 0);
+      const precios = (d.mesas || []).filter(m => m.libre).flatMap(m => packsDeMesa(d.tarifas, m)).map(t => Number(t.precio)).filter(n => n > 0);
       setResumen({ libres: (d.mesas || []).filter(m => m.libre).length, desde: precios.length ? Math.min(...precios) : null, adelanto: Number(d.online?.adelanto_pct) || 0 });
     }, () => {});
     return () => { vivo = false; };

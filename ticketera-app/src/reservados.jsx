@@ -10,6 +10,7 @@ import { Icono, enTexto as IK } from "./iconos";
 import { enlacePedirBebidas, waNumero } from "./mensajesReservados";
 import { vidrio } from "./vidrio";
 import { nombresLibres } from "./reservadosAjustes";
+import { tarifasDeMesa, tarifasComunes, condicionMesa, reglasCopiadas } from "./reservasCalculo";
 import React, { useEffect, useMemo, useRef, useState, lazy, Suspense } from "react";
 import * as db from "./db";
 import { uid, supabase } from "./supabase";
@@ -40,6 +41,7 @@ export function resCfg(ev) {
     lineaTicket: c.lineaTicket !== false,
     tarifas: Array.isArray(c.tarifas) ? c.tarifas : [],
     extras: Array.isArray(c.extras) ? c.extras : [],
+    reglas: c.reglas && typeof c.reglas === "object" && !Array.isArray(c.reglas) ? c.reglas : {},   // condiciones de cada mesa
     promotores: Array.isArray(c.promotores) ? c.promotores : [],
     socios: Array.isArray(c.socios) ? c.socios : [],
     plano: c.plano && typeof c.plano === "object" ? c.plano : null,   // plano de la sala (diseñador)
@@ -220,7 +222,7 @@ export function Estado({ e, big }) { const x = ESTADOS[e] || ESTADOS.libre; retu
 export function LineaReservados({ ev, punto, res, testMode, isMobile, onElegir, onVerMapa }) {
   const cfg = resCfg(ev);
   if (!cfg.puntos.includes(punto.id)) return null;
-  const items = [...cfg.tarifas.map(t => ({ ...t, tipo: "tarifa" })), ...cfg.extras.map(x => ({ ...x, tipo: "extra" }))].filter(x => x.mostrar !== false);
+  const items = [...cfg.tarifas.map(t => ({ ...t, tipo: "tarifa" })), ...cfg.extras.map(x => ({ ...x, tipo: "extra" }))].filter(x => x.mostrar !== false && (!x.mesaId || res.reservados.some(r => r.id === x.mesaId)));
   const cuenta = (e) => res.reservados.filter(r => r.estado === e).length;
   return (
     <div style={{ marginTop: 22 }}>
@@ -255,8 +257,15 @@ export function CobrarReservado({ ev, item: itemTpv, res, sales, fijo, onCobrar,
   const porUuid = useMemo(() => mapaVentas(sales), [sales]);
   const [sel, setSel] = useState(fijo || null);
   const r = sel ? res.reservados.find(x => x.id === sel) : null;
+  // Condiciones de la mesa: si la tarifa del botón no se vende en ella, se elige una de las suyas
+  const cfg = resCfg(ev);
+  const [otra, setOtra] = useState(null);
+  const yaTarifa = !!r && res.ventas.some(v => v.reservadoId === r.id && v.tipo === "tarifa" && valida(v, porUuid));
+  const suyas = r && itemTpv.tipo === "tarifa" && !itemTpv.pedido && !yaTarifa && !itemPedido(r, cfg) ? tarifasDeMesa(cfg, r) : null;
+  const noVale = !!suyas?.length && !suyas.some(t => t.id === itemTpv.id);
+  const elegida = noVale ? suyas.find(t => t.id === otra) : null;
   // Si el reservado tiene su reserva apuntada (botellas, precio), se cobra eso en lugar de la tarifa del botón
-  const item = itemTpv.tipo === "tarifa" && !itemTpv.pedido && r ? (itemPedido(r, resCfg(ev)) || itemTpv) : itemTpv;
+  const item = itemTpv.tipo === "tarifa" && !itemTpv.pedido && r ? (itemPedido(r, cfg) || (elegida ? { ...elegida, tipo: "tarifa" } : itemTpv)) : itemTpv;
   const tarifa = item.tipo === "tarifa";
   const cobro = r && tarifa ? cobroTarifa(r, item, res.ventas, porUuid) : null;
   const aCobrar = cobro ? cobro.aCobrar : r2(num(item.precio));
@@ -266,8 +275,8 @@ export function CobrarReservado({ ev, item: itemTpv, res, sales, fijo, onCobrar,
     <Hoja title={r ? `${item.nombre} · ${r.nombre}` : `${item.nombre} · ¿para qué reservado?`} sub={r ? null : "Toca el reservado. Los que ya han llegado salen primero."} onClose={onClose}
       footer={r && (
         <div style={{ display: "flex", gap: 8 }}>
-          {!fijo && <button onClick={() => setSel(null)} style={{ ...R.ghost, flex: 1 }}>Cambiar</button>}
-          <button onClick={() => onCobrar({ item, reservado: r, precio: aCobrar, cobro })} style={{ ...R.primary, flex: 2, padding: "15px", fontSize: 17 }}>Cobrar {money(aCobrar)}</button>
+          {!fijo && <button onClick={() => { setSel(null); setOtra(null); }} style={{ ...R.ghost, flex: 1 }}>Cambiar</button>}
+          <button disabled={noVale && !elegida} onClick={() => onCobrar({ item, reservado: r, precio: aCobrar, cobro })} style={{ ...R.primary, flex: 2, padding: "15px", fontSize: 17, opacity: noVale && !elegida ? .5 : 1 }}>{noVale && !elegida ? "Elige la tarifa" : `Cobrar ${money(aCobrar)}`}</button>
         </div>
       )}>
       {!r && (
@@ -288,7 +297,11 @@ export function CobrarReservado({ ev, item: itemTpv, res, sales, fijo, onCobrar,
           {r.estado === "libre" && <div style={{ background: "rgba(255,180,0,.1)", border: "1px solid rgba(255,180,0,.4)", color: "var(--amber)", borderRadius: 12, padding: "10px 12px", fontSize: 13.5, fontWeight: 640, marginBottom: 12 }}><Icono n="aviso" s={15} style={IK} />{r.nombre} está libre. Puedes cobrar igual{tarifa ? " y pasará a «Ha llegado»" : ""}.</div>}
           {r.estado === "novino" && <div style={{ background: "rgba(255,77,77,.1)", border: "1px solid rgba(255,77,77,.4)", color: "var(--red)", borderRadius: 12, padding: "10px 12px", fontSize: 13.5, fontWeight: 640, marginBottom: 12 }}><Icono n="aviso" s={15} style={IK} />{r.nombre} está marcado como «No vino».</div>}
           {tarifa && cobro?.yaCobrada && <div style={{ background: "rgba(255,180,0,.1)", border: "1px solid rgba(255,180,0,.4)", color: "var(--amber)", borderRadius: 12, padding: "10px 12px", fontSize: 13.5, fontWeight: 640, marginBottom: 12 }}><Icono n="aviso" s={15} style={IK} />Este reservado ya tiene una tarifa cobrada esta noche.</div>}
-          <div style={{ background: "var(--surface2)", border: "1px solid var(--line)", borderRadius: 14, padding: 14 }}>
+          {noVale && <div style={{ marginBottom: 12 }}>
+            <div style={{ color: "var(--amber)", fontSize: 14, fontWeight: 640, marginBottom: 8 }}><Icono n="aviso" s={15} style={IK} />{itemTpv.nombre} no se vende en {r.nombre} ({condicionMesa(cfg, r)}). Elige una de sus tarifas:</div>
+            <div style={{ display: "grid", gap: 8 }}>{suyas.map(t => <button key={t.id} onClick={() => setOtra(t.id)} aria-pressed={otra === t.id} style={{ ...R.ghost, justifyContent: "space-between", minHeight: 50, borderColor: otra === t.id ? "var(--accent)" : "var(--line)", background: otra === t.id ? "rgba(255,90,60,.14)" : "var(--surface2)" }}><span>{t.nombre}</span><b>{money(t.precio)}</b></button>)}</div>
+          </div>}
+          {(!noVale || elegida) && <div style={{ background: "var(--surface2)", border: "1px solid var(--line)", borderRadius: 14, padding: 14 }}>
             {tarifa ? (<>
               <Linea t={item.nombre} v={money(cobro.total)} />
               {item.incluye && <div style={{ fontSize: 12.5, color: "var(--muted)", margin: "-2px 0 6px" }}>{item.pedido ? "" : "Incluye: "}{item.incluye}</div>}
@@ -298,7 +311,7 @@ export function CobrarReservado({ ev, item: itemTpv, res, sales, fijo, onCobrar,
             <div style={{ borderTop: "1px solid var(--line)", marginTop: 8, paddingTop: 10, display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
               <b style={{ fontSize: 15 }}>A cobrar ahora</b><b style={{ fontSize: 30, color: "var(--accent)" }}>{money(aCobrar)}</b>
             </div>
-          </div>
+          </div>}
           <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 10 }}>Se cobra e imprime como cualquier venta del TPV{tarifa ? `; ${r.nombre} pasa a «Ha llegado»` : ""}.</div>
         </div>
       )}
@@ -558,6 +571,11 @@ function FichaReservado({ ev, cfg, r, reservados, conVentas, stats, nueva, puede
   const sugeridas = (k, base) => [...new Set([...reservados.flatMap(z => (pedidoDe(z)?.botellas || []).map(b => b[k]).filter(Boolean)), ...base])];
   const seg = (on) => ({ flex: 1, border: "none", borderRadius: 9, padding: "9px 6px", fontWeight: 680, fontSize: 13, cursor: "pointer", background: on ? "var(--accent)" : "transparent", color: on ? "#fff" : "var(--text)" });
   const mover = !conVentas;
+  // Condiciones de la mesa: se ofrecen sus tarifas; si lo apuntado queda por debajo, se avisa (se puede guardar)
+  const suyas = tarifasDeMesa(cfg, dest), condicion = condicionMesa(cfg, dest);
+  const opciones = suyas.concat(cfg.tarifas.filter(t => t.id === x.tarifaId && !suyas.includes(t)));
+  const minimo = suyas.length ? Math.min(...suyas.map(t => num(t.precio))) : 0;
+  const incumple = !!condicion && ((!!x.tarifaId && !suyas.some(t => t.id === x.tarifaId)) || (C.total != null && C.total < minimo));
   return (
     <Hoja title={nueva ? "Nueva reserva" : `Reservado ${dest.nombre}`} sub={nueva ? "Elige el reservado y apunta lo que lleva. Se guarda al momento en todos los equipos." : `${TAMANOS[dest.tamano]}${dest.personas ? ` · caben ${dest.personas}` : ""}`} onClose={onClose}
       footer={<div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -600,9 +618,10 @@ function FichaReservado({ ev, cfg, r, reservados, conVentas, stats, nueva, puede
           <div style={{ fontWeight: 680 }}><Icono n="botella" s={15} style={IK} />Botellas <span style={{ color: "var(--muted)", fontWeight: 640 }}>· {x.pedido.botellas.length}</span></div>
           <select value={x.tarifaId || ""} onChange={e => set("tarifaId", e.target.value)} aria-label="Tarifa" style={{ ...R.input, width: "auto", maxWidth: "58%", padding: "8px 10px", fontSize: 16 }}>
             <option value="">Sin tarifa</option>
-            {cfg.tarifas.map(z => <option key={z.id} value={z.id}>{z.nombre} · {money(z.precio)}{z.botellas ? ` · ${z.botellas} bot.` : ""}</option>)}
+            {opciones.map(z => <option key={z.id} value={z.id}>{z.nombre} · {money(z.precio)}{z.botellas ? ` · ${z.botellas} bot.` : ""}</option>)}
           </select>
         </div>
+        {condicion && <div role={incumple ? "status" : undefined} style={{ fontSize: 13, fontWeight: 640, lineHeight: 1.4, color: incumple ? "var(--amber)" : "var(--muted)", margin: "-2px 0 10px" }}>{incumple && <Icono n="aviso" s={14} style={IK} />}{incumple ? `Esta reserva no cumple las condiciones de ${dest.nombre}: ${condicion}.` : `${dest.nombre}: ${condicion}.`}</div>}
         <datalist id="res-bebidas">{sugeridas("bebida", BEBIDAS).map(v => <option key={v} value={v} />)}</datalist>
         <datalist id="res-mezclas">{sugeridas("mezcla", MEZCLAS).map(v => <option key={v} value={v} />)}</datalist>
         {C.botellas.map((b, i) => (
@@ -645,7 +664,7 @@ function FichaReservado({ ev, cfg, r, reservados, conVentas, stats, nueva, puede
             {[...new Set([...cfg.socios.map(p => String(p.nombre || "").trim()).filter(Boolean), ...(x.senalSocio && !cfg.socios.some(p => p.nombre === x.senalSocio) ? [x.senalSocio] : [])])].map(n => (
               <button key={n} onClick={() => set("senalSocio", n)} aria-pressed={x.senalSocio === n} style={{ ...R.chip, borderColor: x.senalSocio === n ? "var(--amber)" : "var(--line)", background: x.senalSocio === n ? "rgba(255,180,0,.16)" : "transparent", color: x.senalSocio === n ? "var(--amber)" : "var(--text)", fontWeight: 680 }}>{n}</button>))}
           </div>
-          {!cfg.socios.length && <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 6 }}>Añade los socios en Configuración (6 · Socios) para elegirlos aquí.</div>}
+          {!cfg.socios.length && <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 6 }}>Añade los socios en Configuración › Equipo para elegirlos aquí.</div>}
           {x.senalSocio && senal > 0 && <div style={{ fontSize: 12.5, color: "var(--amber)", fontWeight: 640, marginTop: 6 }}>{x.senalSocio} debe {money(senal)} a la caja hasta que lo reponga. Saldrá en los informes del TPV y en el CRM.</div>}
         </Field>
         {C.total != null && senal > 0 && stats?.tarifaCobrada && <div style={{ fontSize: 13, marginBottom: 10, color: "var(--green)", fontWeight: 640 }}><Icono n="ok" s={14} style={IK} />Cobrado en taquilla con la señal ya descontada.</div>}
@@ -680,7 +699,6 @@ export function VentaSocio({ ev, res, sales, fijo, defCaja, onVender, onClose })
   const cfg = resCfg(ev);
   const porUuid = useMemo(() => mapaVentas(sales), [sales]);
   const cajas = ev.puntos.filter(p => !p.archivado);
-  const items = [...cfg.tarifas.map(t => ({ ...t, tipo: "tarifa" })), ...cfg.extras.map(x => ({ ...x, tipo: "extra" }))];
   const [sel, setSel] = useState(fijo || null);
   const [itemId, setItemId] = useState(null);
   const [metodo, setMetodo] = useState("");
@@ -692,6 +710,8 @@ export function VentaSocio({ ev, res, sales, fijo, defCaja, onVender, onClose })
   const acceso = secretoDe(ev, "admin"); const esClave = acceso.tipo === "clave";
   const r = sel ? res.reservados.find(x => x.id === sel) : null;
   const deReserva = r ? itemPedido(r, cfg) : null;
+  const yaTarifa = !!r && res.ventas.some(v => v.reservadoId === r.id && v.tipo === "tarifa" && valida(v, porUuid));
+  const items = [...(r && !yaTarifa ? tarifasDeMesa(cfg, r) : tarifasComunes(cfg)).map(t => ({ ...t, tipo: "tarifa" })), ...cfg.extras.map(x => ({ ...x, tipo: "extra" }))];
   const lista = deReserva ? [{ ...deReserva, id: "__reserva" }, ...items] : items;
   const item = lista.find(x => x.id === itemId);
   const cobro = r && item?.tipo === "tarifa" ? cobroTarifa(r, item, res.ventas, porUuid) : null;
@@ -810,13 +830,14 @@ export async function copiarReservados(desdeId, haciaId) {
     const { reservados } = await db.loadReservados(desdeId);
     const nuevos = {};
     for (const r of reservados) { const id = uid(); nuevos[r.id] = id; await db.guardarReservado({ ...r, id, eventId: haciaId, estado: "libre", cliente: "", telefono: "", nota: "", tarifaId: "", senal: 0, senalMetodo: "", senalSocio: "", promotorId: "", llegadaEn: null, pedido: null }); }
-    // El plano copiado apunta a las mesas nuevas
+    // El plano, las condiciones y las tarifas propias copiadas apuntan a las mesas nuevas
     try {
       const { data } = await supabase.from("ticket_eventos").select("ticket_style").eq("id", haciaId).single();
-      const pl = data?.ticket_style?.reservados?.plano;
-      if (pl?.elementos) {
-        const plano = { ...pl, elementos: pl.elementos.map(e => (e.reservadoId ? { ...e, reservadoId: nuevos[e.reservadoId] || undefined } : e)) };
-        await supabase.from("ticket_eventos").update({ ticket_style: { ...data.ticket_style, reservados: { ...data.ticket_style.reservados, plano } } }).eq("id", haciaId);
+      const c = data?.ticket_style?.reservados, pl = c?.plano;
+      if (c) {
+        const nueva = reglasCopiadas(c, nuevos);
+        if (pl?.elementos) nueva.plano = { ...pl, elementos: pl.elementos.map(e => (e.reservadoId ? { ...e, reservadoId: nuevos[e.reservadoId] || undefined } : e)) };
+        await supabase.from("ticket_eventos").update({ ticket_style: { ...data.ticket_style, reservados: nueva } }).eq("id", haciaId);
       }
     } catch { /* el plano se vuelve a enlazar solo por el nombre de cada mesa */ }
     return reservados.length;
