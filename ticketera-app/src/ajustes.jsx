@@ -93,7 +93,7 @@ export function Pestanas({ items, valor, onCambio, label }) {
   return (
     <div role="tablist" aria-label={label} onKeyDown={teclas} style={{ ...PESTANAS, gridTemplateColumns: `repeat(${items.length}, minmax(0,1fr))` }}>
       <span aria-hidden="true" className="aj-pastilla" style={{ ...PESTANA_ACTIVA, width: `calc((100% - 8px) / ${items.length})`, transform: `translateX(${i * 100}%)` }} />
-      {items.map(([k, t]) => { const on = k === items[i][0]; return <button key={k} type="button" role="tab" aria-selected={on} tabIndex={on ? 0 : -1} onClick={() => onCambio(k)} className="aj-pestana" style={{ position: "relative", minHeight: 44, padding: "0 4px", border: "none", background: "transparent", borderRadius: 18, fontWeight: on ? 680 : 600, fontSize: 14.5, color: on ? "var(--text)" : "var(--muted)", ...corta }}>{t}</button>; })}
+      {items.map(([k, t]) => { const on = k === items[i][0]; return <button key={k} type="button" role="tab" aria-selected={on} tabIndex={on ? 0 : -1} onClick={() => onCambio(k)} className="aj-pestana" style={{ position: "relative", minHeight: 44, padding: items.length > 4 ? "0 2px" : "0 4px", border: "none", background: "transparent", borderRadius: 18, fontWeight: on ? 680 : 600, fontSize: items.length > 4 ? 13.5 : 14.5, color: on ? "var(--text)" : "var(--muted)", ...corta }}>{t}</button>; })}
     </div>
   );
 }
@@ -112,9 +112,9 @@ export function ElegirBarra({ barras, valor, onElegir, children }) {
 export function Opciones({ t, sub, valor, onCambio, items, disabled }) {
   return (
     <div style={{ padding: "12px 16px 14px", opacity: disabled ? .5 : 1 }}>
-      <div style={{ fontWeight: 640, fontSize: 15.5 }}>{t}</div>
+      {t && <div style={{ fontWeight: 640, fontSize: 15.5 }}>{t}</div>}
       {sub && <div style={{ ...chico, marginTop: 1 }}>{sub}</div>}
-      <div role="group" aria-label={t} style={{ display: "grid", gridTemplateColumns: `repeat(${items.length}, minmax(0,1fr))`, gap: 4, padding: 4, marginTop: 10, borderRadius: 18, background: "var(--surface2)", border: "1px solid var(--line)" }}>
+      <div role="group" aria-label={t || undefined} style={{ display: "grid", gridTemplateColumns: `repeat(${items.length}, minmax(0,1fr))`, gap: 4, padding: 4, marginTop: 10, borderRadius: 18, background: "var(--surface2)", border: "1px solid var(--line)" }}>
         {items.map(([k, l]) => { const on = k === valor; return <button key={k} type="button" disabled={disabled} aria-pressed={on} onClick={() => onCambio(k)} style={{ minHeight: 44, padding: "0 4px", border: "none", borderRadius: 14, background: on ? "var(--activo)" : "transparent", boxShadow: on ? "var(--sombra)" : "none", color: on ? "var(--text)" : "var(--muted)", fontWeight: on ? 680 : 600, fontSize: 14.5 }}>{l}</button>; })}
       </div>
     </div>

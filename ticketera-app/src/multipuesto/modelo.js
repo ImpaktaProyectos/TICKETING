@@ -79,6 +79,23 @@ export function validarPuesto(f) {
     activo: f?.activo !== false, comision_tipo: tipo, comision_valor: Math.round((Number.isFinite(valor) ? valor : 0) * 100) / 100, productos } };
 }
 
+// Cómo está un puesto, en pocas palabras. «falta» es lo siguiente que hay que hacer (null = nada)
+export function estadoPuesto(p) {
+  if (!p?.activo) return { t: "Desactivado", tono: null, falta: null };
+  if (!(p.productos || []).length) return { t: "Falta elegir sus productos", tono: "ambar", falta: "productos" };
+  if (p.bloqueado) return { t: "Bloqueado 15 minutos por fallar el PIN", tono: "ambar", falta: null };
+  if (!p.sesiones) return { t: "Falta activar el móvil", tono: "ambar", falta: "movil" };
+  if (!p.tiene_pin) return { t: "Falta que cree el PIN en su móvil", tono: "ambar", falta: "pin" };
+  return { t: `Listo, ${p.sesiones} ${p.sesiones === 1 ? "móvil" : "móviles"}`, tono: "verde", falta: null };
+}
+// Una venta de ejemplo para entender la comisión antes de guardar
+export function repartoEjemplo(precio, tipo, cantidad) {
+  const c = Number(String(cantidad ?? "").replace(",", ".")), v = Number(precio);
+  if (!Number.isFinite(c) || c < 0 || (tipo !== "fijo" && c > 100) || !Number.isFinite(v) || v <= 0) return null;
+  const org = comision(v, tipo, c);
+  return { precio: v, organizacion: org, puesto: Math.round((v - org) * 100) / 100 };
+}
+
 // Liquidación agrupada por puesto (a partir de las filas puesto × consumición del servidor)
 export function liquidacionPorPuesto(filas, puestos = []) {
   const m = new Map(puestos.map(p => [p.id, { puesto: p, unidades: 0, valor: 0, comision: 0, neto: 0, lineas: [] }]));

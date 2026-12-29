@@ -206,7 +206,7 @@ export function Hoja({ title, sub, onClose, children, footer, ancho = 560 }) {
         <div style={R.grab} />
         <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 10, marginBottom: 14 }}>
           <div style={{ minWidth: 0 }}><div style={{ fontSize: 19, fontWeight: 680 }}>{title}</div>{sub && <div style={R.sub}>{sub}</div>}</div>
-          <button onClick={onClose} style={{ ...R.small, padding: "8px 11px" }} aria-label="Cerrar"><Icono n="cerrar" s={15} /></button>
+          <button onClick={onClose} style={{ ...R.small, padding: "8px 11px", minWidth: 44, minHeight: 44, flexShrink: 0 }} aria-label="Cerrar"><Icono n="cerrar" s={15} /></button>
         </div>
         {children}
         {footer && <div style={{ position: "sticky", bottom: "calc(-18px - env(safe-area-inset-bottom))", background: "var(--solido)", borderTop: "1px solid var(--line)", padding: "12px 18px calc(16px + env(safe-area-inset-bottom))", margin: "6px -18px calc(-18px - env(safe-area-inset-bottom))" }}>{footer}</div>}
