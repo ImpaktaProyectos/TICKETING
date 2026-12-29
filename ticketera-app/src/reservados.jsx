@@ -18,7 +18,7 @@ const PlanoReservados = lazy(() => import("./plano/VistaPlano"));
 const ReservaOnline = lazy(() => import("./ReservaOnlineConfig").then(m => ({ default: m.ReservaOnlineConfig })));
 
 const r2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
-const money = (n) => (Number(n) || 0).toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
+const money = (n) => (Number(n) || 0).toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" }) + " €";
 const num = (v) => { const n = parseFloat(String(v ?? "").replace(",", ".")); return Number.isFinite(n) ? n : 0; };
 const hora = (t) => { try { return new Date(t).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }); } catch { return ""; } };
 const COLORES = ["#a855f7", "#ffb400", "#ff5a3c", "#3b82f6", "#22d3a6", "#ec4899", "#eab308", "#14b8a6"];
@@ -877,7 +877,7 @@ export function VentaSocio({ ev, res, sales, fijo, defCaja, onVender, onClose })
 /* ============================================================
    INFORME (dentro de Informes)
    ============================================================ */
-export function InformeReservados({ ev, res, sales, isMobile }) {
+export function InformeReservados({ ev, res, sales, isMobile, plano }) {
   const cfg = resCfg(ev);
   const porUuid = useMemo(() => mapaVentas(sales), [sales]);
   if (!res.reservados.length) return null;
@@ -892,12 +892,12 @@ export function InformeReservados({ ev, res, sales, isMobile }) {
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `reservados_${ev.name.replace(/[^\w-]+/g, "_")}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
   return (
-    <div style={{ ...R.panel, marginBottom: 16 }}>
+    <div style={plano ? undefined : { ...R.panel, marginBottom: 16 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 4 }}>
-        <div style={{ fontWeight: 680 }}><Icono n="estrella" s={15} style={IK} />Reservados VIP</div>
+        {plano ? <span /> : <div style={{ fontWeight: 680 }}><Icono n="estrella" s={15} style={IK} />Reservados VIP</div>}
         <button onClick={csv} style={R.small}><Icono n="descargar" s={14} style={IK} />CSV de reservados</button>
       </div>
-      <div style={{ ...R.sub, marginBottom: 12 }}>Lo cobrado en el TPV ya está dentro de la facturación. Las señales no entran en las cajas de las barras: las tiene quien las cobró (si es un socio, sale abajo en «Dinero que tienen los socios»).</div>
+      <div style={{ ...R.sub, marginBottom: 12 }}>Lo cobrado en el TPV ya está dentro de la facturación. Las señales no entran en las cajas de las barras: las tiene quien las cobró (si es un socio, sale en «Socios», dentro de Cajas).</div>
       <div style={{ display: "grid", gridTemplateColumns: isMobile ? "repeat(2,minmax(0,1fr))" : "repeat(4,minmax(0,1fr))", gap: 10, marginBottom: 12 }}>
         <Kpi l="Botellas" v={tot.bot} />
         <Kpi l="Cobrado en TPV" v={money(tot.cob)} c="var(--green)" />

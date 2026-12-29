@@ -1,0 +1,141 @@
+// ===================== PIEZAS DE «CONFIGURAR» E «INFORMES» =====================
+// Listas agrupadas, interruptores y pestañas, para que las pantallas de ajustes y de informes se lean igual.
+// El aspecto (vidrio, sombras, respuesta al dedo) está en vidrio.js.
+import React, { useState } from "react";
+import { PESTANAS, PESTANA_ACTIVA } from "./vidrio";
+
+const corta = { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" };
+const TONO = { rojo: "var(--red)", ambar: "var(--amber)", verde: "var(--green)" };
+const chico = { fontSize: 13, color: "var(--muted)", lineHeight: 1.4 };
+const tarjeta = { background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 22, boxShadow: "var(--sombra)", overflow: "hidden" };
+const fila = { display: "flex", alignItems: "center", gap: 12, width: "100%", minHeight: 58, padding: "9px 16px", boxSizing: "border-box", color: "var(--text)", textAlign: "left", font: "inherit", fontSize: 15.5 };
+const Chev = ({ abajo, girado }) => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0, color: "var(--muted)", transition: "transform 180ms var(--sale)", transform: girado ? "rotate(180deg)" : "none" }}><path d={abajo ? "M6 9l6 6 6-6" : "M9 6l6 6-6 6"} /></svg>;
+
+export function Titulo({ t, sub, volver, onVolver, children }) {
+  return (
+    <header style={{ marginBottom: 16 }}>
+      {onVolver && <button onClick={onVolver} style={{ display: "inline-flex", alignItems: "center", gap: 4, minHeight: 44, margin: "-6px 0 2px -4px", padding: "0 12px 0 0", background: "transparent", border: "none", color: "var(--accent)", fontWeight: 640, fontSize: 15.5 }}><span style={{ display: "flex", transform: "rotate(180deg)" }}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></span>{volver}</button>}
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+        <h2 style={{ margin: 0, fontSize: 26, fontWeight: 740, letterSpacing: "-.03em", lineHeight: 1.2 }}>{t}</h2>
+        {children}
+      </div>
+      {sub && <p style={{ ...chico, fontSize: 14, margin: "4px 0 0", maxWidth: 560 }}>{sub}</p>}
+    </header>
+  );
+}
+
+// Grupo de filas con su título encima y, si hace falta, una aclaración debajo
+export function Grupo({ titulo, pie, children, style }) {
+  return (
+    <section style={{ marginBottom: 22, minWidth: 0, ...style }}>
+      {titulo && <h3 style={{ margin: "0 4px 8px", fontSize: 13.5, fontWeight: 640, color: "var(--muted)" }}>{titulo}</h3>}
+      <div className="aj-grupo" style={tarjeta}>{children}</div>
+      {pie && <p style={{ ...chico, margin: "8px 4px 0" }}>{pie}</p>}
+    </section>
+  );
+}
+
+const Textos = ({ t, sub, tono }) => <span style={{ flex: 1, minWidth: 0 }}>
+  <span style={{ display: "block", fontWeight: 640, overflowWrap: "anywhere", color: tono === "rojo" ? TONO.rojo : "inherit" }}>{t}</span>
+  {sub && <span style={{ ...chico, display: "block", marginTop: 1, color: tono && tono !== "rojo" ? TONO[tono] : "var(--muted)" }}>{sub}</span>}
+</span>;
+
+// Fila que abre algo (con flecha) o que solo informa (sin onClick)
+export function Fila({ ico, t, sub, tono, valor, valorC, onClick, activa, sinFlecha, disabled, children }) {
+  const dentro = <>
+    {ico && <span className="aj-ico" style={{ color: tono ? TONO[tono] : "var(--text)" }}>{ico}</span>}
+    <Textos t={t} sub={sub} tono={tono} />
+    {valor != null && <b style={{ flexShrink: 0, fontWeight: 680, fontVariantNumeric: "tabular-nums", color: valorC || "inherit" }}>{valor}</b>}
+    {children}
+    {onClick && !sinFlecha && <Chev />}
+  </>;
+  return onClick
+    ? <button type="button" className="aj-fila" disabled={disabled} aria-current={activa ? "true" : undefined} onClick={onClick} style={{ ...fila, border: "none", background: activa ? "var(--activo)" : "transparent", cursor: "pointer", opacity: disabled ? .5 : 1 }}>{dentro}</button>
+    : <div className="aj-fila" style={fila}>{dentro}</div>;
+}
+
+export function Interruptor({ on, onChange, label, disabled }) {
+  return (
+    <button type="button" role="switch" aria-checked={!!on} aria-label={label} disabled={disabled} onClick={(e) => { e.stopPropagation(); onChange(!on); }}
+      style={{ flexShrink: 0, width: 52, height: 44, padding: 0, margin: "-4px 0", background: "transparent", border: "none", display: "grid", placeItems: "center", opacity: disabled ? .45 : 1, cursor: disabled ? "not-allowed" : "pointer" }}>
+      <span style={{ position: "relative", display: "block", width: 50, height: 30, borderRadius: 30, background: on ? "var(--green)" : "var(--line)", boxShadow: "inset 0 1px 2px rgba(0,0,0,.25)", transition: "background-color 180ms ease" }}>
+        <span style={{ position: "absolute", top: 3, left: 3, width: 24, height: 24, borderRadius: 24, background: "#fff", boxShadow: "0 2px 5px rgba(0,0,0,.35)", transition: "transform 180ms var(--sale)", transform: on ? "translateX(20px)" : "none" }} />
+      </span>
+    </button>
+  );
+}
+export const FilaSwitch = ({ t, sub, on, onChange, disabled, tono }) => <Fila t={t} sub={sub} tono={tono}><Interruptor on={on} onChange={onChange} disabled={disabled} label={t} /></Fila>;
+
+// Fila que se despliega y enseña su contenido debajo
+export function Plegable({ ico, t, sub, valor, children, abierto = false }) {
+  const [on, setOn] = useState(abierto);
+  return (
+    <div className="aj-fila-caja">
+      <button type="button" className="aj-fila" aria-expanded={on} onClick={() => setOn(!on)} style={{ ...fila, border: "none", background: "transparent", cursor: "pointer" }}>
+        {ico && <span className="aj-ico">{ico}</span>}<Textos t={t} sub={sub} />
+        {valor != null && <b style={{ flexShrink: 0, fontWeight: 680, fontVariantNumeric: "tabular-nums" }}>{valor}</b>}<Chev abajo girado={on} />
+      </button>
+      {on && <div className="tx-vista" style={{ padding: "4px 16px 16px" }}>{children}</div>}
+    </div>
+  );
+}
+
+// Barra de pestañas de vidrio: se queda arriba al bajar y la pastilla se desliza hasta la elegida
+export function Pestanas({ items, valor, onCambio, label }) {
+  const i = Math.max(0, items.findIndex(x => x[0] === valor));
+  const teclas = (e) => { const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (!d) return; e.preventDefault(); const n = (i + d + items.length) % items.length; onCambio(items[n][0]); e.currentTarget.children[n + 1]?.focus(); };
+  return (
+    <div role="tablist" aria-label={label} onKeyDown={teclas} style={{ ...PESTANAS, gridTemplateColumns: `repeat(${items.length}, minmax(0,1fr))` }}>
+      <span aria-hidden="true" className="aj-pastilla" style={{ ...PESTANA_ACTIVA, width: `calc((100% - 8px) / ${items.length})`, transform: `translateX(${i * 100}%)` }} />
+      {items.map(([k, t]) => { const on = k === items[i][0]; return <button key={k} type="button" role="tab" aria-selected={on} tabIndex={on ? 0 : -1} onClick={() => onCambio(k)} className="aj-pestana" style={{ position: "relative", minHeight: 44, padding: "0 4px", border: "none", background: "transparent", borderRadius: 18, fontWeight: on ? 680 : 600, fontSize: 14.5, color: on ? "var(--text)" : "var(--muted)", ...corta }}>{t}</button>; })}
+    </div>
+  );
+}
+
+// Chips para elegir barra
+export function ElegirBarra({ barras, valor, onElegir, children }) {
+  return (
+    <div className="aj-chips" role="group" aria-label="Barra">
+      {barras.map(b => { const on = b.id === valor; return <button key={b.id} type="button" aria-pressed={on} onClick={() => onElegir(b.id)} style={{ flexShrink: 0, minHeight: 44, padding: "0 18px", borderRadius: 22, border: "1px solid var(--line)", background: on ? "var(--text)" : "var(--surface2)", color: on ? "var(--bg)" : "var(--text)", fontWeight: 640, fontSize: 14.5, maxWidth: 220, ...corta }}>{b.name}</button>; })}
+      {children}
+    </div>
+  );
+}
+
+// Ventas por hora: la altura se calcula en píxeles para que cada columna mida lo que le toca
+export function PorHoras({ horas }) {
+  const max = Math.max(1, ...horas.map(h => h.n)), ALTO = 120;
+  return (
+    <div role="img" aria-label={"Tickets por hora: " + horas.map(h => `${h.h} h, ${h.n}`).join("; ")} style={{ display: "flex", alignItems: "flex-end", gap: 6, padding: "14px 16px 12px" }}>
+      {horas.map(h => (
+        <div key={h.k ?? h.h} style={{ flex: 1, minWidth: 0, maxWidth: 72, textAlign: "center", fontSize: 12, color: "var(--muted)", fontVariantNumeric: "tabular-nums" }}>
+          <b style={{ color: "var(--text)", fontWeight: 640 }}>{h.n || ""}</b>
+          <div style={{ height: Math.max(3, Math.round(h.n / max * ALTO)), margin: "4px 0 6px", background: h.n ? "var(--accent)" : "var(--line)", borderRadius: "8px 8px 3px 3px" }} />
+          {h.h}{horas.length > 9 ? "" : " h"}
+        </div>))}
+    </div>
+  );
+}
+
+export function BarraCantidad({ t, detalle, pct, color = "var(--accent)" }) {
+  return (
+    <div style={{ padding: "10px 16px" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 14.5, marginBottom: 7 }}><span style={{ fontWeight: 640, minWidth: 0, display: "inline-flex", alignItems: "center", gap: 8 }}>{t}</span><span style={{ color: "var(--muted)", flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>{detalle}</span></div>
+      <div style={{ height: 7, borderRadius: 7, background: "var(--line)", overflow: "hidden" }}><div style={{ height: "100%", width: `${Math.max(1, pct)}%`, borderRadius: 7, background: color }} /></div>
+    </div>
+  );
+}
+
+export function Vacio({ ico, t, sub, children }) {
+  return (
+    <div style={{ ...tarjeta, padding: "36px 24px", textAlign: "center" }}>
+      {ico && <div style={{ width: 60, height: 60, margin: "0 auto 16px", borderRadius: 20, display: "grid", placeItems: "center", color: "var(--accent)", background: "color-mix(in srgb, var(--accent) 14%, transparent)", border: "1px solid color-mix(in srgb, var(--accent) 30%, transparent)" }}>{ico}</div>}
+      <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: "-.02em" }}>{t}</div>
+      {sub && <p style={{ ...chico, fontSize: 14.5, margin: "6px auto 0", maxWidth: 380 }}>{sub}</p>}
+      {children && <div style={{ maxWidth: 320, margin: "20px auto 0" }}>{children}</div>}
+    </div>
+  );
+}
+
+// Al cambiar de pestaña o de apartado, la pantalla empieza por arriba
+export const subirDesde = (el) => { const c = el?.closest("[data-scroll]"); if (c) c.scrollTop = 0; };

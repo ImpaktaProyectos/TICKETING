@@ -1,10 +1,11 @@
 // ===================== TPV · CIERRE DE LA NOCHE =====================
-// Vista clara de lo que ha entrado y salido esta noche (con PDF) y del dinero que tienen los socios,
-// con el botón para confirmar cuando lo han devuelto.
+// Dos partes de Informes: «resumen» (lo que ha entrado y salido, con PDF) y «socios» (el dinero que tienen los socios,
+// con el botón para confirmar cuando lo han devuelto).
 import React, { useEffect, useMemo, useState } from "react";
 import { resumenNoche } from "./cierreNocheCalc";
 import * as sd from "./socioDeudas";
 import { Capa } from "./Capa";
+import { Grupo, Fila } from "./ajustes";
 
 const money = (v) => (Number(v) || 0).toLocaleString("es-ES", { style: "currency", currency: "EUR", useGrouping: "always" });
 const hora = (ts) => ts ? new Date(ts).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }) : "";
@@ -12,15 +13,16 @@ const fechaHora = (v) => v ? new Date(v).toLocaleString("es-ES", { day: "2-digit
 const P = (d) => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}><path d={d} /></svg>;
 const ICO = { pdf: "M12 4v12M7 11l5 5 5-5M5 20h14", ok: "M5 12l4 4 10-10", chev: "M6 9l6 6 6-6", user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0" };
 
+const punto = { display: "inline-block", width: 10, height: 10, borderRadius: 4, marginRight: 9 };
 const K = {
-  panel: { background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 16, padding: 16, marginBottom: 16 },
+  panel: { background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 22, boxShadow: "var(--sombra)", padding: 16, marginBottom: 22 },
   tile: { background: "var(--surface2)", border: "1px solid var(--line)", borderRadius: 14, padding: "12px 14px", minWidth: 0 },
   label: { fontSize: 12, color: "var(--muted)", fontWeight: 680 },
-  btn: { display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 7, minHeight: 44, padding: "0 16px", borderRadius: 12, fontWeight: 680, fontSize: 14, cursor: "pointer", border: "1px solid var(--line)", background: "var(--surface2)", color: "var(--text)" },
+  btn: { display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 7, minHeight: 44, padding: "0 16px", borderRadius: 16, fontWeight: 680, fontSize: 14, cursor: "pointer", border: "1px solid var(--line)", background: "var(--surface2)", color: "var(--text)" },
   bar: { height: 10, borderRadius: 6, background: "var(--line)", overflow: "hidden" },
 };
 
-export function CierreNoche({ ev, evSales, evGastos, res, role, flash }) {
+export function CierreNoche({ ev, evSales, evGastos, res, role, flash, parte, onCajas, acciones }) {
   const [devs, setDevs] = useState([]);
   const [devError, setDevError] = useState(false);
   const [abierta, setAbierta] = useState(null);      // categoría de gasto desplegada
@@ -39,7 +41,6 @@ export function CierreNoche({ ev, evSales, evGastos, res, role, flash }) {
 
   const R = useMemo(() => resumenNoche({ ev, sales: evSales, gastos: evGastos, reservados: res?.reservados || [], devoluciones: devs, aportaciones: aports || [] }), [ev, evSales, evGastos, res?.reservados, devs, aports]);
   const I = R.ingresos, G = R.gastos;
-  const maxBarra = Math.max(1, ...I.porBarra.map(b => b.total));
   const maxCat = Math.max(1, ...G.porCategoria.map(c => c.total));
 
   const descargar = async () => {
@@ -65,56 +66,41 @@ export function CierreNoche({ ev, evSales, evGastos, res, role, flash }) {
     catch { flash("No se ha podido deshacer", "warn"); } finally { setBusy(false); }
   };
 
-  const kpis = [
-    ["Ingresos", money(I.total), `${I.tickets} tickets`, "var(--green)"],
-    ["Gastos", money(G.total), G.n ? `${G.n} ${G.n === 1 ? "gasto" : "gastos"}` : "ninguno", G.total ? "var(--amber)" : "var(--text)"],
-    ["Resultado", money(R.resultado), "ingresos − gastos", R.resultado >= 0 ? "var(--green)" : "var(--red)"],
-    ["Deben los socios", money(R.sociosPendiente), R.sociosPendiente > 0 ? "por reponer en caja" : "nada pendiente", R.sociosPendiente > 0 ? "var(--amber)" : "var(--green)"],
-  ];
   const pctEf = I.total ? I.efectivo / I.total * 100 : 0, pctTa = I.total ? I.tarjeta / I.total * 100 : 0;
 
-  return (
-    <section aria-labelledby="cierre-noche-t" style={{ ...K.panel, borderColor: "color-mix(in srgb, var(--accent) 35%, var(--line))" }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", marginBottom: 14 }}>
-        <div style={{ minWidth: 0 }}>
-          <h3 id="cierre-noche-t" style={{ margin: 0, fontSize: 19, fontWeight: 740 }}>Cierre de la noche</h3>
-          <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 2 }}>Todo lo que ha entrado y salido en el TPV, clasificado</div>
+  const resumen = () => {
+    const metodos = I.efectivo > 0 || I.tarjeta > 0;
+    const estado = (id) => { const p = ev.puntos.find(x => x.id === id), e = p?.estado; return e === "abierta" ? "Vendiendo" : e === "cerrada" ? "Caja cerrada" : "Modo prueba"; };
+    const dato = (l, v, c, sub) => (
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, padding: "11px 0", borderTop: "1px solid var(--line)", fontSize: 15.5 }}>
+        <span>{l}{sub && <span style={{ color: "var(--muted)", fontSize: 13 }}> {sub}</span>}</span><b style={{ color: c, fontWeight: 680, fontVariantNumeric: "tabular-nums", flexShrink: 0 }}>{v}</b></div>);
+    return (
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 340px), 1fr))", gap: "0 24px", alignItems: "start" }}>
+        <div>
+          <section style={{ ...K.panel, padding: "20px 20px 8px" }}>
+            <div style={{ fontSize: 14, color: "var(--muted)" }}>Ingresos del evento</div>
+            <div style={{ fontSize: "clamp(34px, 11vw, 46px)", fontWeight: 740, letterSpacing: "-.045em", lineHeight: 1.1, margin: "2px 0 4px", fontVariantNumeric: "tabular-nums", overflowWrap: "anywhere" }}>{money(I.total)}</div>
+            <div style={{ fontSize: 14, color: "var(--muted)", marginBottom: 16 }}>{I.tickets} {I.tickets === 1 ? "ticket" : "tickets"}</div>
+            {metodos && <div role="img" aria-label={`Efectivo ${money(I.efectivo)}, tarjeta ${money(I.tarjeta)}`} style={{ display: "flex", gap: 3, height: 12, borderRadius: 8, overflow: "hidden", marginBottom: 10 }}>
+              {pctEf > 0 && <div style={{ width: `${pctEf}%`, background: "var(--green)" }} />}{pctTa > 0 && <div style={{ width: `${pctTa}%`, background: "#60a5fa" }} />}{I.sinMetodo > 0 && <div style={{ flex: 1, background: "var(--line)" }} />}
+            </div>}
+            {metodos && dato(<><i style={{ ...punto, background: "var(--green)" }} />Efectivo</>, money(I.efectivo))}
+            {metodos && dato(<><i style={{ ...punto, background: "#60a5fa" }} />Tarjeta</>, money(I.tarjeta))}
+            {metodos && I.sinMetodo > 0 && dato(<><i style={{ ...punto, background: "var(--line)" }} />Sin desglose</>, money(I.sinMetodo))}
+            {dato("Gastos", G.total ? `-${money(G.total)}` : money(0), G.total ? "var(--amber)" : "var(--muted)")}
+            {dato("Resultado", money(R.resultado), R.resultado >= 0 ? "var(--green)" : "var(--red)", "ingresos menos gastos")}
+            {R.sociosPendiente > 0 && dato("Deben los socios", money(R.sociosPendiente), "var(--amber)")}
+          </section>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 22 }}>
+            <button onClick={descargar} disabled={pdf} style={{ ...K.btn, flex: "1 1 180px", minHeight: 50, background: "var(--accent)", borderColor: "transparent", color: "#fff", opacity: pdf ? .6 : 1 }}>{P(ICO.pdf)}{pdf ? "Preparando…" : "Descargar PDF"}</button>
+            {acciones}
+          </div>
         </div>
-        <button onClick={descargar} disabled={pdf} style={{ ...K.btn, background: "var(--accent)", borderColor: "var(--accent)", color: "#fff", opacity: pdf ? .6 : 1 }}>{P(ICO.pdf)}{pdf ? "Preparando…" : "Descargar PDF"}</button>
-      </div>
-
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 10, marginBottom: 16 }}>
-        {kpis.map(([l, v, sub, c]) => <div key={l} style={K.tile}><div style={K.label}>{l}</div><div style={{ fontSize: 23, fontWeight: 740, color: c, marginTop: 4, letterSpacing: -.3 }}>{v}</div><div style={{ fontSize: 12, color: "var(--muted)", marginTop: 2 }}>{sub}</div></div>)}
-      </div>
-
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: 14 }}>
-        {/* ---------- Ingresos ---------- */}
-        <div style={K.tile}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, marginBottom: 10 }}><b style={{ fontSize: 15.5 }}>Ingresos</b><b style={{ color: "var(--green)", fontSize: 16 }}>{money(I.total)}</b></div>
-          {(I.efectivo > 0 || I.tarjeta > 0) && <>
-            <div role="img" aria-label={`Efectivo ${money(I.efectivo)}, tarjeta ${money(I.tarjeta)}`} style={{ display: "flex", height: 14, borderRadius: 7, overflow: "hidden", background: "var(--line)" }}>
-              <div style={{ width: `${pctEf}%`, background: "var(--green)" }} /><div style={{ width: `${pctTa}%`, background: "#60a5fa" }} />
-            </div>
-            <div style={{ display: "flex", gap: 14, flexWrap: "wrap", fontSize: 13, margin: "8px 0 12px" }}>
-              <span><span style={{ display: "inline-block", width: 10, height: 10, borderRadius: 3, background: "var(--green)", marginRight: 6 }} />Efectivo <b>{money(I.efectivo)}</b></span>
-              <span><span style={{ display: "inline-block", width: 10, height: 10, borderRadius: 3, background: "#60a5fa", marginRight: 6 }} />Tarjeta <b>{money(I.tarjeta)}</b></span>
-              {I.sinMetodo > 0 && <span style={{ color: "var(--muted)" }}>Sin desglose <b>{money(I.sinMetodo)}</b></span>}
-            </div>
-          </>}
-          {I.porBarra.length === 0 ? <div style={{ color: "var(--muted)", fontSize: 13.5, padding: "8px 0" }}>Aún no hay ventas esta noche.</div> : I.porBarra.map(b => (
-            <div key={b.id} style={{ marginBottom: 10 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 13.5, marginBottom: 4 }}><span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{b.nombre} <span style={{ color: "var(--muted)" }}>· {b.tickets} tickets</span></span><b>{money(b.total)}</b></div>
-              <div style={K.bar}><div style={{ height: "100%", width: `${b.total / maxBarra * 100}%`, background: "var(--green)", borderRadius: 6 }} /></div>
-            </div>))}
-          {(I.invitaciones.n > 0 || I.anuladas.n > 0) && <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 6 }}>
-            {I.invitaciones.n > 0 && <>Invitaciones: {I.invitaciones.n} ({money(I.invitaciones.valor)}). </>}{I.anuladas.n > 0 && <>Anuladas: {I.anuladas.n} ({money(I.anuladas.valor)}). </>}No suman.</div>}
-        </div>
-
-        {/* ---------- Gastos por categoría ---------- */}
-        <div style={K.tile}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, marginBottom: 10 }}><b style={{ fontSize: 15.5 }}>Gastos por categoría</b><b style={{ color: G.total ? "var(--amber)" : "var(--muted)", fontSize: 16 }}>{money(G.total)}</b></div>
-          {G.porCategoria.length === 0 ? <div style={{ color: "var(--muted)", fontSize: 13.5, padding: "8px 0" }}>Sin gastos de caja esta noche. Se apuntan desde el botón Caja de cada barra.</div> : G.porCategoria.map(c => { const on = abierta === c.k; return (
-            <div key={c.k} style={{ borderTop: "1px solid var(--line)" }}>
+        <div>
+          {I.porBarra.length > 0 && <Grupo titulo="Por barra">{I.porBarra.map(b => <Fila key={b.id} t={b.nombre} sub={`${estado(b.id)}, ${b.tickets} ${b.tickets === 1 ? "ticket" : "tickets"}`} valor={money(b.total)} onClick={onCajas} />)}</Grupo>}
+          {(G.porCategoria.length > 0 || G.cambio > 0) && <Grupo titulo="Gastos por categoría" pie="Se apuntan desde el botón Caja de cada barra.">
+            {G.porCategoria.map(c => { const on = abierta === c.k; return (
+            <div key={c.k} style={{ padding: "2px 16px" }}>
               <button onClick={() => setAbierta(on ? null : c.k)} aria-expanded={on} style={{ width: "100%", background: "transparent", border: "none", color: "var(--text)", cursor: "pointer", padding: "10px 0", textAlign: "left", font: "inherit" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13.5 }}>
                   <span style={{ width: 10, height: 10, borderRadius: 3, background: c.c, flexShrink: 0 }} />
@@ -131,12 +117,18 @@ export function CierreNoche({ ev, evSales, evGastos, res, role, flash }) {
                   <b style={{ flexShrink: 0 }}>{money(g.importe)}</b>
                 </div>))}</div>}
             </div>); })}
-          {G.cambio > 0 && <div style={{ borderTop: "1px solid var(--line)", paddingTop: 8, fontSize: 13, display: "flex", justifyContent: "space-between" }}><span style={{ color: "var(--muted)" }}>Cambio añadido a las cajas</span><b style={{ color: "var(--green)" }}>+{money(G.cambio)}</b></div>}
+            {G.cambio > 0 && <Fila t="Cambio añadido a las cajas" sub="No es un ingreso" valor={`+${money(G.cambio)}`} valorC="var(--green)" />}
+          </Grupo>}
         </div>
-      </div>
+      </div>);
+  };
 
+  return (
+    <>
+      {parte === "resumen" && resumen()}
+      {parte === "socios" && <section aria-label="Socios">
       {/* ---------- Dinero de los socios ---------- */}
-      <div style={{ ...K.tile, marginTop: 14 }}>
+      <div style={{ ...K.panel }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, flexWrap: "wrap", marginBottom: 4 }}>
           <b style={{ fontSize: 15.5 }}>Dinero que tienen los socios</b>
           <b style={{ color: R.sociosPendiente > 0 ? "var(--amber)" : "var(--green)", fontSize: 16 }}>{R.sociosPendiente > 0 ? `Deben ${money(R.sociosPendiente)}` : "Nada pendiente"}</b>
@@ -157,7 +149,7 @@ export function CierreNoche({ ev, evSales, evGastos, res, role, flash }) {
                   <b style={{ flexShrink: 0, color: it.pendiente > 0 ? "var(--text)" : "var(--muted)", textDecoration: it.pendiente > 0 ? "none" : "line-through" }}>{money(it.importe)}</b>
                   {puedeConfirmar && (it.pendiente > 0
                     ? <button onClick={() => setConfirmar({ socio: s.socio, items: [it] })} disabled={busy} aria-label={`Confirmar que ${s.socio} ha devuelto ${money(it.pendiente)}`} style={{ ...K.btn, minHeight: 44, padding: "0 10px", fontSize: 12.5, color: "var(--green)", borderColor: "var(--green)" }}>{P(ICO.ok)}Devuelto</button>
-                    : role === "admin" && <button onClick={() => deshacer(it)} disabled={busy} style={{ ...K.btn, minHeight: 36, padding: "0 10px", fontSize: 12, color: "var(--muted)" }}>Deshacer</button>)}
+                    : role === "admin" && <button onClick={() => deshacer(it)} disabled={busy} style={{ ...K.btn, minHeight: 44, padding: "0 10px", fontSize: 12, color: "var(--muted)" }}>Deshacer</button>)}
                 </div>))}</div>
               {puedeConfirmar && pend.length > 1 && <button onClick={() => setConfirmar({ socio: s.socio, items: pend })} disabled={busy} style={{ ...K.btn, width: "100%", marginTop: 8, background: "var(--green)", borderColor: "var(--green)", color: "#04231a" }}>{P(ICO.ok)}Ha devuelto todo · {money(s.pendiente)}</button>}
             </div>); })}</div>}
@@ -166,7 +158,7 @@ export function CierreNoche({ ev, evSales, evGastos, res, role, flash }) {
 
       {/* ---------- Cambio que han puesto los socios (hay que devolvérselo) ---------- */}
       {aports && R.cambioSocios.length > 0 && (
-        <div style={{ ...K.tile, marginTop: 14 }}>
+        <div style={{ ...K.panel }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, flexWrap: "wrap", marginBottom: 4 }}>
             <b style={{ fontSize: 15.5 }}>Cambio que han puesto los socios</b>
             <b style={{ color: R.cambioPendiente > 0 ? "#60a5fa" : "var(--green)", fontSize: 16 }}>{R.cambioPendiente > 0 ? `Hay que devolver ${money(R.cambioPendiente)}` : "Todo devuelto"}</b>
@@ -182,6 +174,8 @@ export function CierreNoche({ ev, evSales, evGastos, res, role, flash }) {
           </div>
         </div>)}
 
+      </section>}
+
       {confirmar && (<Capa>
         <div role="dialog" aria-modal="true" aria-label="Confirmar devolución" onClick={() => !busy && setConfirmar(null)} style={{ position: "fixed", inset: 0, zIndex: 200, background: "rgba(0,0,0,.6)", display: "grid", placeItems: "center", padding: 16 }}>
           <div onClick={e => e.stopPropagation()} style={{ background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 18, padding: 20, width: "100%", maxWidth: 420 }}>
@@ -195,6 +189,6 @@ export function CierreNoche({ ev, evSales, evGastos, res, role, flash }) {
             </div>
           </div>
         </div></Capa>)}
-    </section>
+    </>
   );
 }

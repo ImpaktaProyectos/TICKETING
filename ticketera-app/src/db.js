@@ -15,7 +15,7 @@ const evFromDb = (e) => ({
   pin_admin: e.pin_admin, pin_admin_huella: e.pin_admin_huella || null,
   puntos: (e.ticket_puntos || []).map(puntoFromDb),
 });
-const saleFromDb = (s) => ({ id: s.id, clientUuid: s.client_uuid, code: s.codigo, num: s.numero, eventId: s.evento_id, puntoId: s.punto_id, productId: s.producto_id, name: s.nombre, price: Number(s.precio), ts: new Date(s.creado_en).getTime(), voided: s.anulada, closureId: s.closure_id, operario: s.operario, pago: s.metodo_pago, invite: /^invitacion/.test(s.metodo_pago || ""), inviteValue: /^invitacion/.test(s.metodo_pago || "") ? (Number(String(s.metodo_pago).split(":")[1]) || 0) : 0, entregado: s.entregado != null ? Number(s.entregado) : null, cambio: s.cambio != null ? Number(s.cambio) : null, upd: s.actualizado_en || s.creado_en || null, synced: true });
+const saleFromDb = (s) => ({ id: s.id, clientUuid: s.client_uuid, code: s.codigo, num: s.numero, eventId: s.evento_id, puntoId: s.punto_id, productId: s.producto_id, name: s.nombre, price: Number(s.precio), ts: new Date(s.creado_en).getTime(), voided: s.anulada, closureId: s.closure_id, operario: s.operario, pago: s.metodo_pago, invite: /^invitacion/.test(s.metodo_pago || ""), inviteValue: /^invitacion/.test(s.metodo_pago || "") ? (Number(String(s.metodo_pago).split(":")[1]) || 0) : 0, entregado: s.entregado != null ? Number(s.entregado) : null, cambio: s.cambio != null ? Number(s.cambio) : null, upd: s.actualizado_en || s.creado_en || null, voidBy: s.anulada_por || "", voidTs: s.anulada_en ? new Date(s.anulada_en).getTime() : null, synced: true });
 const gastoFromDb = (g) => ({ tipo: g.tipo === "entrada" ? "entrada" : "gasto", id: g.id, eventId: g.evento_id, puntoId: g.punto_id, importe: Number(g.importe), concepto: g.concepto || "", categoria: g.categoria || "", crmGastoId: g.crm_gasto_id || null, por: g.registrado_por || "", ts: new Date(g.creado_en).getTime(), voided: !!g.anulado, closureId: g.closure_id, synced: true });
 const closureFromDb = (c) => ({ id: c.id, eventId: c.evento_id, puntoId: c.punto_id, count: c.tickets, revenue: Number(c.facturacion), voids: c.anulaciones, lines: c.detalle || [], efectivo: Number(c.efectivo || 0), tarjeta: Number(c.tarjeta || 0), fondo: Number(c.fondo || 0), contado: c.contado != null ? Number(c.contado) : null, gastos: Number(c.gastos || 0), entradas: Number(c.entradas || 0), esperado: c.esperado != null ? Number(c.esperado) : null, ts: new Date(c.creado_en).getTime(), por: c.cerrado_por || "", revertidoEn: c.revertido_en || null, revertidoPor: c.revertido_por || "" });
 
@@ -43,8 +43,8 @@ async function fetchAll(buildQuery, pageSize = 1000) {
 // Todas las ventas de un evento, por tramos de número de ticket (no por páginas con salto):
 // cada tramo usa el índice (dueño, evento, número) y cuesta lo mismo sea el primero o el 30.º.
 // Antes, cada página de 1.000 ordenaba todas las ventas de la cuenta (700 ms un festival; ahora 30 ms).
-// Solo las columnas que usa la app (sin dueño ni datos internos de la anulación: ~20 % menos por venta)
-const COLS_VENTA = "id, client_uuid, codigo, numero, evento_id, punto_id, producto_id, nombre, precio, creado_en, anulada, closure_id, operario, metodo_pago, entregado, cambio";
+// Solo las columnas que usa la app (sin dueño ni datos internos). Quién y cuándo anuló sí se carga: lo enseña Informes
+const COLS_VENTA = "id, client_uuid, codigo, numero, evento_id, punto_id, producto_id, nombre, precio, creado_en, anulada, closure_id, operario, metodo_pago, entregado, cambio, anulada_por, anulada_en";
 let colsVenta = COLS_VENTA + ", actualizado_en";   // sin la migración de rendimiento, la columna aún no existe
 async function fetchVentasEvento(eventId, pageSize = 1000) {
   const out = [], vistos = new Set();

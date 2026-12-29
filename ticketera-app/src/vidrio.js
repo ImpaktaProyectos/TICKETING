@@ -33,6 +33,10 @@ export const vidrio = { backdropFilter: DESENFOQUE, WebkitBackdropFilter: DESENF
 export const HUECO_NAV = "calc(82px + env(safe-area-inset-bottom))";
 export const NAV_FLOTANTE = { position: "absolute", left: 8, right: 8, bottom: "var(--nav-abajo, max(8px, calc(env(safe-area-inset-bottom) - 14px)))", zIndex: 18, height: 64, boxSizing: "border-box", display: "flex", padding: 4, borderRadius: 26, background: "color-mix(in srgb, var(--solido) 93%, transparent)", border: "1px solid var(--line)", boxShadow: "var(--sombra-alta)", ...vidrio };
 
+// Barra de pestañas (Informes): el mismo vidrio que la barra de abajo, pegada arriba al bajar
+export const PESTANAS = { position: "sticky", top: 6, zIndex: 12, display: "grid", padding: 4, marginBottom: 18, maxWidth: 560, borderRadius: 24, background: "color-mix(in srgb, var(--solido) 88%, transparent)", border: "1px solid var(--line)", boxShadow: "var(--sombra-alta)", ...vidrio };
+export const PESTANA_ACTIVA = { position: "absolute", top: 4, bottom: 4, left: 4, borderRadius: 19, background: "var(--activo)", boxShadow: "var(--sombra)", transition: "transform 240ms var(--sale)" };
+
 // Botón redondo a la derecha de la barra de abajo (el «+» del CRM); la barra se encoge para dejarle sitio y así nunca tapa contenido.
 export const NAV_CON_BOTON = { ...NAV_FLOTANTE, right: 80 };
 export const BOTON_NAV = { position: "absolute", right: 8, bottom: NAV_FLOTANTE.bottom, zIndex: 18, width: 64, height: 64, borderRadius: 32 };
@@ -83,6 +87,16 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):
 /* El contador salta al vender: confirma de un vistazo que el toque ha entrado */
 .tx-salta{animation:txSalta 220ms var(--sale)}
 @keyframes txSalta{from{transform:scale(1.35)}}
+/* Listas de Configurar e Informes: línea fina entre filas y respuesta al dedo sin encoger la fila entera */
+.aj-grupo>*+*{border-top:1px solid var(--line)!important}
+.aj-ico{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;flex-shrink:0;background:var(--surface2);box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+button.aj-fila{transition:background-color 160ms ease}
+button.aj-fila:not(:disabled):active{transform:none;background:var(--activo)!important}
+button.aj-fila:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:20px}
+.aj-chips{display:flex;gap:8px;overflow-x:auto;margin:0 -12px 16px;padding:2px 12px;scrollbar-width:none}
+.aj-chips::-webkit-scrollbar{display:none}
+@media (hover:hover) and (pointer:fine){button.aj-fila:not(:disabled):hover{filter:none;background:var(--surface2)!important}}
+@media (prefers-reduced-motion:reduce){.aj-pastilla{transition:none!important}}
 /* Avisos: bajan desde arriba, como en el iPhone */
 .tx-aviso{animation:txAviso 320ms var(--cajon)}
 @keyframes txAviso{from{opacity:0;transform:translate(-50%,-130%)}}

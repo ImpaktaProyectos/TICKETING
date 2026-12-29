@@ -1,4 +1,5 @@
 import { confirmar } from "./confirmar";
+import { Titulo, Grupo, Fila, FilaSwitch, Interruptor, Plegable, Pestanas, ElegirBarra, PorHoras, BarraCantidad, Vacio, subirDesde } from "./ajustes";
 import { VIDRIO_CSS, vidrio, NAV_FLOTANTE, HUECO_NAV, CASILLA } from "./vidrio";
 import React, { useReducer, useState, useMemo, useEffect, useRef, lazy, Suspense } from "react";
 import { createPortal } from "react-dom";
@@ -66,7 +67,7 @@ const Validador = lazy(() => import("./qr/Validador.jsx"));
    ========================================================================== */
 
 const PALETTE = ["#ff5a5f", "#ffb400", "#22d3a6", "#3b82f6", "#a855f7", "#ec4899", "#f97316", "#14b8a6", "#eab308", "#6366f1"];
-const money = (n) => new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" }).format(n || 0);
+const money = (n) => new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR", useGrouping: "always" }).format(n || 0);
 const timeNow = () => new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 const dateFmt = (iso) => { try { const d = new Date(iso + "T00:00:00"); if (!iso || isNaN(d)) return iso || "Sin fecha"; return d.toLocaleDateString("es-ES", { day: "2-digit", month: "long", year: "numeric" }); } catch { return iso; } };
 const shortCode = (id) => String(id).slice(0, 6).toUpperCase();
@@ -78,7 +79,7 @@ const fechaHora = (v) => { if (!v) return ""; const d = new Date(v); if (isNaN(d
 // Movimientos de caja: "gasto" = dinero que sale del cajón · "entrada" = cambio que se añade
 const isEntrada = (g) => g && g.tipo === "entrada";
 const sumMov = (arr, tipo) => round2((arr || []).filter(g => !g.voided && (tipo === "entrada" ? isEntrada(g) : !isEntrada(g))).reduce((t, g) => t + g.importe, 0));
-const APP_VERSION = "2026.12.28e";   // súbela al publicar cambios para verificar la actualización
+const APP_VERSION = "2026.12.29a";   // súbela al publicar cambios para verificar la actualización
 globalThis.TIXFAST_VERSION = APP_VERSION;
 // App instalada en iPhone: medidas junto a la versión, para ver en una captura si iOS da la pantalla entera
 // (alto real / alto que da iOS / margen de arriba-abajo)
@@ -430,6 +431,9 @@ export default function App() {
   const [fromCache, setFromCache] = useState(false);   // arrancó sin servidor: usando la copia guardada
   const isMobile = useIsMobile();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [cfgSec, setCfgSec] = useState(null);          // apartado abierto en Configurar (null = portada)
+  const [infTab, setInfTab] = useState("resumen");     // pestaña de Informes
+  const [verCopias, setVerCopias] = useState(false);   // copias de seguridad (desde el menú)
   const [verCaja, setVerCaja] = useState(null);       // TPV en el móvil: null (todas las cajas) | "detalle" | "vender"
   const [masNav, setMasNav] = useState(false);   // «Más» de la barra de abajo
   const [updateReady, setUpdateReady] = useState(false);
@@ -703,7 +707,7 @@ export default function App() {
   const sell = (product, qty = 1) => {
     if (!ev.id || !punto?.id) { flash("Sin datos del evento · conéctate a internet", "warn"); return; }
     if (product.soldOut) { flash("Producto agotado", "warn"); return; }
-    if (ev.closed) { flash("Caja cerrada · no se puede vender", "warn"); return; }
+    if (ev.closed) { flash("Las ventas de este evento están terminadas", "warn"); return; }
     const time = timeNow();
     if (testMode) { imprimirPrueba(product, qty); flash("Prueba (no cuenta)"); return; }
     // Venta avanzada: primero se cobra (efectivo/tarjeta + cambio), luego se imprime
@@ -736,13 +740,13 @@ export default function App() {
   const sellInvite = (product, qty = 1) => {
     if (!ev.id || !punto?.id) { flash("Sin datos del evento · conéctate a internet", "warn"); return; }
     if (product.soldOut) { flash("Producto agotado", "warn"); return; }
-    if (ev.closed) { flash("Caja cerrada · no se puede vender", "warn"); return; }
+    if (ev.closed) { flash("Las ventas de este evento están terminadas", "warn"); return; }
     if (testMode) { imprimirPrueba(product, qty); flash("Prueba (no cuenta)"); return; }
     doSell(product, qty, null, true);
   };
   const sellComboInvite = (combo) => {
     if (!ev.id || !punto?.id) { flash("Sin datos del evento · conéctate a internet", "warn"); return; }
-    if (ev.closed) { flash("Caja cerrada · no se puede vender", "warn"); return; }
+    if (ev.closed) { flash("Las ventas de este evento están terminadas", "warn"); return; }
     const vouchers = [];
     (combo.items || []).forEach(it => { const p = punto.products.find(x => x.id === it.productId); if (p) for (let k = 0; k < (it.qty || 1); k++) vouchers.push(p); });
     if (!vouchers.length) { flash("Bono sin productos válidos", "warn"); return; }
@@ -756,7 +760,7 @@ export default function App() {
 
   const sellMany = (items) => {
     if (!ev.id || !punto?.id) { flash("Sin datos del evento · conéctate a internet", "warn"); return; }
-    if (ev.closed) { flash("Caja cerrada · no se puede vender", "warn"); return; }
+    if (ev.closed) { flash("Las ventas de este evento están terminadas", "warn"); return; }
     const time = timeNow();
     if (testMode) {
       const tks = [];
@@ -816,7 +820,7 @@ export default function App() {
   // Bono / oferta: registra UNA venta al precio del bono e imprime todos los vales de un clic
   const sellCombo = (combo) => {
     if (!ev.id || !punto?.id) { flash("Sin datos del evento · conéctate a internet", "warn"); return; }
-    if (ev.closed) { flash("Caja cerrada · no se puede vender", "warn"); return; }
+    if (ev.closed) { flash("Las ventas de este evento están terminadas", "warn"); return; }
     const vouchers = [];
     (combo.items || []).forEach(it => { const p = punto.products.find(x => x.id === it.productId); if (p) for (let k = 0; k < (it.qty || 1); k++) vouchers.push(p); });
     if (!vouchers.length) { flash("Bono sin productos válidos", "warn"); return; }
@@ -841,7 +845,7 @@ export default function App() {
   // ===== Reservados VIP =====
   const abrirCobroRes = (item, fijo = null) => {
     if (!ev.id || !punto?.id) { flash("Sin datos del evento · conéctate a internet", "warn"); return; }
-    if (ev.closed) { flash("Caja cerrada · no se puede vender", "warn"); return; }
+    if (ev.closed) { flash("Las ventas de este evento están terminadas", "warn"); return; }
     if (!resCfg(ev).puntos.includes(punto.id)) { flash(`Los reservados no se cobran en ${punto.name}`, "warn"); return; }
     setResCobro({ item, fijo });
   };
@@ -888,7 +892,7 @@ export default function App() {
   // Venta de un socio desde el móvil: sin ticket, a la caja que elija, con efectivo/tarjeta y PIN de admin
   const venderSocio = (d) => {
     if (!ev.id) { flash("Sin datos del evento · conéctate a internet", "warn"); return; }
-    if (ev.closed) { flash("Caja cerrada · no se puede vender", "warn"); return; }
+    if (ev.closed) { flash("Las ventas de este evento están terminadas", "warn"); return; }
     setResSocio(null);
     const { item, reservado, precio, metodo, caja, socio } = d;
     const folio = nextFolios(ev.id, caja.id, serieDe(caja), 1)[0];
@@ -1095,8 +1099,8 @@ export default function App() {
       baseDispatch({ type: "HYDRATE_SALES", sales: stateRef.current.sales.filter(s => s.eventId !== ev.id) });
       resetFolios(ev.id, ev.puntos.map(p => p.id));
       await hydrate();
-      flash("Estadísticas reseteadas");
-    } catch (e) { flash("Error al resetear", "warn"); }
+      flash("Ventas y cierres borrados");
+    } catch (e) { flash("No se han podido borrar las ventas", "warn"); }
   };
 
   // Borrar un evento: va a la papelera 30 días (se puede rescatar). Necesita internet.
@@ -1104,7 +1108,7 @@ export default function App() {
     try { await db.borrarEvento(e.id); }
     catch (err) { flash(err?.mostrar ? err.message : "No se ha podido borrar el evento", "warn"); return false; }
     await hydrate().catch(() => {});
-    flash(`«${e.name}» está en la papelera. Puedes rescatarlo durante ${db.DIAS_PAPELERA} días desde Evento › Eventos borrados.`);
+    flash(`«${e.name}» está en la papelera. Puedes rescatarlo durante ${db.DIAS_PAPELERA} días en Configurar › Reiniciar o borrar.`);
     return true;
   };
   const restaurarEvento = async (e) => {
@@ -1150,10 +1154,10 @@ export default function App() {
   };
 
   // Quien ya entró como administrador ve la facturación sin volver a poner el PIN
-  const avisoPin = role === "admin" && pinsDeFabrica(ev) ? (
+  const avisoPin = role === "admin" && view !== "config" && pinsDeFabrica(ev) ? (
     <div role="alert" style={S.pinAviso}>
       <span style={{ flex: 1, minWidth: 0 }}><b>PIN de fábrica.</b> Este evento aún usa 1234. Cualquiera puede adivinarlo.</span>
-      {view !== "config" && <button onClick={() => setView("config")} style={{ ...S.smallBtn, flexShrink: 0, background: "rgba(0,0,0,.2)", color: "inherit", borderColor: "rgba(0,0,0,.25)" }}>Cambiar ahora</button>}
+      <button onClick={() => { setCfgSec("pin"); setView("config"); }} style={{ ...S.smallBtn, flexShrink: 0, background: "rgba(0,0,0,.2)", color: "inherit", borderColor: "rgba(0,0,0,.25)" }}>Cambiar ahora</button>
     </div>
   ) : null;
   const exitToLogin = () => { setVerCaja(null); setRole(null); setView("pos"); setAppMode("tpv"); };
@@ -1185,8 +1189,8 @@ export default function App() {
   const allNav = [
     { id: "pos", label: "TPV", icon: "pos", roles: ["admin"] },
     { id: "template", label: "Plantilla", icon: "template", mas: true, roles: ["admin"] },
-    { id: "config", label: "Evento", icon: "config", roles: ["admin"] },
-    { id: "reservados", label: "Reservados", short: "VIP", icon: "vip", roles: ["admin"] },
+    { id: "config", label: "Configurar", icon: "config", roles: ["admin"] },
+    { id: "reservados", label: "Reservados", icon: "vip", roles: ["admin"] },
     { id: "reports", label: "Informes", icon: "reports", roles: ["admin"] },
     { id: "history", label: "Histórico", icon: "history", mas: true, roles: ["admin"] },
     { id: "crm", label: "CRM", icon: "crm", mas: true, roles: ["admin"] },
@@ -1197,7 +1201,8 @@ export default function App() {
   const navMas = navItems.length > 5 ? navItems.filter(n => n.mas) : [];
   const navAbajo = navMas.length ? [...navItems.filter(n => !n.mas), { id: "__mas", label: "Más", icon: "more" }] : navItems;
   const vista = safeView !== "pos" ? null : !verCaja || !punto?.id ? "resumen" : verCaja;
-  const goNav = (id) => { setMasNav(false); setVerCaja(null); if (id === "crm") { setMenuOpen(false); setAppMode("crm"); } else setView(id); };
+  // «sub»: apartado de Configurar o pestaña de Informes que se abre (sin él, la portada)
+  const goNav = (id, sub = null) => { setMasNav(false); setVerCaja(null); setCfgSec(id === "config" ? sub : null); setInfTab(id === "reports" && sub ? sub : "resumen"); if (id === "crm") { setMenuOpen(false); setAppMode("crm"); } else setView(id); };
 
   const syncNow = async () => { const r = await db.syncPending(); setPending(db.pendingCount()); if (r.synced) { flash(`${r.synced} ventas sincronizadas`); await hydrate().catch(() => {}); } else flash(pending ? "Aún sin conexión" : "Todo sincronizado"); };
   const OnlinePill = ({ small }) => (
@@ -1307,9 +1312,9 @@ export default function App() {
             <select value={ev.id} aria-label="Evento" onChange={e => { setVerCaja(null); dispatch({ type: "SELECT_EVENT", id: e.target.value }); }} style={{ ...S.select, ...S.mSelect, flex: 1, minWidth: 0 }}>{ordenarEventos(state.events).map(e => <option key={e.id} value={e.id}>{e.name} · {estadoFecha(e).t.toLowerCase()}</option>)}</select>
             <button onClick={() => setMenuOpen(true)} style={S.iconBtn} aria-label="Menú"><Ic n="menu" /></button>
           </header>
-          <div key={safeView + (vista || "")} className="tx-vista" style={{ padding: 12, paddingBottom: HUECO_NAV, flex: 1, minHeight: 0, overflowX: "hidden", overflowY: "auto", WebkitOverflowScrolling: "touch" }}>
+          <div data-scroll key={safeView + (vista || "") + (safeView === "config" ? cfgSec || "" : "")} className="tx-vista" style={{ padding: 12, paddingBottom: HUECO_NAV, flex: 1, minHeight: 0, overflowX: "hidden", overflowY: "auto", WebkitOverflowScrolling: "touch" }}>
             {vista !== "vender" && vista !== "detalle" && avisoPin}
-            {vista === "resumen" && <ResumenCajas Ic={Ic} ev={ev} puntos={activePuntos} sales={evSales} conectadas={imp.conectadas} onConfig={() => goNav("config")}
+            {vista === "resumen" && <ResumenCajas Ic={Ic} ev={ev} puntos={activePuntos} sales={evSales} conectadas={imp.conectadas} onConfig={() => goNav("config", "productos")}
               onCaja={(id) => { dispatch({ type: "SET_PUNTO", id }); setVerCaja("detalle"); }} />}
             {vista === "detalle" && <DetalleCaja key={punto.id} Ic={Ic} ev={ev} punto={punto} sales={evSales}
               conectada={!!imp.conectadas[punto.id]} destino={imp.destino} setDestino={imp.setDestino}
@@ -1319,11 +1324,9 @@ export default function App() {
             {vista === "vender" && <POS aviso={porDonde} punto={punto} totals={totals} rankCounts={rankCounts} onReorder={reorderProducts} onSetSortMode={setPuntoSortMode} onSell={sell} onInvite={sellInvite} onComboInvite={sellComboInvite} onSellMany={sellMany} onVoid={() => voidLast(role)} onReprint={reprint} canReprint={!!printJob} onRecibo={reciboCliente} canRecibo={!!ultimaVenta} onCombo={sellCombo} extra={lineaRes} testMode={testMode} closed={ev.closed} advanced={!!ev.advanced} canArrange={isPriv} onGasto={() => { if (testMode) { flash("Inicia la venta para usar la caja", "warn"); return; } setShowGasto(true); }} onIniciar={pedirIniciar} gastoTotal={sumMov(turnoMovs, "gasto")} entradaTotal={sumMov(turnoMovs, "entrada")} fondo={punto.fondo} />}
             {safeView === "reservados" && vistaRes({ onCerrar: () => setView("pos"), enBarra: true })}
             {safeView === "template" && <TemplateDesigner ev={ev} dispatch={dispatch} flash={flash} />}
-            {safeView === "config" && <EventConfig state={state} ev={ev} punto={punto} evSales={evSales} role={role} onReset={resetStats} onBorrar={borrarEvento} onRestaurar={restaurarEvento} onEliminar={eliminarEvento} dispatch={dispatch} flash={flash} />}
+            {safeView === "config" && <EventConfig sec={cfgSec} setSec={setCfgSec} onIr={goNav} state={state} ev={ev} punto={punto} evSales={evSales} role={role} onReset={resetStats} onBorrar={borrarEvento} onRestaurar={restaurarEvento} onEliminar={eliminarEvento} dispatch={dispatch} flash={flash} />}
             {safeView === "history" && <Historico state={state} flash={flash} onOpenEvent={(id) => { dispatch({ type: "SELECT_EVENT", id }); setView("pos"); }} />}
-            {safeView === "reports" && <CierreNoche ev={ev} evSales={evSales} evGastos={evGastos} res={res} role={role} flash={flash} />}
-            {safeView === "reports" && <InformeReservados ev={ev} res={res} sales={evSales} isMobile={isMobile} />}
-            {safeView === "reports" && <Reports ev={ev} evSales={evSales} evGastos={evGastos} cierres={state.closures.filter(c => c.eventId === ev.id)} onRevertirZ={revertirZ} onVincular={vincularGasto} onVoidGasto={anularGasto} onPasarPrueba={pasarPrueba} role={role} onVoid={(sale) => voidOne(sale, role)} onCierreZ={cierreZ} flash={flash} onBackup={() => makeBackup(true)} lastBackup={lastBackup} onImported={async () => { setPending(db.pendingCount()); if (navigator.onLine) { await db.syncPending(); setPending(db.pendingCount()); await hydrate().catch(() => {}); } }} />}
+            {safeView === "reports" && <Informes key={ev.id} tab={infTab} setTab={setInfTab} onIr={goNav} onCopias={() => setVerCopias(true)} res={res} ev={ev} evSales={evSales} evGastos={evGastos} cierres={state.closures.filter(c => c.eventId === ev.id)} onRevertirZ={revertirZ} onVincular={vincularGasto} onVoidGasto={anularGasto} onPasarPrueba={pasarPrueba} role={role} onVoid={(sale) => voidOne(sale, role)} onCierreZ={cierreZ} flash={flash} />}
           </div>
           {/* La barra de abajo está siempre (también en Reservados): se navega igual desde cualquier pantalla */}
           <nav style={S.bottomNav}>
@@ -1351,6 +1354,7 @@ export default function App() {
               <div style={{ display: "flex", gap: 6, margin: "10px 0 12px", flexWrap: "wrap" }}><OnlinePill /><PrinterPill /><MovilPill /></div>
               <div style={S.sideDivider} />
               {role === "admin" && <MenuRow icon="bell" label="Avisos en el móvil" onClick={() => setAvisosAbierto(true)} />}
+              {role === "admin" && <MenuRow icon="shield" label="Copias de seguridad" onClick={() => setVerCopias(true)} right={pending ? <span style={{ fontSize: 12, color: "var(--amber)" }}>{pending} sin subir</span> : null} />}
               <MenuRow icon="printer" label="Ticket de prueba" onClick={testPrint} />
               <MenuRow icon="swap" label="Cambiar de rol" onClick={exitToLogin} />
               <MenuRow icon="logout" label="Cerrar sesión" onClick={() => logout()} tone="danger" />
@@ -1364,16 +1368,14 @@ export default function App() {
                 <button onClick={() => setShowRevenue(true)} style={S.topBtn}><span style={{ color: "var(--accent)", display: "flex" }}><Ic n="euro" s={17} /></span>Consultar facturación</button>
               </div>
             </header>
-            <div key={safeView} className="tx-vista" style={{ padding: 22, flex: 1, overflow: "auto" }}>
+            <div data-scroll key={safeView} className="tx-vista" style={{ padding: 22, flex: 1, overflow: "auto" }}>
               {avisoPin}
               {safeView === "pos" && <POS punto={punto} totals={totals} rankCounts={rankCounts} onReorder={reorderProducts} onSetSortMode={setPuntoSortMode} onSell={sell} onInvite={sellInvite} onComboInvite={sellComboInvite} onSellMany={sellMany} onVoid={() => voidLast(role)} onReprint={reprint} canReprint={!!printJob} onRecibo={reciboCliente} canRecibo={!!ultimaVenta} onCombo={sellCombo} extra={lineaRes} testMode={testMode} closed={ev.closed} advanced={!!ev.advanced} canArrange={isPriv} onGasto={() => { if (testMode) { flash("Inicia la venta para usar la caja", "warn"); return; } setShowGasto(true); }} onIniciar={pedirIniciar} gastoTotal={sumMov(turnoMovs, "gasto")} entradaTotal={sumMov(turnoMovs, "entrada")} fondo={punto.fondo} />}
               {safeView === "reservados" && vistaRes({ onCerrar: () => setView("pos") })}
             {safeView === "template" && <TemplateDesigner ev={ev} dispatch={dispatch} flash={flash} />}
-              {safeView === "config" && <EventConfig state={state} ev={ev} punto={punto} evSales={evSales} role={role} onReset={resetStats} onBorrar={borrarEvento} onRestaurar={restaurarEvento} onEliminar={eliminarEvento} dispatch={dispatch} flash={flash} />}
+              {safeView === "config" && <EventConfig sec={cfgSec} setSec={setCfgSec} onIr={goNav} state={state} ev={ev} punto={punto} evSales={evSales} role={role} onReset={resetStats} onBorrar={borrarEvento} onRestaurar={restaurarEvento} onEliminar={eliminarEvento} dispatch={dispatch} flash={flash} />}
               {safeView === "history" && <Historico state={state} flash={flash} onOpenEvent={(id) => { dispatch({ type: "SELECT_EVENT", id }); setView("pos"); }} />}
-            {safeView === "reports" && <CierreNoche ev={ev} evSales={evSales} evGastos={evGastos} res={res} role={role} flash={flash} />}
-            {safeView === "reports" && <InformeReservados ev={ev} res={res} sales={evSales} isMobile={isMobile} />}
-            {safeView === "reports" && <Reports ev={ev} evSales={evSales} evGastos={evGastos} cierres={state.closures.filter(c => c.eventId === ev.id)} onRevertirZ={revertirZ} onVincular={vincularGasto} onVoidGasto={anularGasto} onPasarPrueba={pasarPrueba} role={role} onVoid={(sale) => voidOne(sale, role)} onCierreZ={cierreZ} flash={flash} onBackup={() => makeBackup(true)} lastBackup={lastBackup} onImported={async () => { setPending(db.pendingCount()); if (navigator.onLine) { await db.syncPending(); setPending(db.pendingCount()); await hydrate().catch(() => {}); } }} />}
+            {safeView === "reports" && <Informes key={ev.id} tab={infTab} setTab={setInfTab} onIr={goNav} onCopias={() => setVerCopias(true)} res={res} ev={ev} evSales={evSales} evGastos={evGastos} cierres={state.closures.filter(c => c.eventId === ev.id)} onRevertirZ={revertirZ} onVincular={vincularGasto} onVoidGasto={anularGasto} onPasarPrueba={pasarPrueba} role={role} onVoid={(sale) => voidOne(sale, role)} onCierreZ={cierreZ} flash={flash} />}
             </div>
           </main>
         </div>
@@ -1383,6 +1385,8 @@ export default function App() {
       {role === "admin" && <Suspense fallback={null}>
         {avisosAbierto ? <AvisosHoja ev={ev} events={state.events} flash={flash} onCerrar={() => setAvisosAbierto(false)} /> : <InvitarAvisos flash={flash} />}
       </Suspense>}
+
+      {verCopias && role === "admin" && <CopiasSeguridad ev={ev} flash={flash} onBackup={() => makeBackup(true)} lastBackup={lastBackup} onClose={() => setVerCopias(false)} onImported={async () => { setPending(db.pendingCount()); if (navigator.onLine) { await db.syncPending(); setPending(db.pendingCount()); await hydrate().catch(() => {}); } }} />}
 
       {/* ===== Menú móvil (hoja inferior) ===== */}
       {isMobile && masNav && (
@@ -1423,6 +1427,7 @@ export default function App() {
             <div style={{ display: "flex", gap: 8, marginBottom: 14 }}><OnlinePill /><PrinterPill /></div>
             <div className="menu-group" style={S.menuGroup}>
               {role === "admin" && <MenuRow big icon="bell" label="Avisos en el móvil" onClick={() => { setMenuOpen(false); setAvisosAbierto(true); }} right={<span style={{ color: "var(--muted)" }}><Ic n="chev" s={16} /></span>} />}
+              {role === "admin" && <MenuRow big icon="shield" label="Copias de seguridad" onClick={() => { setMenuOpen(false); setVerCopias(true); }} right={<span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: pending ? "var(--amber)" : "var(--muted)" }}>{pending ? `${pending} sin subir` : ""}<span style={{ color: "var(--muted)" }}><Ic n="chev" s={16} /></span></span>} />}
               <MenuRow big icon="printer" label="Ticket de prueba" onClick={() => { setMenuOpen(false); testPrint(); }} right={<span style={{ color: "var(--muted)" }}><Ic n="chev" s={16} /></span>} />
               <MenuRow big icon="refresh" label="Buscar actualización" onClick={async () => { if (!navigator.onLine || !(await fetch("/manifest.webmanifest", { cache: "no-store" }).then(r => r.ok).catch(() => false))) { flash("Sin internet: no se puede actualizar ahora (la app sigue funcionando)", "warn"); return; } try { const rs = await navigator.serviceWorker?.getRegistrations?.() || []; for (const r of rs) await r.unregister(); const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } catch {} window.location.reload(true); }} right={<span style={{ color: "var(--muted)" }}><Ic n="chev" s={16} /></span>} />
             </div>
@@ -1687,6 +1692,10 @@ const IC = {
   users: "M9 11a3.5 3.5 0 1 0 0-7a3.5 3.5 0 1 0 0 7M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 6.5M18 13.5a6.5 6.5 0 0 1 3.5 6.5",
   edit: "M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16zM13.5 6.5l4 4",
   trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6",
+  calendar: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
+  stop: "M7 7h10v10H7z",
+  copy: "M9 9h11v11H9zM5 15H4V4h11v1",
+  search: "M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14M16 16l4.5 4.5",
   qr: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2M14 18h2v2M18 18h2v2h-2",
 };
 const II = { display: "inline-block", verticalAlign: "-3px", marginRight: 6 };   // icono en línea con texto
@@ -2486,7 +2495,7 @@ function POS({ punto, totals, rankCounts, onReorder, onSetSortMode, onSell, onIn
 
   return (
     <div>
-      {closed && <div style={{ background: "var(--red)", color: "#fff", fontWeight: 680, textAlign: "center", padding: "12px", borderRadius: 12, marginBottom: 14 }}><IcoUI n="candado" s={16} style={ikUI} />CAJA CERRADA · no se puede vender en este evento</div>}
+      {closed && <div style={{ background: "var(--red)", color: "#fff", fontWeight: 680, textAlign: "center", padding: "12px", borderRadius: 12, marginBottom: 14 }}><IcoUI n="candado" s={16} style={ikUI} />Las ventas de este evento están terminadas</div>}
       {testMode && !closed && <div className="prueba-frame" aria-hidden="true" />}
       {testMode && !closed && punto.estado !== "cerrada" && (
         isMobile ? (
@@ -2833,18 +2842,15 @@ function TemplateDesigner({ ev, dispatch, flash }) {
 /* ============================================================
    EVENT CONFIG
    ============================================================ */
-function EventConfig({ state, ev, punto, evSales, role, onReset, onBorrar, onRestaurar, onEliminar, dispatch, flash }) {
+function EventConfig({ sec, setSec, onIr, state, ev, punto, evSales, role, onReset, onBorrar, onRestaurar, onEliminar, dispatch, flash }) {
   const acc = useAcceso();
   const isMobile = useIsMobile();
   const isAdmin = role === "admin";
   const [confirmReset, setConfirmReset] = useState(0); // 0 no, 1 primer aviso, 2 aviso final
   const [borrando, setBorrando] = useState(null);       // evento que se va a borrar (pide escribir BORRAR)
-  const [draft, setDraft] = useState({ name: "", subtitle: "", price: "", emoji: "i:entrada", color: PALETTE[0] });
   const [newEvent, setNewEvent] = useState(null);
-  const neOpen = !!newEvent;
-  useEffect(() => { if (neOpen) setTimeout(() => document.getElementById("nuevo-evento")?.scrollIntoView({ behavior: "smooth", block: "center" }), 60); }, [neOpen]);
-  const [newPunto, setNewPunto] = useState("");
-  const [confirmDel, setConfirmDel] = useState(null);
+  const [newPunto, setNewPunto] = useState(null);   // null = sin abrir; texto = nombre de la barra nueva
+  const [ordenando, setOrdenando] = useState(false);
   const [editProd, setEditProd] = useState(null);   // producto en edición
   const [renamePunto, setRenamePunto] = useState(null); // {id, value}
   const [editCombo, setEditCombo] = useState(null); // bono en edición
@@ -2860,7 +2866,7 @@ function EventConfig({ state, ev, punto, evSales, role, onReset, onBorrar, onRes
     saveCombos(exists ? combos.map(c => c.id === editCombo.id ? clean : c) : [...combos, clean]);
     setEditCombo(null); flash("Bono guardado");
   };
-  const delCombo = (id) => { saveCombos(combos.filter(c => c.id !== id)); flash("Bono borrado"); };
+  const delCombo = async (c) => { if (!await confirmar(`¿Borrar el bono «${c.name}»? Dejará de salir en el TPV. Las ventas ya hechas se conservan.`)) return; saveCombos(combos.filter(x => x.id !== c.id)); flash("Bono borrado"); };
   const puntoTieneVentas = (id) => evSales.some(s => s.puntoId === id);
   // ---- Orden de productos ----
   const { sortMode, sold, salesRank, reorder, moveProd, setSortMode, applySalesOrder } = useProductOrder(ev, punto, evSales, dispatch, flash);
@@ -2868,12 +2874,20 @@ function EventConfig({ state, ev, punto, evSales, role, onReset, onBorrar, onRes
   const saveRename = () => {
     if (!renamePunto?.value.trim()) { flash("El nombre no puede estar vacío", "warn"); return; }
     dispatch({ type: "UPDATE_PUNTO", eventId: ev.id, puntoId: renamePunto.id, patch: { name: renamePunto.value.trim() } });
-    setRenamePunto(null); flash("Punto renombrado");
+    setRenamePunto(null); flash("Nombre cambiado");
   };
-  const saveProduct = () => {
+  const nuevoProducto = () => setEditProd({ id: uid(), nuevo: true, name: "", subtitle: "", price: "", emoji: "i:entrada", color: PALETTE[punto.products.length % PALETTE.length], soldOut: false, print: true, qr: true, isProv: false, prov: "", pct: "" });
+  const editarProducto = (p) => { const c = comisionActual(ev, p.id); setEditProd({ id: p.id, name: p.name, subtitle: p.subtitle || "", price: String(p.price), emoji: p.emoji, color: p.color, soldOut: p.soldOut, print: p.print !== false, qr: p.qr !== false, isProv: !!(c && c.proveedor), prov: c?.proveedor || "", pct: c?.pct != null ? String(c.pct) : "" }); };
+  const borrarProducto = async (p) => {
+    if (!await confirmar(`¿Borrar «${p.name}»? Dejará de salir en ${punto.name}. Las ventas ya hechas se conservan.`)) return;
+    dispatch({ type: "DELETE_PRODUCT", eventId: ev.id, puntoId: punto.id, productId: p.id }); setEditProd(null); flash("Producto borrado");
+  };
+  const saveProduct = (otro) => {
     if (editProd.isProv && !(editProd.prov || "").trim()) { flash("Pon el nombre del proveedor", "warn"); return; }
     if (!editProd.name.trim() || editProd.price === "" || isNaN(parseFloat(editProd.price))) { flash("Pon nombre y precio válidos", "warn"); return; }
-    dispatch({ type: "UPDATE_PRODUCT", eventId: ev.id, puntoId: punto.id, productId: editProd.id, patch: { name: editProd.name.toUpperCase(), subtitle: (editProd.subtitle || "").trim().toUpperCase(), price: parseFloat(editProd.price), emoji: editProd.emoji, color: editProd.color, soldOut: editProd.soldOut, print: editProd.print !== false } });
+    const datos = { name: editProd.name.trim().toUpperCase(), subtitle: (editProd.subtitle || "").trim().toUpperCase(), price: parseFloat(editProd.price), emoji: editProd.emoji, color: editProd.color, soldOut: !!editProd.soldOut, print: editProd.print !== false, qr: editProd.qr !== false };
+    if (editProd.nuevo) dispatch({ type: "ADD_PRODUCT", eventId: ev.id, puntoId: punto.id, product: { id: editProd.id, ...datos, orden: punto.products.reduce((m, x) => Math.max(m, (x.orden ?? 0) + 1), punto.products.length) } });
+    else dispatch({ type: "UPDATE_PRODUCT", eventId: ev.id, puntoId: punto.id, productId: editProd.id, patch: datos });
     // Comisión de proveedor (solo liquidaciones)
     const cur = comisionActual(ev, editProd.id);
     const want = editProd.isProv ? { proveedor: (editProd.prov || "").trim().toUpperCase(), pct: Math.min(100, Math.max(0, parseFloat(String(editProd.pct).replace(",", ".")) || 0)) } : { proveedor: "", pct: null };
@@ -2885,17 +2899,25 @@ function EventConfig({ state, ev, punto, evSales, role, onReset, onBorrar, onRes
       all[editProd.id] = list;
       dispatch({ type: "UPDATE_EVENT", id: ev.id, patch: { style: { ...(ev.style || {}), comisiones: all } } });
     }
-    setEditProd(null); flash("Producto actualizado");
+    flash(editProd.nuevo ? `Producto añadido a ${punto.name}` : "Producto actualizado");
+    if (otro === true) setEditProd({ id: uid(), nuevo: true, name: "", subtitle: "", price: "", emoji: editProd.emoji, color: PALETTE[(punto.products.length + 1) % PALETTE.length], soldOut: false, print: true, qr: true, isProv: false, prov: "", pct: "" });
+    else setEditProd(null);
   };
 
-  const addProduct = () => {
-    if (!draft.name.trim() || !draft.price) { flash("Pon nombre y precio", "warn"); return; }
-    const nextOrden = punto.products.reduce((m, x) => Math.max(m, (x.orden ?? 0) + 1), punto.products.length);
-    dispatch({ type: "ADD_PRODUCT", eventId: ev.id, puntoId: punto.id, product: { id: uid(), name: draft.name.toUpperCase(), subtitle: (draft.subtitle || "").trim().toUpperCase(), price: parseFloat(draft.price), emoji: draft.emoji, color: draft.color, soldOut: false, orden: nextOrden } });
-    setDraft({ name: "", subtitle: "", price: "", emoji: "i:entrada", color: PALETTE[Math.floor(Math.random() * PALETTE.length)] });
-    flash("Producto añadido a " + punto.name);
+  const addPunto = () => {
+    const name = (newPunto || "").trim(); if (!name) { flash("Pon nombre a la barra", "warn"); return; }
+    const avB = avisoNuevaBarra(acc, ev); if (avB) { flash(avB, "warn"); return; }
+    const id = uid(); dispatch({ type: "ADD_PUNTO", eventId: ev.id, punto: { id, name, archivado: false, products: [] } }); dispatch({ type: "SET_PUNTO", id }); setNewPunto(null); flash(`${name} creada`);
   };
-  const addPunto = () => { if (!newPunto.trim()) { flash("Pon nombre al punto", "warn"); return; } const avB = avisoNuevaBarra(acc, ev); if (avB) { flash(avB, "warn"); return; } dispatch({ type: "ADD_PUNTO", eventId: ev.id, punto: { id: uid(), name: newPunto.trim(), archivado: false, products: [] } }); setNewPunto(""); flash("Punto de venta creado"); };
+  const quitarBarra = async (p) => {
+    if (puntoTieneVentas(p.id)) { if (!await confirmar(`¿Archivar «${p.name}»? Dejará de salir en el TPV. Sus ventas se conservan y se puede volver a activar.`)) return; dispatch({ type: "ARCHIVE_PUNTO", eventId: ev.id, puntoId: p.id, value: true }); flash("Barra archivada"); return; }
+    if (!await confirmar(`¿Borrar «${p.name}»? Se borran también sus productos y sus bonos.`)) return;
+    dispatch({ type: "DELETE_PUNTO", eventId: ev.id, puntoId: p.id }); flash("Barra borrada");
+  };
+  const cambiarVentas = async () => {
+    if (!ev.closed && !await confirmar("¿Terminar las ventas? Ninguna barra podrá vender más en este evento. Se pueden volver a abrir desde aquí.")) return;
+    dispatch({ type: "UPDATE_EVENT", id: ev.id, patch: { closed: !ev.closed } }); flash(ev.closed ? "Las ventas vuelven a estar abiertas" : "Ventas terminadas", ev.closed ? "ok" : "warn");
+  };
   const duplicarEvento = (src, name, date, venue) => {
     const pmap = {};
     const puntos = src.puntos.filter(p => !p.archivado).map(p => {
@@ -2917,42 +2939,152 @@ function EventConfig({ state, ev, punto, evSales, role, onReset, onBorrar, onRes
     const avE = avisoNuevoEvento(acc, state.events); if (avE) { flash(avE, "warn"); return; }
     if (newEvent.copyFrom) {
       const src = state.events.find(e => e.id === newEvent.copyFrom);
-      if (src) { duplicarEvento(src, newEvent.name.trim().toUpperCase(), newEvent.date || new Date().toISOString().slice(0, 10), newEvent.venue); setNewEvent(null); return; }
+      if (src) { duplicarEvento(src, newEvent.name.trim().toUpperCase(), newEvent.date || new Date().toISOString().slice(0, 10), newEvent.venue); setNewEvent(null); setSec(null); return; }
     }
-    dispatch({ type: "ADD_EVENT", event: { id: uid(), name: newEvent.name.toUpperCase(), date: newEvent.date || new Date().toISOString().slice(0, 10), venue: newEvent.venue, startsAt: newEvent.startsAt || "", endsAt: localAIso(newEvent.endsAt) || "", template: "festival", paper: 80, footer: "", logo: "", showEventName: true, showDate: true, showTime: true, showPrice: true, anularPin: false, puntos: [{ id: uid(), name: "Taquilla", archivado: false, products: [] }] } }); setNewEvent(null); flash("Evento creado"); };
+    dispatch({ type: "ADD_EVENT", event: { id: uid(), name: newEvent.name.toUpperCase(), date: newEvent.date || new Date().toISOString().slice(0, 10), venue: newEvent.venue, startsAt: newEvent.startsAt || "", endsAt: localAIso(newEvent.endsAt) || "", template: "festival", paper: 80, footer: "", logo: "", showEventName: true, showDate: true, showTime: true, showPrice: true, anularPin: false, puntos: [{ id: uid(), name: "Taquilla", archivado: false, products: [] }] } }); setNewEvent(null); setSec(null); flash("Evento creado"); };
 
-  return (
-    <>
-    <div style={{ display: "grid", gridTemplateColumns: isMobile ? "minmax(0,1fr)" : "minmax(0,1fr) minmax(0,1fr)", gap: 24, alignItems: "start" }}>
-      <div>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 12 }}><h3 style={{ ...S.h3, margin: 0 }}>Datos del evento</h3><div style={{ display: "flex", gap: 8 }}><button onClick={() => setNewEvent({ name: `${ev.name} (COPIA)`, date: "", venue: ev.venue || "", copyFrom: ev.id })} style={{ ...S.btnGhost, padding: "10px 14px" }} title="Copia barras, productos, bonos, plantilla y ajustes, sin ventas">Duplicar</button><button onClick={() => setNewEvent({ name: "", date: "", venue: "", copyFrom: "" })} style={{ ...S.btnGhost, padding: "10px 14px" }}>+ Nuevo evento</button></div></div>
-        <div style={S.panel}>
-          <Field label="Nombre"><input style={S.input} value={ev.name} onChange={e => dispatch({ type: "UPDATE_EVENT", id: ev.id, patch: { name: e.target.value } })} /></Field>
-          <div style={{ display: "flex", gap: 10, flexWrap: isMobile ? "wrap" : "nowrap" }}>
-            <div style={{ flex: isMobile ? "1 1 100%" : 1, minWidth: 0 }}><Field label="Empieza (fecha y hora)"><input type="datetime-local" style={S.input} value={ev.startsAt || ""} onChange={e => dispatch({ type: "UPDATE_EVENT", id: ev.id, patch: e.target.value ? { startsAt: e.target.value, date: e.target.value.slice(0, 10) } : { startsAt: "" } })} /></Field></div>
-            <div style={{ flex: isMobile ? "1 1 100%" : 1, minWidth: 0 }}><Field label="Termina (fecha y hora)"><input type="datetime-local" style={{ ...S.input, ...(ev.qrActivo && !ev.endsAt ? { borderColor: "var(--amber)" } : {}) }} value={isoALocal(ev.endsAt)} onChange={e => dispatch({ type: "UPDATE_EVENT", id: ev.id, patch: { endsAt: localAIso(e.target.value) || "" } })} /></Field></div>
+  // ---- Qué falta para empezar: la lista desaparece sola al completarse ----
+  const activas = ev.puntos.filter(p => !p.archivado);
+  const vacias = activas.filter(p => !p.products.length);
+  const sinNada = vacias.length === activas.length;
+  const pasos = [
+    !activas.length ? ["productos", "Crear una barra"] : sinNada ? ["productos", "Añadir productos"] : vacias.length ? ["productos", `Añadir productos a ${vacias[0].name}`, vacias[0].id] : null,
+    ev.qrActivo && !ev.endsAt && ["datos", "Poner la hora a la que termina"],
+    pinsDeFabrica(ev) && ["pin", "Cambiar el PIN de fábrica"],
+  ].filter(Boolean);
+  const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+  const nProd = activas.reduce((t, p) => t + p.products.length, 0), nBonos = activas.reduce((t, p) => t + (p.combos || []).length, 0);
+  const pin = estadoDe(ev, "admin");
+  const fijo = modoCobroBloqueado(ev, evSales);
+  const abiertas = activas.filter(p => p.estado === "abierta");
+  const upd = (patch) => dispatch({ type: "UPDATE_EVENT", id: ev.id, patch });
+  const elegirBarra = (id) => { setRenamePunto(null); setNewPunto(null); setOrdenando(false); dispatch({ type: "SET_PUNTO", id }); };
+  const verSec = isMobile ? sec : (sec || "productos");
+  const detalle = useRef(null);
+  useEffect(() => { subirDesde(detalle.current); setOrdenando(false); setNewEvent(verSec === "nuevo" ? { name: "", date: "", venue: "", copyFrom: "" } : verSec === "duplicar" ? { name: `${ev.name} (COPIA)`, date: "", venue: ev.venue || "", copyFrom: ev.id } : null); }, [verSec, ev.id]);
+
+  const fila = (id, ico, t, sub, tono) => <Fila ico={<Ic n={ico} s={18} />} t={t} sub={sub} tono={tono} activa={!isMobile && verSec === id} onClick={() => setSec(id)} />;
+  const portada = (
+    <div>
+      <Titulo t="Configurar evento" sub={[ev.name, ev.date ? dateFmt(ev.date) : ""].filter(Boolean).join(", ")} />
+      {ev.closed && <Grupo><Fila ico={<Ic n="stop" s={18} />} tono="ambar" t="Las ventas están terminadas" sub="Toca para volver a abrirlas" onClick={() => setSec("terminar")} /></Grupo>}
+      {pasos.length > 0 && (
+        <section style={{ ...S.panel, padding: "14px 16px 6px", marginBottom: 22, background: "color-mix(in srgb, var(--amber) 12%, transparent)", borderColor: "color-mix(in srgb, var(--amber) 38%, transparent)" }}>
+          <h3 style={{ margin: "0 0 4px", fontSize: 16, fontWeight: 700 }}>{pasos.length === 1 ? "Falta un paso" : `Faltan ${pasos.length} pasos`}{!activas.length || sinNada ? " para vender" : ""}</h3>
+          {pasos.map(([id, t, barra]) => <button key={id} onClick={() => { if (barra) elegirBarra(barra); setSec(id); }} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, width: "100%", minHeight: 46, padding: 0, background: "transparent", border: "none", color: "var(--amber)", fontWeight: 640, fontSize: 15.5, textAlign: "left" }}>{t}<Ic n="chev" s={17} /></button>)}
+        </section>)}
+      <Grupo titulo="Qué se vende">
+        {fila("productos", "store", "Barras y productos", `${plural(activas.length, "barra", "barras")}, ${nProd ? plural(nProd, "producto", "productos") : "sin productos"}`)}
+        {fila("bonos", "gift", "Bonos y ofertas", nBonos ? plural(nBonos, "bono", "bonos") : "Ninguno")}
+      </Grupo>
+      <Grupo titulo="Cómo se cobra">
+        {fila("cobro", "cash", "Cobro y cambio", ev.advanced ? "Pregunta efectivo o tarjeta" : "Cobro directo")}
+        {fila("qr", "qr", "Tickets con QR", ev.qrActivo ? "Activados" : "Desactivados")}
+      </Grupo>
+      <Grupo titulo="El evento">
+        {fila("datos", "calendar", "Datos del evento", ev.venue ? `Nombre, horario y recinto` : "Nombre y horario")}
+        {fila("tipo", "users", "Tipo de evento", esMultipuesto(ev) ? "Multipuesto" : "Estándar")}
+        {fila("pin", "lock", "PIN de administrador", pin.protegido ? "Protegido" : pin.fabrica ? "Sigue siendo el de fábrica" : "Sin proteger", pin.protegido ? undefined : "ambar")}
+      </Grupo>
+      {isAdmin && <Grupo titulo="Al terminar">
+        {fila("terminar", "stop", "Terminar las ventas", ev.closed ? "Terminadas" : "Las ventas están abiertas")}
+        {fila("borrar", "trash", "Reiniciar o borrar", "Ventas de prueba, evento y eventos borrados")}
+      </Grupo>}
+      <Grupo titulo="Otros eventos">
+        {fila("nuevo", "plus", "Crear un evento", "Desde cero o copiando otro")}
+        {fila("duplicar", "copy", "Duplicar este evento", "Copia todo menos las ventas")}
+      </Grupo>
+    </div>);
+
+  const SECCIONES = {
+    productos: ["Barras y productos", "Elige una barra para ver lo que vende.", () => <>
+      <ElegirBarra barras={activas} valor={punto.id} onElegir={elegirBarra}>
+        <button onClick={() => setNewPunto(newPunto === null ? "" : null)} aria-expanded={newPunto !== null} style={{ ...S.actBtn, flexShrink: 0, borderRadius: 22, color: "var(--accent)" }}><Ic n="plus" s={16} />Barra</button>
+      </ElegirBarra>
+      {newPunto !== null && <form onSubmit={e => { e.preventDefault(); addPunto(); }} style={{ ...S.panel, marginBottom: 18 }}>
+        <Field label="Nombre de la barra nueva"><input autoFocus style={S.input} placeholder="Ej. Barra VIP" maxLength={60} value={newPunto} onChange={e => setNewPunto(e.target.value)} /></Field>
+        <div style={{ display: "flex", gap: 8 }}><button type="submit" style={S.btnPrimary}>Crear barra</button><button type="button" onClick={() => setNewPunto(null)} style={S.btnGhost}>Cancelar</button></div>
+      </form>}
+      {punto.products.length === 0
+        ? <div style={{ marginBottom: 22 }}><Vacio ico={<Ic n="store" s={26} />} t={`${punto.name} aún no tiene productos`} sub="Añade lo que se vende aquí: entradas, copas, refrescos…"><button onClick={nuevoProducto} style={S.btnPrimary}>Añadir producto</button></Vacio></div>
+        : ordenando ? <>
+          <div style={{ ...S.segWrap, marginBottom: 10 }}>
+            <button aria-pressed={sortMode === "manual"} onClick={() => setSortMode("manual")} style={{ ...S.seg, minHeight: 44, ...(sortMode === "manual" ? S.segOn : {}) }}>A mano</button>
+            <button aria-pressed={sortMode === "ventas"} onClick={() => setSortMode("ventas")} style={{ ...S.seg, minHeight: 44, ...(sortMode === "ventas" ? S.segOn : {}) }}>Más vendidos primero</button>
           </div>
-          {ev.startsAt && ev.endsAt && new Date(ev.endsAt) <= new Date(ev.startsAt) && <div style={{ fontSize: 12.5, color: "var(--red)", margin: "-4px 0 10px" }}><Ic n="alert" s={15} style={II} />La hora de fin es anterior al inicio. Revisa el día (si acaba de madrugada, es el día siguiente).</div>}
-          <Field label="Recinto"><input style={S.input} value={ev.venue} onChange={e => dispatch({ type: "UPDATE_EVENT", id: ev.id, patch: { venue: e.target.value } })} /></Field>
-          <AccesoSeguro ev={ev} dispatch={dispatch} flash={flash} />
-          <label style={S.toggleRow}><span>Anular ticket en caja exige el PIN de administrador</span><button onClick={() => dispatch({ type: "UPDATE_EVENT", id: ev.id, patch: { anularPin: !ev.anularPin } })} style={{ ...S.switch, background: ev.anularPin ? "var(--green)" : "var(--line)" }}><span style={{ ...S.knob, transform: ev.anularPin ? "translateX(20px)" : "translateX(2px)" }} /></button></label>
-          <label style={S.toggleRow}><span><b>Venta avanzada</b> · pedir efectivo/tarjeta y calcular el cambio{modoCobroBloqueado(ev, evSales) && <span style={{ display: "block", fontSize: 12, color: "var(--muted)", marginTop: 2 }}><Ic n="lock" s={15} style={II} />Fijo: la venta ya ha empezado en este evento</span>}</span><button disabled={modoCobroBloqueado(ev, evSales)} aria-label="Venta avanzada" onClick={() => { if (modoCobroBloqueado(ev, evSales)) return; dispatch({ type: "UPDATE_EVENT", id: ev.id, patch: ev.advanced ? { advanced: false } : { advanced: true, changeHelp: true } }); }} style={{ ...S.switch, flexShrink: 0, opacity: modoCobroBloqueado(ev, evSales) ? .45 : 1, cursor: modoCobroBloqueado(ev, evSales) ? "not-allowed" : "pointer", background: ev.advanced ? "var(--green)" : "var(--line)" }}><span style={{ ...S.knob, transform: ev.advanced ? "translateX(20px)" : "translateX(2px)" }} /></button></label>
-          {ev.advanced && <label style={S.toggleRow}><span>Ayuda con el cambio · billetes y cálculo de devolución</span><button onClick={() => dispatch({ type: "UPDATE_EVENT", id: ev.id, patch: { changeHelp: !(ev.changeHelp !== false) } })} style={{ ...S.switch, background: ev.changeHelp !== false ? "var(--green)" : "var(--line)" }}><span style={{ ...S.knob, transform: ev.changeHelp !== false ? "translateX(20px)" : "translateX(2px)" }} /></button></label>}
-          {ev.advanced && <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 6 }}>Al vender, el camarero elegirá <b>Efectivo</b> o <b>Tarjeta</b>. {ev.changeHelp !== false ? "Con efectivo verá los billetes y el cambio a devolver." : "Con efectivo cobrará directo, sin pedir billetes."} El cierre Z mostrará el arqueo separado.</div>}
-        </div>
+          <p style={{ fontSize: 13, color: "var(--muted)", margin: "0 4px 12px", lineHeight: 1.45 }}>{sortMode === "ventas" ? "Lo que más se vende sale primero. Con empate se usa el orden puesto a mano. El TPV no cambia de orden mientras se vende." : "Arrastra cada producto o usa las flechas."}</p>
+          <SortableList items={sortMode === "ventas" ? salesRank.map(id => punto.products.find(p => p.id === id)).filter(Boolean) : punto.products} onReorder={reorder} renderRow={(p, i, handle, dragging) => (
+            <div style={{ ...S.prodRow, padding: "6px 12px", minHeight: 58, boxSizing: "border-box", ...(dragging ? S.prodRowDrag : {}) }}>
+              {sortMode === "manual" ? handle : <b style={{ width: 24, textAlign: "center", color: "var(--accent)" }}>{i + 1}</b>}
+              <div style={{ width: 34, height: 34, borderRadius: 11, background: p.color, display: "grid", placeItems: "center", color: "#fff", flexShrink: 0 }}><IconoProducto v={p.emoji} s={19} /></div>
+              <div style={{ flex: 1, minWidth: 0, fontWeight: 640, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</div>
+              {sortMode === "ventas" ? <span style={{ fontSize: 13, color: "var(--muted)" }}>{sold[p.id] || 0} vendidos</span> : <>
+                <button onClick={() => moveProd(p.id, -1)} disabled={i === 0} style={{ ...S.iconBtn, opacity: i === 0 ? .3 : 1 }} aria-label={`Subir ${p.name}`}><Ic n="up" s={16} w={2.2} /></button>
+                <button onClick={() => moveProd(p.id, 1)} disabled={i === punto.products.length - 1} style={{ ...S.iconBtn, opacity: i === punto.products.length - 1 ? .3 : 1 }} aria-label={`Bajar ${p.name}`}><Ic n="down" s={16} w={2.2} /></button></>}
+            </div>)} />
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "14px 0 22px" }}>
+            <button onClick={() => setOrdenando(false)} style={{ ...S.btnPrimary, flex: "1 1 160px", width: "auto" }}>Hecho</button>
+            {sortMode === "manual" && <button onClick={applySalesOrder} style={{ ...S.btnGhost, flex: "1 1 160px" }}>Colocar por ventas</button>}
+          </div></>
+        : <>
+          <Grupo style={{ marginBottom: 14 }} pie="Toca un producto para cambiarlo. Apágalo cuando se agote.">
+            {punto.products.map(p => (
+              <div key={p.id} style={{ display: "flex", alignItems: "center", paddingRight: 12 }}>
+                <button className="aj-fila" onClick={() => editarProducto(p)} aria-label={`Editar ${p.name}`} style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 12, minHeight: 62, padding: "8px 8px 8px 14px", background: "transparent", border: "none", color: "var(--text)", textAlign: "left" }}>
+                  <span style={{ width: 38, height: 38, borderRadius: 12, background: p.color, display: "grid", placeItems: "center", color: "#fff", flexShrink: 0, opacity: p.soldOut ? .4 : 1, boxShadow: "inset 0 1px 0 rgba(255,255,255,.35)" }}><IconoProducto v={p.emoji} s={20} /></span>
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    <span style={{ display: "block", fontWeight: 640, fontSize: 15.5, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", opacity: p.soldOut ? .6 : 1 }}>{p.name}</span>
+                    <span style={{ display: "block", fontSize: 13, color: "var(--muted)", marginTop: 1 }}>{p.soldOut ? <b style={{ color: "var(--amber)", fontWeight: 640 }}>Agotado · </b> : null}{p.print === false ? <b style={{ color: "var(--amber)" }}>Sin ticket · </b> : null}{(() => { const c = comisionActual(ev, p.id); return c && c.proveedor ? <b style={{ color: "#60a5fa" }}>{c.proveedor} {c.pct}% · </b> : null; })()}{money(p.price)}{p.subtitle ? ` · ${p.subtitle}` : ""}</span>
+                  </span>
+                </button>
+                <Interruptor label={`${p.name} disponible`} on={!p.soldOut} onChange={(on) => dispatch({ type: "UPDATE_PRODUCT", eventId: ev.id, puntoId: punto.id, productId: p.id, patch: { soldOut: !on } })} />
+              </div>))}
+          </Grupo>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 24 }}>
+            <button onClick={nuevoProducto} style={{ ...S.btnPrimary, flex: "2 1 180px", width: "auto" }}>Añadir producto</button>
+            {punto.products.length > 1 && <button onClick={() => setOrdenando(true)} style={{ ...S.btnGhost, flex: "1 1 150px" }}>Cambiar el orden</button>}
+          </div></>}
+      {!ordenando && <Grupo titulo={punto.name}>
+        {renamePunto?.id === punto.id
+          ? <form onSubmit={e => { e.preventDefault(); saveRename(); }} style={{ display: "flex", gap: 8, padding: 12, flexWrap: "wrap" }}><input autoFocus aria-label="Nombre de la barra" maxLength={60} style={{ ...S.input, flex: "1 1 160px", width: "auto", minWidth: 0 }} value={renamePunto.value} onChange={e => setRenamePunto({ id: punto.id, value: e.target.value })} onKeyDown={e => { if (e.key === "Escape") setRenamePunto(null); }} /><button type="submit" style={{ ...S.btnPrimary, width: "auto" }}>Guardar</button></form>
+          : <Fila ico={<Ic n="edit" s={17} />} t="Cambiar el nombre de la barra" onClick={() => setRenamePunto({ id: punto.id, value: punto.name })} />}
+        {(puntoTieneVentas(punto.id) || ev.puntos.length > 1) && <Fila ico={<Ic n={puntoTieneVentas(punto.id) ? "folder" : "trash"} s={17} />} tono={puntoTieneVentas(punto.id) ? undefined : "rojo"} sinFlecha t={puntoTieneVentas(punto.id) ? "Archivar esta barra" : "Borrar esta barra"} sub={puntoTieneVentas(punto.id) ? "Deja de salir en el TPV y conserva sus ventas" : null} onClick={() => quitarBarra(punto)} />}
+      </Grupo>}
+      {!ordenando && ev.puntos.some(p => p.archivado) && <Grupo titulo="Barras archivadas">{ev.puntos.filter(p => p.archivado).map(p => <Fila key={p.id} t={p.name} sub={plural(p.products.length, "producto", "productos")}><button onClick={() => dispatch({ type: "ARCHIVE_PUNTO", eventId: ev.id, puntoId: p.id, value: false })} style={{ ...S.actBtn, color: "var(--green)" }}>Activar</button></Fila>)}</Grupo>}
+    </>],
 
-        <div style={{ ...S.panel, marginTop: 16, ...(ev.qrActivo ? { borderColor: "rgba(34,211,166,.45)" } : {}) }}>
-          <label style={S.toggleRow}><span><b><Ic n="qr" s={15} style={II} />Tickets con QR de un solo uso</b><span style={{ display: "block", fontSize: 12, color: "var(--muted)", marginTop: 2 }}>Cada ticket sale con un QR firmado. En la barra se escanea con el móvil y solo vale una vez: las copias, los anulados y los falsos salen en rojo.</span></span><button onClick={() => { const on = !ev.qrActivo; dispatch({ type: "UPDATE_EVENT", id: ev.id, patch: on ? { qrActivo: true, style: { ...(ev.style || {}), qrDesde: Date.now() } } : { qrActivo: false } }); flash(on ? "Tickets con QR activados" : "Tickets con QR desactivados", on ? "ok" : "warn"); }} style={{ ...S.switch, background: ev.qrActivo ? "var(--green)" : "var(--line)", flexShrink: 0 }}><span style={{ ...S.knob, transform: ev.qrActivo ? "translateX(20px)" : "translateX(2px)" }} /></button></label>
-          {ev.qrActivo && (<>
-            {!ev.qrClave && <div style={{ fontSize: 12.5, color: "var(--amber)", marginTop: 8 }}><IcoUI n="reloj" s={16} style={ikUI} />Preparando la clave del evento… (necesita internet una vez)</div>}
-            <div style={{ fontSize: 12.5, color: "var(--muted)", margin: "10px 0 8px", lineHeight: 1.45 }}>
-              <b style={{ color: "var(--text)" }}>Cómo se usa:</b> en el móvil de cada barra, entra con <b>Validar tickets</b> y elige la barra. Verde = sirve · Rojo = no sirvas.
-              Con QR, cada unidad sale en su propio ticket (×3 = 3 tickets). Un ticket vale en <b style={{ color: "var(--text)" }}>cualquier barra</b> hasta que termina el evento.
-            </div>
-            {ev.endsAt
-              ? <div style={{ fontSize: 12.5, color: "var(--green)", marginBottom: 8 }}><IcoUI n="ok" s={16} style={ikUI} />Los QR valen hasta el <b>{fechaHora(ev.endsAt)}</b>. Después salen en rojo: «Evento terminado».</div>
-              : <div style={{ fontSize: 12.5, color: "var(--amber)", marginBottom: 8, fontWeight: 640 }}><Ic n="alert" s={15} style={II} />Pon arriba la fecha y hora en que <b>termina</b> el evento: a partir de esa hora los QR dejan de valer. Sin ella no caducan.</div>}
-            <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 6 }}>Toca un producto para quitarle o ponerle el QR:</div>
+    bonos: ["Bonos y ofertas", "Un toque en el TPV y salen varios tickets. Por ejemplo, un bono de 4 copas.", () => <>
+      <ElegirBarra barras={activas} valor={punto.id} onElegir={elegirBarra} />
+      {combos.length === 0
+        ? <Vacio ico={<Ic n="gift" s={26} />} t={`${punto.name} no tiene bonos`} sub={punto.products.length ? "Se cobran al precio que se ponga o a la suma de sus productos." : "Antes hay que añadir productos a esta barra."}><button onClick={punto.products.length ? newCombo : () => setSec("productos")} style={S.btnPrimary}>{punto.products.length ? "Añadir bono" : "Añadir productos"}</button></Vacio>
+        : <><Grupo style={{ marginBottom: 14 }}>
+          {combos.map(c => <Fila key={c.id} ico={<Ic n="gift" s={18} />} t={c.name} sub={plural((c.items || []).reduce((t, it) => t + (it.qty || 1), 0), "ticket", "tickets")} valor={c.price !== "" && c.price != null ? money(Number(c.price)) : "Suma"} onClick={() => setEditCombo({ ...c, price: c.price ?? "", items: (c.items || []).map(i => ({ ...i })) })} />)}
+        </Grupo><button onClick={newCombo} style={S.btnPrimary}>Añadir bono</button></>}
+    </>],
+
+    cobro: ["Cobro y cambio", "Lo que se ve al cobrar y el cambio que hay en cada caja.", () => <>
+      <Grupo titulo="Al cobrar" pie={fijo ? "La forma de cobro no se puede cambiar: la venta ya ha empezado en este evento." : null}>
+        <FilaSwitch t="Preguntar efectivo o tarjeta" sub="El cierre separa los dos importes" on={ev.advanced} disabled={fijo} onChange={() => { if (!fijo) upd(ev.advanced ? { advanced: false } : { advanced: true, changeHelp: true }); }} />
+        {ev.advanced && <FilaSwitch t="Ayudar con el cambio" sub="Enseña los billetes y lo que hay que devolver" on={ev.changeHelp !== false} onChange={(on) => upd({ changeHelp: on })} />}
+        <FilaSwitch t="Pedir el PIN para anular un ticket" sub="En la barra hará falta el PIN de administrador" on={ev.anularPin} onChange={(on) => upd({ anularPin: on })} />
+      </Grupo>
+      <Grupo titulo="Cambio inicial" pie="Cada barra está en modo prueba hasta que se pulsa «Iniciar venta» en el TPV. En ese momento se confirma el cambio del cajón.">
+        <FilaSwitch t="Pedir el cambio al iniciar la venta" on={ev.pedirFondo !== false} onChange={(on) => upd({ pedirFondo: on })} />
+        {ev.pedirFondo !== false && activas.map(p => <Fila key={p.id} t={p.name} sub={p.estado === "abierta" ? `Vendiendo${p.fondo != null ? `, empezó con ${money(p.fondo)}` : ""}` : p.estado === "cerrada" ? "Caja cerrada" : "En modo prueba"}>
+          <FondoPrevistoInput value={p.fondoPrevisto} onSave={(n) => { dispatch({ type: "UPDATE_PUNTO", eventId: ev.id, puntoId: p.id, patch: { fondoPrevisto: n } }); flash(n == null ? `Sin cambio previsto en ${p.name}` : `Cambio previsto en ${p.name}: ${money(n)}`); }} /></Fila>)}
+      </Grupo>
+    </>],
+
+    qr: ["Tickets con QR", "Cada ticket lleva un código que solo sirve una vez.", () => <>
+      <Grupo pie={!ev.qrActivo ? null : ev.endsAt ? `Los QR valen hasta el ${fechaHora(ev.endsAt)}. Después salen en rojo.` : null}>
+        <FilaSwitch t="Usar tickets con QR" sub="Las copias, los anulados y los falsos salen en rojo" on={ev.qrActivo} onChange={(on) => { upd(on ? { qrActivo: true, style: { ...(ev.style || {}), qrDesde: Date.now() } } : { qrActivo: false }); flash(on ? "Tickets con QR activados" : "Tickets con QR desactivados", on ? "ok" : "warn"); }} />
+      </Grupo>
+      {ev.qrActivo && <>
+        {!ev.qrClave && <p style={{ fontSize: 14, color: "var(--amber)", margin: "0 4px 16px" }}>Preparando la clave del evento. Necesita internet una vez.</p>}
+        {!ev.endsAt && <Grupo><Fila ico={<Ic n="alert" s={18} />} tono="ambar" t="Falta la hora a la que termina" sub="Sin ella, los QR no caducan" onClick={() => setSec("datos")} /></Grupo>}
+        <Grupo>
+          <Plegable t="Cómo se usa en la barra"><ol style={{ margin: 0, paddingLeft: 20, fontSize: 14.5, lineHeight: 1.6 }}><li>En el móvil de la barra, entrar con <b>Validar tickets</b> y elegir la barra.</li><li>Escanear el ticket. Verde: se sirve. Rojo: no se sirve.</li><li>Cada unidad sale en su propio ticket y vale en cualquier barra hasta que termina el evento.</li></ol></Plegable>
+          <Plegable t="Elegir qué productos llevan QR" sub="De fábrica, todos">
             {ev.puntos.filter(p => !p.archivado).map(p => (
               <div key={p.id} style={{ padding: "8px 0", borderTop: "1px solid var(--line)" }}>
                 <div style={{ fontWeight: 640, fontSize: 13, marginBottom: 6 }}><Ic n="store" s={15} style={II} />{p.name}</div>
@@ -2960,55 +3092,68 @@ function EventConfig({ state, ev, punto, evSales, role, onReset, onBorrar, onRes
                   {p.products.length === 0 && <span style={{ fontSize: 12, color: "var(--muted)" }}>Sin productos</span>}
                   {p.products.map(x => { const on = x.qr !== false && x.print !== false; return (
                     <button key={x.id} disabled={x.print === false} title={x.print === false ? "Este producto no imprime ticket" : ""} onClick={() => dispatch({ type: "UPDATE_PRODUCT", eventId: ev.id, puntoId: p.id, productId: x.id, patch: { qr: x.qr === false } })}
-                      style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 11px", borderRadius: 20, fontSize: 12.5, fontWeight: 640, cursor: x.print === false ? "default" : "pointer", border: `1px solid ${on ? "rgba(34,211,166,.55)" : "var(--line)"}`, background: on ? "rgba(34,211,166,.12)" : "transparent", color: on ? "var(--text)" : "var(--muted)", opacity: x.print === false ? .5 : 1 }}>
+                      style={{ display: "inline-flex", alignItems: "center", gap: 6, minHeight: 44, padding: "7px 13px", borderRadius: 22, fontSize: 13, fontWeight: 640, cursor: x.print === false ? "default" : "pointer", border: `1px solid ${on ? "rgba(34,211,166,.55)" : "var(--line)"}`, background: on ? "rgba(34,211,166,.12)" : "transparent", color: on ? "var(--text)" : "var(--muted)", opacity: x.print === false ? .5 : 1 }}>
                       <IconoProducto v={x.emoji} s={18} />{x.name}<span style={{ fontSize: 12, color: on ? "var(--green)" : "var(--muted)" }}>{x.print === false ? "sin ticket" : on ? "QR" : "sin QR"}</span>
                     </button>); })}
                 </div>
               </div>
             ))}
-          </>)}
-        </div>
+          </Plegable>
+        </Grupo></>}
+    </>],
 
-        <div style={{ ...S.panel, marginTop: 16 }}>
-          <div style={{ fontWeight: 680, marginBottom: 4 }}><Ic n="cash" s={15} style={II} />Fondo de caja (cambio inicial)</div>
-          <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 10 }}>Las barras están en modo prueba hasta que alguien pulsa «Iniciar venta» en el TPV; entonces se confirma el cambio del cajón con un toque. Pon aquí lo que vas a dejar en cada una.</div>
-          <label style={S.toggleRow}><span>Pedir el fondo al iniciar la venta</span><button onClick={() => dispatch({ type: "UPDATE_EVENT", id: ev.id, patch: { pedirFondo: !(ev.pedirFondo !== false) } })} style={{ ...S.switch, background: ev.pedirFondo !== false ? "var(--green)" : "var(--line)" }}><span style={{ ...S.knob, transform: ev.pedirFondo !== false ? "translateX(20px)" : "translateX(2px)" }} /></button></label>
-          {ev.pedirFondo !== false && ev.puntos.filter(p => !p.archivado).map(p => (
-            <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 0", borderTop: "1px solid var(--line)" }}>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontWeight: 640 }}><Ic n="store" s={15} style={II} />{p.name}</div>
-                <div style={{ fontSize: 12, color: p.estado === "abierta" ? "var(--green)" : p.estado === "cerrada" ? "var(--red)" : "var(--amber)" }}>{p.estado === "abierta" ? `Venta abierta${p.fondo != null ? ` con ${money(p.fondo)}` : ""}` : p.estado === "cerrada" ? "Venta cerrada (Z hecho)" : "En modo prueba"}</div>
-              </div>
-              <FondoPrevistoInput value={p.fondoPrevisto} onSave={(n) => { dispatch({ type: "UPDATE_PUNTO", eventId: ev.id, puntoId: p.id, patch: { fondoPrevisto: n } }); flash(n == null ? `Sin fondo previsto en ${p.name}` : `Fondo previsto ${p.name}: ${money(n)}`); }} />
-            </div>
-          ))}
-        </div>
-
-        {isAdmin && (
-          <div style={{ ...S.panel, marginTop: 16 }}>
-            <div style={{ fontWeight: 680, marginBottom: 10 }}>Estado de la caja</div>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
-              <div style={{ fontSize: 13, color: ev.closed ? "var(--red)" : "var(--green)", fontWeight: 680 }}>{ev.closed ? "● CAJA CERRADA — no se vende" : "● Caja abierta"}</div>
-              <button onClick={() => dispatch({ type: "UPDATE_EVENT", id: ev.id, patch: { closed: !ev.closed } })} style={{ ...S.btnPrimary, width: "auto", padding: "0 18px", background: ev.closed ? "var(--green)" : "var(--red)" }}>{ev.closed ? "Reabrir caja" : "Cerrar caja"}</button>
-            </div>
-            <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 8 }}>Al cerrar, ninguna barra podrá vender más en este evento. Solo un admin puede reabrirla.</div>
+    datos: ["Datos del evento", "Salen en el ticket y en los informes.", () => <div style={S.panel}>
+          <Field label="Nombre"><input style={S.input} value={ev.name} onChange={e => dispatch({ type: "UPDATE_EVENT", id: ev.id, patch: { name: e.target.value } })} /></Field>
+          <div style={{ display: "flex", gap: 10, flexWrap: isMobile ? "wrap" : "nowrap" }}>
+            <div style={{ flex: isMobile ? "1 1 100%" : 1, minWidth: 0 }}><Field label="Empieza (fecha y hora)"><input type="datetime-local" style={S.input} value={ev.startsAt || ""} onChange={e => dispatch({ type: "UPDATE_EVENT", id: ev.id, patch: e.target.value ? { startsAt: e.target.value, date: e.target.value.slice(0, 10) } : { startsAt: "" } })} /></Field></div>
+            <div style={{ flex: isMobile ? "1 1 100%" : 1, minWidth: 0 }}><Field label="Termina (fecha y hora)"><input type="datetime-local" style={{ ...S.input, ...(ev.qrActivo && !ev.endsAt ? { borderColor: "var(--amber)" } : {}) }} value={isoALocal(ev.endsAt)} onChange={e => dispatch({ type: "UPDATE_EVENT", id: ev.id, patch: { endsAt: localAIso(e.target.value) || "" } })} /></Field></div>
           </div>
-        )}
+          {ev.startsAt && ev.endsAt && new Date(ev.endsAt) <= new Date(ev.startsAt) && <div style={{ fontSize: 12.5, color: "var(--red)", margin: "-4px 0 10px" }}><Ic n="alert" s={15} style={II} />La hora de fin es anterior al inicio. Revisa el día (si acaba de madrugada, es el día siguiente).</div>}
+          <Field label="Recinto"><input style={S.input} value={ev.venue} onChange={e => dispatch({ type: "UPDATE_EVENT", id: ev.id, patch: { venue: e.target.value } })} /></Field>
+    </div>],
 
-        {isAdmin && (
-          <div style={{ ...S.panel, marginTop: 16, border: "1px solid var(--red)" }}>
-            <div style={{ fontWeight: 680, marginBottom: 6, color: "var(--red)" }}><Ic n="alert" s={15} style={II} />Zona peligrosa</div>
-            <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 10 }}>Resetear borra TODAS las ventas y cierres de “{ev.name}”. Ideal para limpiar las pruebas antes del evento. No se puede deshacer.</div>
-            <button onClick={() => setConfirmReset(1)} style={{ ...S.btnGhost, width: "100%", color: "var(--red)", borderColor: "var(--red)" }}>Resetear estadísticas</button>
-            <div style={{ fontSize: 12, color: "var(--muted)", margin: "14px 0 10px", paddingTop: 12, borderTop: "1px solid var(--line)" }}>Borrar quita “{ev.name}” de la app y apaga su web y sus reservas online. Queda {db.DIAS_PAPELERA} días en <b>Eventos borrados</b> por si quieres rescatarlo.</div>
-            <button onClick={() => setBorrando(ev)} style={{ ...S.btnGhost, width: "100%", color: "var(--red)", borderColor: "var(--red)" }}><Ic n="trash" s={15} style={II} />Borrar evento</button>
+    tipo: ["Tipo de evento", "Se elige antes de la primera venta.", () => <>
+          <div style={{ display: "grid", gap: 8 }}>
+            {Object.entries(MODALIDADES).map(([k, m]) => { const on = (esMultipuesto(ev) ? "multipuesto" : "estandar") === k; const fijo = evSales.some(x => !x.voided); return (
+              <button key={k} type="button" role="radio" aria-checked={on} disabled={fijo && !on} onClick={async () => {
+                if (on) return;
+                if (k === "multipuesto" && !await confirmar("¿Pasar a Multipuesto? Tus cajas venderán tickets con QR y los puestos que añadas los canjearán con su móvil.")) return;
+                dispatch({ type: "UPDATE_EVENT", id: ev.id, patch: k === "multipuesto" ? { qrActivo: true, style: { ...(ev.style || {}), modalidad: "multipuesto", qrDesde: ev.style?.qrDesde || Date.now() } } : { style: { ...(ev.style || {}), modalidad: "estandar" } } });
+                flash(k === "multipuesto" ? "Evento Multipuesto: añade los puestos aquí abajo" : "Evento estándar");
+              }} style={{ textAlign: "left", padding: "12px 14px", minHeight: 52, borderRadius: 12, border: `1px solid ${on ? "var(--accent)" : "var(--line)"}`, background: on ? "color-mix(in srgb, var(--accent) 10%, transparent)" : "var(--surface2)", color: "var(--text)", cursor: fijo && !on ? "not-allowed" : "pointer", opacity: fijo && !on ? .5 : 1, font: "inherit" }}>
+                <b>{m.t}</b><span style={{ display: "block", fontSize: 12.5, color: "var(--muted)", marginTop: 2 }}>{m.d}</span></button>); })}
           </div>
-        )}
-        {isAdmin && <Papelera key={ev.id} onRestaurar={onRestaurar} onEliminar={onEliminar} />}
-        {borrando && <BorrarEvento ev={borrando} onCerrar={() => setBorrando(null)} onBorrar={async () => { const ok = await onBorrar(borrando); if (ok) setBorrando(null); return ok; }} />}
-        {newEvent && (
-          <div id="nuevo-evento" style={{ ...S.panel, marginTop: 16, border: "1px solid var(--accent)" }}>
-            <div style={{ fontWeight: 680, marginBottom: 10 }}>{newEvent.copyFrom ? "Duplicar evento" : "Crear evento nuevo"}</div>
+          {evSales.some(x => !x.voided) && <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 8 }}>La modalidad ya no se puede cambiar: el evento tiene ventas.</div>}
+      {esMultipuesto(ev) && <div style={{ marginTop: 22 }}>
+        <h3 style={S.h3}>Puestos (food trucks, casetas…)</h3>
+        <React.Suspense fallback={<div style={{ color: "var(--muted)" }}>Cargando…</div>}><Puestos ev={ev} flash={flash} /></React.Suspense>
+      </div>}
+    </>],
+
+    pin: ["PIN de administrador", "Protege los precios, los informes y el CRM.", () => <div style={S.panel}><AccesoSeguro ev={ev} dispatch={dispatch} flash={flash} /></div>],
+
+    terminar: ["Terminar las ventas", "Para cuando el evento ha acabado.", () => <>
+      <div style={{ ...S.panel, padding: 20, marginBottom: 22 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 18, fontWeight: 700 }}><span style={{ ...S.stDot, width: 10, height: 10, background: ev.closed ? "var(--red)" : "var(--green)" }} />{ev.closed ? "Ventas terminadas" : "Ventas abiertas"}</div>
+        <p style={{ fontSize: 14.5, lineHeight: 1.5, color: "var(--muted)", margin: "8px 0 18px" }}>{ev.closed ? "Ninguna barra puede vender. Al abrirlas, cada barra sigue como estaba." : "Ninguna barra podrá vender más en este evento. Un administrador puede volver a abrir las ventas."}</p>
+        <button onClick={cambiarVentas} style={{ ...S.btnPrimary, ...(ev.closed ? { background: "var(--green)", color: "#04241b" } : { background: "var(--red)" }) }}>{ev.closed ? "Volver a abrir las ventas" : "Terminar las ventas"}</button>
+      </div>
+      {!ev.closed && abiertas.length > 0 && <Grupo titulo="Antes de terminar"><Fila ico={<Ic n="receipt" s={18} />} t="Cerrar la caja de cada barra" sub={abiertas.length === 1 ? `Queda abierta ${abiertas[0].name}` : `Quedan abiertas ${abiertas.length} cajas`} tono="ambar" onClick={() => onIr("reports", "cajas")} /></Grupo>}
+    </>],
+
+    borrar: ["Reiniciar o borrar", "Cada opción pide confirmación.", () => <>
+      <Grupo>
+        <Fila ico={<Ic n="undo" s={18} />} tono="rojo" t="Borrar las ventas y los cierres" sub="Deja el evento a cero después de las pruebas. No se puede deshacer." onClick={() => setConfirmReset(1)} />
+        <Fila ico={<Ic n="trash" s={18} />} tono="rojo" t="Borrar el evento" sub={`Apaga también su web y sus reservas online. Se puede recuperar durante ${db.DIAS_PAPELERA} días.`} onClick={() => setBorrando(ev)} />
+      </Grupo>
+      <Papelera key={ev.id} onRestaurar={onRestaurar} onEliminar={onEliminar} />
+    </>],
+
+    nuevo: ["Crear un evento", "Desde cero o copiando las barras y los productos de otro.", () => formEvento],
+    duplicar: ["Duplicar este evento", "Copia barras, productos, bonos, plantilla y ajustes. Las ventas no se copian.", () => formEvento],
+  };
+  const formEvento = newEvent && (
+    <div style={S.panel}>
             <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 6 }}>Copiar barras, productos, bonos, plantilla del ticket y ajustes de:</div>
             <select value={newEvent.copyFrom || ""} onChange={e => setNewEvent({ ...newEvent, copyFrom: e.target.value })} style={{ ...S.select, marginBottom: 10 }}>
               <option value="">— Empezar de cero —</option>
@@ -3021,159 +3166,46 @@ function EventConfig({ state, ev, punto, evSales, role, onReset, onBorrar, onRes
               <label style={{ flex: isMobile ? "1 1 100%" : 1, minWidth: 0, fontSize: 12, color: "var(--muted)" }}>Termina<input type="datetime-local" style={{ ...S.input, marginTop: 4 }} value={newEvent.endsAt || ""} onChange={e => setNewEvent({ ...newEvent, endsAt: e.target.value })} /></label>
             </div><div style={{ height: 8 }} />
             <input style={S.input} placeholder="Recinto" value={newEvent.venue} onChange={e => setNewEvent({ ...newEvent, venue: e.target.value })} />
-            <div style={{ display: "flex", gap: 8, marginTop: 12 }}><button style={S.btnPrimary} onClick={createEvent}>{newEvent.copyFrom ? "Duplicar" : "Crear"}</button><button style={S.btnGhost} onClick={() => setNewEvent(null)}>Cancelar</button></div>
-          </div>
-        )}
-        <h3 style={{ ...S.h3, marginTop: 22 }}>Modalidad del evento</h3>
-        <div style={S.panel}>
-          <div style={{ display: "grid", gap: 8 }}>
-            {Object.entries(MODALIDADES).map(([k, m]) => { const on = (esMultipuesto(ev) ? "multipuesto" : "estandar") === k; const fijo = evSales.some(x => !x.voided); return (
-              <button key={k} type="button" role="radio" aria-checked={on} disabled={fijo && !on} onClick={async () => {
-                if (on) return;
-                if (k === "multipuesto" && !await confirmar("¿Pasar a Multipuesto? Tus cajas venderán tickets con QR y los puestos que añadas los canjearán con su móvil.")) return;
-                dispatch({ type: "UPDATE_EVENT", id: ev.id, patch: k === "multipuesto" ? { qrActivo: true, style: { ...(ev.style || {}), modalidad: "multipuesto", qrDesde: ev.style?.qrDesde || Date.now() } } : { style: { ...(ev.style || {}), modalidad: "estandar" } } });
-                flash(k === "multipuesto" ? "Evento Multipuesto: añade los puestos aquí abajo" : "Evento estándar");
-              }} style={{ textAlign: "left", padding: "12px 14px", minHeight: 52, borderRadius: 12, border: `1px solid ${on ? "var(--accent)" : "var(--line)"}`, background: on ? "color-mix(in srgb, var(--accent) 10%, transparent)" : "var(--surface2)", color: "var(--text)", cursor: fijo && !on ? "not-allowed" : "pointer", opacity: fijo && !on ? .5 : 1, font: "inherit" }}>
-                <b>{m.t}</b><span style={{ display: "block", fontSize: 12.5, color: "var(--muted)", marginTop: 2 }}>{m.d}</span></button>); })}
-          </div>
-          {evSales.some(x => !x.voided) && <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 8 }}>La modalidad ya no se puede cambiar: el evento tiene ventas.</div>}
-        </div>
-        {esMultipuesto(ev) && <>
-          <h3 style={{ ...S.h3, marginTop: 22 }}>Puestos (food trucks, casetas…)</h3>
-          <React.Suspense fallback={<div style={{ color: "var(--muted)" }}>Cargando…</div>}><Puestos ev={ev} flash={flash} /></React.Suspense>
-        </>}
-        <h3 style={{ ...S.h3, marginTop: 22 }}>Puntos de venta ({ev.puntos.filter(p => !p.archivado).length} activos)</h3>
-        <div style={S.panel}>
-          <div style={{ display: "flex", gap: 8 }}><input style={S.input} placeholder="Nuevo punto (ej. Barra VIP)" value={newPunto} onChange={e => setNewPunto(e.target.value)} onKeyDown={e => e.key === "Enter" && addPunto()} /><button onClick={addPunto} style={{ ...S.btnPrimary, width: "auto", padding: "0 18px" }}>+</button></div>
-          <div style={{ marginTop: 12, display: "flex", flexDirection: "column", gap: 8 }}>
-            {ev.puntos.map(p => {
-              const active = p.id === punto.id;
-              const conVentas = puntoTieneVentas(p.id);
-              return (
-                <div key={p.id} style={{ ...S.prodRow, borderColor: active ? "var(--accent)" : "var(--line)", opacity: p.archivado ? 0.55 : 1 }}>
-                  {renamePunto?.id === p.id ? (
-                    <>
-                      <input autoFocus style={{ ...S.input, flex: 1 }} value={renamePunto.value} onChange={e => setRenamePunto({ id: p.id, value: e.target.value })} onKeyDown={e => { if (e.key === "Enter") saveRename(); if (e.key === "Escape") setRenamePunto(null); }} />
-                      <button onClick={saveRename} style={{ ...S.smallBtn, color: "var(--green)", borderColor: "var(--green)" }}>Guardar</button>
-                      <button onClick={() => setRenamePunto(null)} style={S.smallBtn}></button>
-                    </>
-                  ) : (
-                    <>
-                      <button onClick={() => !p.archivado && dispatch({ type: "SET_PUNTO", id: p.id })} disabled={p.archivado} style={{ flex: 1, textAlign: "left", background: "transparent", border: "none", color: "var(--text)", cursor: p.archivado ? "default" : "pointer" }}>
-                        <div style={{ fontWeight: 640 }}>{active ? "▶ " : ""}{p.name} {p.archivado && <span style={{ fontSize: 12, color: "var(--muted)", border: "1px solid var(--line)", borderRadius: 6, padding: "1px 6px", marginLeft: 4 }}>ARCHIVADO</span>}</div>
-                        <div style={{ fontSize: 12, color: "var(--muted)" }}>{p.products.length} productos{conVentas ? " · con ventas" : ""}</div>
-                      </button>
-                      <button onClick={() => setRenamePunto({ id: p.id, value: p.name })} style={{ ...S.smallBtn, padding: "6px 8px" }} title="Renombrar" aria-label={`Renombrar ${p.name}`}><Ic n="edit" s={14} /></button>
-                      {conVentas ? (
-                        <button onClick={() => dispatch({ type: "ARCHIVE_PUNTO", eventId: ev.id, puntoId: p.id, value: !p.archivado })} style={{ ...S.smallBtn, color: p.archivado ? "var(--green)" : "var(--amber)", borderColor: p.archivado ? "var(--green)" : "var(--amber)" }}>{p.archivado ? "Activar" : "Archivar"}</button>
-                      ) : ev.puntos.length > 1 ? (
-                        confirmDel === p.id ? (
-                          <span style={{ display: "flex", gap: 6 }}>
-                            <button onClick={() => { dispatch({ type: "DELETE_PUNTO", eventId: ev.id, puntoId: p.id }); setConfirmDel(null); flash("Punto borrado"); }} style={{ ...S.smallBtn, color: "var(--red)", borderColor: "var(--red)" }}>✓ Borrar</button>
-                            <button onClick={() => setConfirmDel(null)} style={S.smallBtn}></button>
-                          </span>
-                        ) : <button onClick={() => setConfirmDel(p.id)} style={S.del} aria-label={`Archivar ${p.name}`}>✕</button>
-                      ) : null}
-                    </>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </div>
+      <button style={{ ...S.btnPrimary, marginTop: 14 }} onClick={createEvent}>{newEvent.copyFrom ? "Duplicar evento" : "Crear evento"}</button>
+    </div>);
+  const [t, sub, pinta] = SECCIONES[verSec] || [];
+  const panel = pinta && <div ref={detalle} key={verSec} className={isMobile ? undefined : "tx-vista"} style={{ minWidth: 0, maxWidth: 720 }}><Titulo t={t} sub={sub} volver="Configurar" onVolver={isMobile ? () => setSec(null) : undefined} />{pinta()}</div>;
 
-      <div>
-        <h3 style={S.h3}>Productos de “{punto.name}” ({punto.products.length})</h3>
-        <div style={S.panel}>
-          <Field label="Título"><input style={S.input} placeholder="Ej. ENTRADA TAQUILLA" value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })} /></Field>
-          <Field label="Subtítulo (opcional)"><input style={S.input} placeholder="Ej. INCLUYE 1 COPA" maxLength={60} value={draft.subtitle} onChange={e => setDraft({ ...draft, subtitle: e.target.value })} /></Field>
-          <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
-            <div style={{ width: 130, flexShrink: 0 }}><Field label="Precio (€)"><input style={S.input} type="number" inputMode="decimal" placeholder="0,00" value={draft.price} onChange={e => setDraft({ ...draft, price: e.target.value })} /></Field></div>
-            <Field label="Icono"><SelectorIcono value={draft.emoji} color={draft.color} onChange={v => setDraft({ ...draft, emoji: v })} size={48} /></Field>
-          </div>
-          <Field label="Color"><div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{PALETTE.map(c => <button key={c} aria-label={`Color ${c}`} aria-pressed={draft.color === c} onClick={() => setDraft({ ...draft, color: c })} style={{ width: 28, height: 28, borderRadius: 8, background: c, border: draft.color === c ? "3px solid #fff" : "3px solid transparent", cursor: "pointer" }} />)}</div></Field>
-          <button onClick={addProduct} style={{ ...S.btnPrimary, marginTop: 12 }}>+ Añadir a {punto.name}</button>
-        </div>
-        {punto.products.length > 1 && (
-          <div style={{ ...S.panel, marginTop: 14, padding: 14 }}>
-            <div style={{ fontWeight: 680, fontSize: 14, marginBottom: 4 }}>Orden en el TPV</div>
-            <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 10 }}>{sortMode === "ventas" ? "Lo que más se vende sale primero. Con empate o sin ventas, se usa tu orden manual. El orden no salta mientras vendes: se actualiza al entrar al TPV." : (isMobile ? "Mantén pulsada el asa ⠿ de cada producto y arrástrala para colocarlo donde quieras." : "Arrastra cada producto desde el asa ⠿ (o usa las flechas) para colocarlo donde quieras.")}</div>
-            <div style={S.segWrap}>
-              <button onClick={() => setSortMode("manual")} style={{ ...S.seg, ...(sortMode === "manual" ? S.segOn : {}) }}><Ic n="grip" s={15} w={2.2} />Manual</button>
-              <button onClick={() => setSortMode("ventas")} style={{ ...S.seg, ...(sortMode === "ventas" ? S.segOn : {}) }}><Ic n="reports" s={15} w={2.2} />{isMobile ? "Más vendidos" : "Más vendidos primero"}</button>
-            </div>
-            {sortMode === "manual" && <button onClick={applySalesOrder} style={{ ...S.smallBtn, marginTop: 10, display: "inline-flex", alignItems: "center", gap: 6, padding: "8px 12px" }}><Ic n="reports" s={13} w={2.2} />Colocar una vez por ventas</button>}
-          </div>
-        )}
-        <div style={{ marginTop: 14 }}>
-          {punto.products.length === 0 && <Empty msg="Sin productos en este punto." />}
-          <SortableList items={punto.products} onReorder={reorder} renderRow={(p, i, handle, dragging) => (
-            <div style={{ ...S.prodRow, gap: isMobile ? 8 : 12, padding: isMobile ? "8px 8px 8px 6px" : 10, opacity: p.soldOut ? .55 : 1, ...(dragging ? S.prodRowDrag : {}) }}>
-              {handle}
-              <div style={{ width: 36, height: 36, borderRadius: 9, background: p.color, display: "grid", placeItems: "center", color: "#fff", flexShrink: 0 }}><IconoProducto v={p.emoji} s={20} /></div>
-              <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 640, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</div><div style={{ fontSize: 12, color: "var(--muted)" }}>{p.print === false ? <b style={{ color: "var(--amber)" }}>Sin ticket · </b> : null}{(() => { const c = comisionActual(ev, p.id); return c && c.proveedor ? <b style={{ color: "#60a5fa" }}>{c.proveedor} {c.pct}% · </b> : null; })()}{p.subtitle ? <span style={{ color: "var(--text)", opacity: .75 }}>{p.subtitle} · </span> : null}{money(p.price)}{sortMode === "ventas" ? <> · <b style={{ color: "var(--accent)" }}>#{salesRank.indexOf(p.id) + 1}</b> · {sold[p.id] || 0} vendidos</> : (sold[p.id] ? ` · ${sold[p.id]} vendidos` : "")}</div></div>
-              {!isMobile && <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                <button onClick={() => moveProd(p.id, -1)} disabled={i === 0} style={{ ...S.arrowBtn, opacity: i === 0 ? .3 : 1 }} title="Subir" aria-label="Subir"><Ic n="up" s={13} w={2.4} /></button>
-                <button onClick={() => moveProd(p.id, 1)} disabled={i === punto.products.length - 1} style={{ ...S.arrowBtn, opacity: i === punto.products.length - 1 ? .3 : 1 }} title="Bajar" aria-label="Bajar"><Ic n="down" s={13} w={2.4} /></button>
-              </div>}
-              <button onClick={() => setEditProd({ id: p.id, name: p.name, subtitle: p.subtitle || "", price: String(p.price), emoji: p.emoji, color: p.color, soldOut: p.soldOut, print: p.print !== false, ...(() => { const c = comisionActual(ev, p.id); return { isProv: !!(c && c.proveedor), prov: c?.proveedor || "", pct: c?.pct != null ? String(c.pct) : "" }; })() })} style={{ ...S.smallBtn, display: "grid", placeItems: "center", width: 32, height: 32, padding: 0, flexShrink: 0 }} title="Editar producto" aria-label={`Editar ${p.name}`}><Ic n="edit" s={15} /></button>
-              <label style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2, fontSize: 12, fontWeight: 640, color: p.soldOut ? "var(--amber)" : "var(--muted)", flexShrink: 0 }}>
-                <button role="switch" aria-checked={!!p.soldOut} aria-label={`Agotado: ${p.name}`} onClick={() => dispatch({ type: "UPDATE_PRODUCT", eventId: ev.id, puntoId: punto.id, productId: p.id, patch: { soldOut: !p.soldOut } })} style={{ ...S.switch, transform: "scale(.82)", background: p.soldOut ? "var(--green)" : "var(--line)" }}><span style={{ ...S.knob, transform: p.soldOut ? "translateX(20px)" : "translateX(2px)" }} /></button>
-                Agotado
-              </label>
-              <button onClick={() => dispatch({ type: "DELETE_PRODUCT", eventId: ev.id, puntoId: punto.id, productId: p.id })} style={{ ...S.del, flexShrink: 0 }} aria-label={`Borrar ${p.name}`}><Ic n="close" s={15} w={2.2} style={{ margin: "0 auto" }} /></button>
-            </div>
-          )} />
-        </div>
-
-        <h3 style={{ ...S.h3, marginTop: 22 }}><IcoUI n="ticket" s={16} style={ikUI} />Bonos / Ofertas especiales</h3>
-        <div style={S.panel}>
-          <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 10 }}>Un bono imprime varios tickets de un clic (ej. BONOCOPAS = 4 copas). Se cobra al precio que pongas (o la suma si lo dejas vacío).</div>
-          {combos.length === 0 && <div style={{ color: "var(--muted)", fontSize: 13, marginBottom: 10 }}>Sin bonos en “{punto.name}”.</div>}
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            {combos.map(c => {
-              const units = (c.items || []).reduce((t, it) => t + (it.qty || 1), 0);
-              return (
-                <div key={c.id} style={S.prodRow}>
-                  <div style={{ width: 36, height: 36, borderRadius: 9, background: "linear-gradient(160deg,#ffb400,#d98e00)", display: "grid", placeItems: "center", fontSize: 18 }}><IcoUI n="ticket" s={13} w={1.6} /></div>
-                  <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 640, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{c.name}</div><div style={{ fontSize: 12, color: "var(--muted)" }}>{units} tickets{(c.price !== "" && c.price != null) ? ` · ${money(Number(c.price))}` : ""}</div></div>
-                  <button onClick={() => setEditCombo({ ...c, price: c.price ?? "", items: (c.items || []).map(i => ({ ...i })) })} style={{ ...S.smallBtn, padding: "6px 8px" }} title="Editar bono" aria-label={`Editar ${c.name}`}><Ic n="edit" s={14} /></button>
-                  <button onClick={() => delCombo(c.id)} style={S.del} aria-label={`Borrar ${c.name}`}>✕</button>
-                </div>
-              );
-            })}
-          </div>
-          <button onClick={newCombo} style={{ ...S.btnPrimary, marginTop: 12 }}>+ Nuevo bono</button>
-        </div>
-      </div>
-    </div>
+  return (
+    <>
+    {isMobile ? (panel || portada) : <div style={{ display: "grid", gridTemplateColumns: "minmax(280px, 340px) minmax(0,1fr)", gap: 32, alignItems: "start" }}>{portada}{panel}</div>}
+    {borrando && <BorrarEvento ev={borrando} onCerrar={() => setBorrando(null)} onBorrar={async () => { const ok = await onBorrar(borrando); if (ok) { setBorrando(null); setSec(null); } return ok; }} />}
 
     {editProd && (
       <Capa>
       <div style={isMobile ? S.sheetWrap : S.overlay} onClick={() => setEditProd(null)}>
-        <div className={isMobile ? "sheet-anim" : ""} style={isMobile ? S.sheet : { ...S.pinCard, width: 360, maxWidth: "92vw", textAlign: "left" }} onClick={e => e.stopPropagation()}>
+        <div className={isMobile ? "sheet-anim" : ""} style={isMobile ? S.sheet : { ...S.pinCard, width: 440, boxSizing: "border-box", maxWidth: "92vw", maxHeight: "90dvh", overflowY: "auto", textAlign: "left" }} onClick={e => e.stopPropagation()}>
           {isMobile && <div style={S.grab} />}
-          <div style={{ fontWeight: 680, fontSize: 17, marginBottom: 14 }}>Editar producto</div>
-          <Field label="Título (grande en el ticket)"><input style={S.input} value={editProd.name} onChange={e => setEditProd({ ...editProd, name: e.target.value })} /></Field>
+          <div style={{ fontWeight: 680, fontSize: 17, marginBottom: 14 }}>{editProd.nuevo ? `Nuevo producto en ${punto.name}` : "Editar producto"}</div>
+          <Field label="Título (grande en el ticket)"><input style={S.input} placeholder="Ej. ENTRADA TAQUILLA" value={editProd.name} onChange={e => setEditProd({ ...editProd, name: e.target.value })} /></Field>
           <Field label="Subtítulo (opcional, más pequeño) · ej. INCLUYE 1 COPA"><input style={S.input} placeholder="Sin subtítulo" maxLength={60} value={editProd.subtitle || ""} onChange={e => setEditProd({ ...editProd, subtitle: e.target.value })} /></Field>
           <div style={{ display: "flex", gap: 8 }}>
-            <Field label="Precio €"><input type="number" style={S.input} value={editProd.price} onChange={e => setEditProd({ ...editProd, price: e.target.value })} /></Field>
+            <Field label="Precio €"><input type="number" inputMode="decimal" placeholder="0,00" style={S.input} value={editProd.price} onChange={e => setEditProd({ ...editProd, price: e.target.value })} /></Field>
             <Field label="Icono"><SelectorIcono value={editProd.emoji} color={editProd.color} onChange={v => setEditProd({ ...editProd, emoji: v })} size={48} /></Field>
           </div>
           <div style={{ fontSize: 12, color: "var(--muted)", margin: "8px 0 6px" }}>Color</div>
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{PALETTE.map(c => <button key={c} onClick={() => setEditProd({ ...editProd, color: c })} style={{ width: 28, height: 28, borderRadius: 7, background: c, border: editProd.color === c ? "3px solid #fff" : "3px solid transparent", cursor: "pointer" }} />)}</div>
-          <label style={{ ...S.toggleRow, marginTop: 14 }}><span>¿Imprimir ticket?<span style={{ display: "block", fontSize: 12, color: "var(--muted)" }}>{editProd.print !== false ? "Sí · al venderlo sale su ticket" : "No · solo se guarda la venta, sin imprimir"}</span></span><button onClick={() => setEditProd({ ...editProd, print: editProd.print === false })} style={{ ...S.switch, background: editProd.print !== false ? "var(--green)" : "var(--line)" }}><span style={{ ...S.knob, left: 0, transform: editProd.print !== false ? "translateX(20px)" : "translateX(2px)" }} /></button></label>
-          <label style={{ ...S.toggleRow }}><span>Producto de proveedor (comisión)<span style={{ display: "block", fontSize: 12, color: "var(--muted)" }}>Solo para liquidaciones · el precio y la facturación no cambian</span></span><button onClick={() => setEditProd({ ...editProd, isProv: !editProd.isProv })} style={{ ...S.switch, background: editProd.isProv ? "var(--green)" : "var(--line)" }}><span style={{ ...S.knob, left: 0, transform: editProd.isProv ? "translateX(20px)" : "translateX(2px)" }} /></button></label>
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{PALETTE.map(c => <button key={c} aria-label={`Color ${c}`} aria-pressed={editProd.color === c} onClick={() => setEditProd({ ...editProd, color: c })} style={{ width: 40, height: 40, borderRadius: 13, background: c, border: editProd.color === c ? "3px solid #fff" : "3px solid transparent", cursor: "pointer" }} />)}</div>
+          <Grupo style={{ margin: "16px 0 0" }}>
+            <FilaSwitch t="Imprimir ticket" sub={editProd.print !== false ? "Al venderlo sale su ticket" : "Solo se guarda la venta"} on={editProd.print !== false} onChange={(on) => setEditProd({ ...editProd, print: on })} />
+            {ev.qrActivo && editProd.print !== false && <FilaSwitch t="Lleva código QR" on={editProd.qr !== false} onChange={(on) => setEditProd({ ...editProd, qr: on })} />}
+            {!editProd.nuevo && <FilaSwitch t="Disponible" sub={editProd.soldOut ? "Agotado: no se puede vender" : null} on={!editProd.soldOut} onChange={(on) => setEditProd({ ...editProd, soldOut: !on })} />}
+            <FilaSwitch t="Es de un proveedor" sub="Para calcular su comisión. El precio no cambia." on={editProd.isProv} onChange={(on) => setEditProd({ ...editProd, isProv: on })} />
+          </Grupo>
           {editProd.isProv && (
             <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
               <Field label="Proveedor"><input style={S.input} placeholder="Ej. FOOD TRUCK BURGER" value={editProd.prov} onChange={e => setEditProd({ ...editProd, prov: e.target.value })} /></Field>
               <div style={{ width: 110, flexShrink: 0 }}><Field label="Comisión %"><input style={S.input} inputMode="decimal" placeholder="20" value={editProd.pct} onChange={e => setEditProd({ ...editProd, pct: e.target.value })} /></Field></div>
             </div>
           )}
-          {editProd.isProv && editProd.pct !== "" && !isNaN(parseFloat(String(editProd.pct).replace(",", "."))) && editProd.price !== "" && (() => { const pr = parseFloat(editProd.price) || 0, pc = parseFloat(String(editProd.pct).replace(",", ".")) || 0; return <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 2 }}>Por cada {money(pr)}: <b style={{ color: "var(--green)" }}>{money(round2(pr * pc / 100))} vuestro</b> · {money(round2(pr - pr * pc / 100))} para el proveedor</div>; })()}
-          <label style={{ ...S.toggleRow }}><span>Marcar como agotado</span><button onClick={() => setEditProd({ ...editProd, soldOut: !editProd.soldOut })} style={{ ...S.switch, background: editProd.soldOut ? "var(--green)" : "var(--line)" }}><span style={{ ...S.knob, left: 0, transform: editProd.soldOut ? "translateX(20px)" : "translateX(2px)" }} /></button></label>
-          <div style={{ display: "flex", gap: 8, marginTop: 16 }}><button style={S.btnPrimary} onClick={saveProduct}>Guardar cambios</button><button style={S.btnGhost} onClick={() => setEditProd(null)}>Cancelar</button></div>
+          {editProd.isProv && editProd.pct !== "" && !isNaN(parseFloat(String(editProd.pct).replace(",", "."))) && editProd.price !== "" && (() => { const pr = parseFloat(editProd.price) || 0, pc = parseFloat(String(editProd.pct).replace(",", ".")) || 0; return <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 2 }}>Por cada {money(pr)}: <b style={{ color: "var(--green)" }}>{money(round2(pr * pc / 100))} de comisión</b> · {money(round2(pr - pr * pc / 100))} para el proveedor</div>; })()}
+          <div style={{ display: "flex", gap: 8, marginTop: 16 }}><button style={S.btnPrimary} onClick={() => saveProduct()}>{editProd.nuevo ? "Añadir producto" : "Guardar cambios"}</button><button style={S.btnGhost} onClick={() => setEditProd(null)}>Cancelar</button></div>
+          {editProd.nuevo ? <button style={{ ...S.btnGhost, width: "100%", minHeight: 48, marginTop: 8 }} onClick={() => saveProduct(true)}>Guardar y añadir otro</button>
+            : <button style={{ ...S.btnGhost, width: "100%", minHeight: 48, marginTop: 8, background: "transparent", color: "var(--red)" }} onClick={() => borrarProducto(punto.products.find(p => p.id === editProd.id) || editProd)}>Borrar producto</button>}
         </div>
       </div>
       </Capa>
@@ -3182,7 +3214,7 @@ function EventConfig({ state, ev, punto, evSales, role, onReset, onBorrar, onRes
     {editCombo && (
       <Capa>
       <div style={isMobile ? S.sheetWrap : S.overlay} onClick={() => setEditCombo(null)}>
-        <div className={isMobile ? "sheet-anim" : ""} style={isMobile ? S.sheet : { ...S.pinCard, width: 380, maxWidth: "92vw", textAlign: "left" }} onClick={e => e.stopPropagation()}>
+        <div className={isMobile ? "sheet-anim" : ""} style={isMobile ? S.sheet : { ...S.pinCard, width: 440, boxSizing: "border-box", maxWidth: "92vw", maxHeight: "90dvh", overflowY: "auto", textAlign: "left" }} onClick={e => e.stopPropagation()}>
           {isMobile && <div style={S.grab} />}
           <div style={{ fontWeight: 680, fontSize: 17, marginBottom: 14 }}><IcoUI n="ticket" s={16} style={ikUI} />Bono / Oferta</div>
           <Field label="Nombre del bono (ej. BONOCOPAS)"><input style={S.input} value={editCombo.name} onChange={e => setEditCombo({ ...editCombo, name: e.target.value })} /></Field>
@@ -3205,6 +3237,7 @@ function EventConfig({ state, ev, punto, evSales, role, onReset, onBorrar, onRes
           </div>
           <button onClick={() => setEditCombo({ ...editCombo, items: [...(editCombo.items || []), { productId: punto.products[0]?.id, qty: 1 }] })} style={{ ...S.btnGhost, marginTop: 10, width: "100%" }}>+ Añadir producto al bono</button>
           <div style={{ display: "flex", gap: 8, marginTop: 16 }}><button style={S.btnPrimary} onClick={saveCombo}>Guardar bono</button><button style={S.btnGhost} onClick={() => setEditCombo(null)}>Cancelar</button></div>
+          {combos.some(c => c.id === editCombo.id) && <button style={{ ...S.btnGhost, width: "100%", minHeight: 48, marginTop: 8, background: "transparent", color: "var(--red)" }} onClick={async () => { const c = combos.find(x => x.id === editCombo.id); await delCombo(c); setEditCombo(null); }}>Borrar bono</button>}
         </div>
       </div>
       </Capa>
@@ -3215,15 +3248,15 @@ function EventConfig({ state, ev, punto, evSales, role, onReset, onBorrar, onRes
         <div style={{ ...S.pinCard, width: 360, maxWidth: "92vw", textAlign: "center", border: "2px solid var(--red)" }} onClick={e => e.stopPropagation()}>
           {confirmReset === 1 ? (<>
             <div style={{ display: "flex", justifyContent: "center", color: "var(--amber)" }}><Ic n="alert" s={40} /></div>
-            <div style={{ fontWeight: 740, fontSize: 18, margin: "8px 0" }}>¿Resetear estadísticas?</div>
-            <div style={{ color: "var(--muted)", fontSize: 13, marginBottom: 18 }}>Se borrarán TODAS las ventas y cierres de “{ev.name}”. Esto no se puede deshacer.</div>
+            <div style={{ fontWeight: 740, fontSize: 18, margin: "8px 0" }}>¿Borrar las ventas y los cierres?</div>
+            <div style={{ color: "var(--muted)", fontSize: 13, marginBottom: 18 }}>Se borrarán todas las ventas y los cierres de «{ev.name}». No se puede deshacer.</div>
             <button onClick={() => setConfirmReset(2)} style={{ ...S.btnPrimary, width: "100%", background: "var(--red)" }}>Continuar</button>
             <button onClick={() => setConfirmReset(0)} style={{ ...S.btnGhost, width: "100%", marginTop: 8 }}>Cancelar</button>
           </>) : (<>
             <div style={{ display: "flex", justifyContent: "center", color: "var(--amber)" }}><Ic n="alert" s={40} /></div>
             <div style={{ fontWeight: 740, fontSize: 18, margin: "8px 0" }}>Última confirmación</div>
-            <div style={{ color: "var(--muted)", fontSize: 13, marginBottom: 18 }}>¿Seguro del todo? Vas a borrar la caja de este evento para siempre.</div>
-            <button onClick={() => { setConfirmReset(0); onReset && onReset(); }} style={{ ...S.btnPrimary, width: "100%", background: "var(--red)" }}>SÍ, BORRAR TODO</button>
+            <div style={{ color: "var(--muted)", fontSize: 13, marginBottom: 18 }}>Las ventas de este evento se borrarán para siempre.</div>
+            <button onClick={() => { setConfirmReset(0); onReset && onReset(); }} style={{ ...S.btnPrimary, width: "100%", background: "var(--red)" }}>Sí, borrar todo</button>
             <button onClick={() => setConfirmReset(0)} style={{ ...S.btnGhost, width: "100%", marginTop: 8 }}>Cancelar</button>
           </>)}
         </div>
@@ -3383,7 +3416,7 @@ function Historico({ state, onOpenEvent, flash }) {
       <div>
         <button onClick={() => setSel(null)} style={{ ...S.smallBtn, marginBottom: 14 }}>← Volver al histórico</button>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap", marginBottom: 14 }}>
-          <div><div style={{ ...S.display, fontSize: 24 }}>{r.ev.name}</div><div style={{ color: "var(--muted)", fontSize: 13 }}>{r.ev.date ? dateFmt(r.ev.date) : "Sin fecha"}{r.ev.venue ? ` · ${r.ev.venue}` : ""} · {r.ev.closed ? "Caja cerrada" : "Abierto"}</div></div>
+          <div><div style={{ ...S.display, fontSize: 24 }}>{r.ev.name}</div><div style={{ color: "var(--muted)", fontSize: 13 }}>{r.ev.date ? dateFmt(r.ev.date) : "Sin fecha"}{r.ev.venue ? ` · ${r.ev.venue}` : ""} · {r.ev.closed ? "Ventas terminadas" : "Abierto"}</div></div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><button onClick={() => csvEvento(r)} style={S.topBtn}><Ic n="download" s={15} style={II} />CSV del evento</button><button onClick={() => onOpenEvent(r.ev.id)} style={S.topBtn}>Abrir en el TPV →</button></div>
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10, marginBottom: 14 }}>
@@ -3553,10 +3586,11 @@ export function CierresZ({ ev, cierres, role, onRevertir }) {
   );
 }
 
-function Reports({ ev, evSales, evGastos = [], cierres = [], onRevertirZ, onVincular, onVoidGasto, onPasarPrueba, role, onVoid, onCierreZ, flash, onBackup, lastBackup, onImported }) {
+// Copias de seguridad: se abren desde el menú. Se hacen solas cada 30 minutos.
+function CopiasSeguridad({ ev, flash, onBackup, lastBackup, onImported, onClose }) {
+  const isMobile = useIsMobile();
   const [backups, setBackups] = useState(null);
   const [showBackups, setShowBackups] = useState(false);
-  const [showBkPanel, setShowBkPanel] = useState(false);
   const fileRef = useRef(null);
   const loadBk = async () => { try { setBackups(await db.loadBackups(ev.id)); } catch { setBackups([]); flash("Sin conexión: no se pueden ver las copias de la nube", "warn"); } };
   const downloadEmergency = () => {
@@ -3570,7 +3604,58 @@ function Reports({ ev, evSales, evGastos = [], cierres = [], onRevertirZ, onVinc
     try { const n = db.importPending(await file.text()); flash(n ? `${n} operaciones importadas` : "Nada nuevo que importar"); onImported && onImported(); }
     catch { flash("Archivo no válido", "warn"); }
   };
-  const [confirmVoid, setConfirmVoid] = useState(null);
+  const mins = lastBackup ? Math.max(0, Math.round((Date.now() - new Date(lastBackup).getTime()) / 60000)) : null;
+  const pend = db.pendingCount();
+  return (
+    <Capa>
+      <div data-libre style={isMobile ? S.sheetWrap : S.overlay} onClick={onClose}>
+        <div className={isMobile ? "sheet-anim" : ""} role="dialog" aria-modal="true" aria-label="Copias de seguridad" style={isMobile ? S.sheet : { ...S.pinCard, width: 480, boxSizing: "border-box", maxWidth: "92vw", maxHeight: "88dvh", overflowY: "auto" }} onClick={e => e.stopPropagation()}>
+          {isMobile && <div style={S.grab} />}
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 6 }}><h2 style={{ margin: 0, fontSize: 21, fontWeight: 700, letterSpacing: "-.02em" }}>Copias de seguridad</h2><button onClick={onClose} style={S.iconBtn} aria-label="Cerrar"><Ic n="close" /></button></div>
+          <p style={{ fontSize: 14, lineHeight: 1.5, color: "var(--muted)", margin: "0 0 14px" }}>Se hacen solas cada 30 minutos.</p>
+          <Grupo style={{ marginBottom: 14 }}>
+            <Fila t="Última copia desde este equipo" valor={mins == null ? "Ninguna" : mins < 1 ? "Ahora mismo" : mins < 120 ? `Hace ${mins} min` : new Date(lastBackup).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })} />
+            <Fila t="Ventas sin subir" sub={pend ? "Solo están en este equipo" : null} tono={pend ? "ambar" : undefined} valor={pend || "Ninguna"} />
+          </Grupo>
+          <button onClick={onBackup} style={S.btnPrimary}>Hacer copia ahora</button>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
+              <button onClick={() => { const v = !showBackups; setShowBackups(v); if (v) loadBk(); }} style={{ ...S.btnGhost, flex: "1 1 160px" }}>{showBackups ? "Ocultar historial" : "Ver historial de copias"}</button>
+              <button onClick={downloadEmergency} style={{ ...S.btnGhost, flex: "1 1 160px" }}><Ic n="download" s={15} style={II} />Descargar copia de emergencia</button>
+              <button onClick={() => fileRef.current && fileRef.current.click()} style={{ ...S.btnGhost, flex: "1 1 160px" }}><Ic n="folder" s={15} style={II} />Importar copia</button>
+              <input ref={fileRef} type="file" accept=".json,application/json" style={{ display: "none" }} onChange={e => { const f = e.target.files && e.target.files[0]; if (f) importEmergency(f); e.target.value = ""; }} />
+            </div>
+            <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 8 }}>¿El equipo va a apagarse sin internet? Descarga la copia de emergencia a un USB e impórtala en el otro ordenador. Nunca se duplica ninguna venta.</div>
+
+            {showBackups && (
+              <div style={{ marginTop: 12, maxHeight: 320, overflow: "auto" }}>
+                {backups === null ? <div style={{ color: "var(--muted)", fontSize: 13 }}>Cargando…</div>
+                  : backups.length === 0 ? <div style={{ color: "var(--muted)", fontSize: 13 }}>Sin copias todavía.</div>
+                  : backups.map(b => (
+                    <div key={b.id} style={{ padding: "9px 0", borderBottom: "1px solid var(--line)", fontSize: 13 }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                        <b>{new Date(b.tomado_en).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</b>
+                        <span style={{ color: "var(--muted)" }}>{b.dispositivo}</span>
+                      </div>
+                      <div style={{ color: "var(--muted)", marginTop: 2 }}>
+                        {b.datos?.total ? `${b.datos.total.tickets} tickets · ${money(b.datos.total.facturacion)}` : ""}
+                        {b.datos?.total && (b.datos.total.efectivo || b.datos.total.tarjeta) ? ` · ${money(b.datos.total.efectivo)} · ${money(b.datos.total.tarjeta)}` : ""}
+                      </div>
+                      {Array.isArray(b.datos?.puntos) && <div style={{ color: "var(--muted)", fontSize: 12, marginTop: 2 }}>{b.datos.puntos.map(p => `${p.nombre}: ${money(p.facturacion)}`).join(" · ")}</div>}
+                    </div>
+                  ))}
+              </div>
+            )}
+        </div>
+      </div>
+    </Capa>
+  );
+}
+
+function Informes({ tab, setTab, onIr, onCopias, res, ev, evSales, evGastos = [], cierres = [], onRevertirZ, onVincular, onVoidGasto, onPasarPrueba, role, onVoid, onCierreZ, flash }) {
+  const isMobile = useIsMobile();
+  const raiz = useRef(null);
+  const cambiar = (t) => { setTab(t); subirDesde(raiz.current); };
+  const [buscar, setBuscar] = useState("");
   const [countZ, setCountZ] = useState(null);   // {punto, esperado, fondo, efectivo, valor}
   const byPunto = ev.puntos.map(p => {
     const live = evSales.filter(s => s.puntoId === p.id && !s.voided && !isInvite(s));
@@ -3585,14 +3670,15 @@ function Reports({ ev, evSales, evGastos = [], cierres = [], onRevertirZ, onVinc
   // curva por hora
   const hours = {};
   evSales.filter(s => !s.voided).forEach(s => { const h = new Date(s.ts).getHours(); hours[h] = (hours[h] || 0) + 1; });
-  const hourKeys = Object.keys(hours).map(Number).sort((a, b) => a - b);
-  const maxHour = Math.max(1, ...Object.values(hours));
+  // En orden real de la noche (23 h antes que 0 h), con las horas sin ventas de en medio
+  const primera = evSales.reduce((m, x) => (!x.voided && (m == null || x.ts < m) ? x.ts : m), null);
+  const horas = primera == null ? [] : (() => { const h0 = new Date(primera).getHours(), l = Array.from({ length: 24 }, (_, i) => (h0 + i) % 24).map(h => ({ h, n: hours[h] || 0 })); let fin = 24; while (fin > 1 && !l[fin - 1].n) fin--; return l.slice(0, fin); })();
   // ranking
   const rank = {};
   evSales.filter(s => !s.voided && !isInvite(s)).forEach(s => { rank[s.name] = rank[s.name] || { name: s.name, qty: 0, total: 0 }; rank[s.name].qty++; rank[s.name].total += s.price; });
   const ranking = Object.values(rank).sort((a, b) => b.qty - a.qty).slice(0, 6);
   const maxRank = Math.max(1, ...ranking.map(r => r.qty));
-  const voided = evSales.filter(s => s.voided).slice(-15).reverse();
+  const voided = evSales.filter(s => s.voided).sort((a, b) => (b.voidTs || b.ts) - (a.voidTs || a.ts));
 
   const liq = liquidacion(ev, evSales);
   const inv = invitaciones(evSales);
@@ -3601,7 +3687,6 @@ function Reports({ ev, evSales, evGastos = [], cierres = [], onRevertirZ, onVinc
   const gTotal = sumMov(evGastos, "gasto"), eTotal = sumMov(evGastos, "entrada");
   const gTurnoDe = (pid) => sumMov(evGastos.filter(g => g.puntoId === pid && !g.closureId), "gasto");
   const eTurnoDe = (pid) => sumMov(evGastos.filter(g => g.puntoId === pid && !g.closureId), "entrada");
-  const [confirmGasto, setConfirmGasto] = useState(null);
   // Gastos previstos del CRM para vincular los de caja (null = la base de datos aún no los enlaza)
   const [previstos, setPrevistos] = useState(null);
   const [vinculando, setVinculando] = useState(null);
@@ -3609,13 +3694,23 @@ function Reports({ ev, evSales, evGastos = [], cierres = [], onRevertirZ, onVinc
   useEffect(() => { setPrevistos(null); cargarPrevistos(); }, [ev.id]);
   const puedeVincular = role === "admin" && !!onVincular;
   const nombrePrevisto = (id) => { const p = (previstos || []).find(x => x.id === id); return p ? (p.proveedor || p.concepto || p.categoria || "Gasto del CRM") : "Gasto del CRM"; };
-  const [confirmPrueba, setConfirmPrueba] = useState(null);
   const hhmm = (t) => t ? new Date(t).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }) : "";
-  const EstadoChip = ({ p }) => {
-    const e = p.estado || "prueba";
-    const c = e === "abierta" ? "var(--green)" : e === "cerrada" ? "var(--red)" : "var(--amber)";
-    const t = e === "abierta" ? `Venta abierta${p.abiertaEn ? " · " + hhmm(p.abiertaEn) : ""}` : e === "cerrada" ? `Cerrada${p.cerradaEn ? " · " + hhmm(p.cerradaEn) : ""}` : "Modo prueba";
-    return <div style={{ display: "inline-block", fontSize: 12, fontWeight: 680, color: c, border: `1px solid ${c}`, borderRadius: 20, padding: "2px 9px", marginTop: 6 }}>{t}</div>;
+  const estadoCaja = (p, z) => p.estado === "abierta" ? ["var(--green)", `Vendiendo${p.abiertaEn ? ` desde las ${hhmm(p.abiertaEn)}` : ""}`] : p.estado === "cerrada" ? ["var(--muted)", `Cerrada${p.cerradaEn ? ` a las ${hhmm(p.cerradaEn)}` : ""}${z && z.contado != null && z.esperado != null ? (round2(z.contado - z.esperado) === 0 ? ". Cuadra." : z.contado > z.esperado ? `. Sobran ${money(round2(z.contado - z.esperado))}.` : `. Faltan ${money(round2(z.esperado - z.contado))}.`) : ""}`] : ["var(--amber)", "Modo prueba"];
+  const barra = (id) => ev.puntos.find(p => p.id === id)?.name || "Barra";
+  const numero = (x) => x.code || `Nº ${String(x.num).padStart(4, "0")}`;
+  const quienAnulo = (x) => !x.voidBy ? "" : x.voidBy === "admin" ? "Administrador" : x.voidBy;
+  const anularTicket = async (x) => {
+    if (!await confirmar(`¿Anular ${x.name} (${numero(x)})? ${x.closureId ? "Su caja ya está cerrada: el cierre Z guardado no cambia." : "Dejará de contar en la caja."}`)) return;
+    onVoid(x); flash("Ticket anulado", "warn");
+  };
+  const abrirZ = (b) => {
+    const abiertas = evSales.filter(s => s.puntoId === b.punto.id && !s.voided && !s.closureId && !isInvite(s));
+    const efe = round2(abiertas.filter(s => s.pago === "efectivo").reduce((t, s) => t + s.price, 0));
+    const fact = round2(abiertas.reduce((t, s) => t + s.price, 0));
+    const fondo = round2(b.punto.fondo || 0);
+    const gas = gTurnoDe(b.punto.id), ent = eTurnoDe(b.punto.id);
+    const base = ev.advanced ? efe : fact;
+    setCountZ({ punto: b.punto, advanced: !!ev.advanced, fondo, efectivo: base, gastos: gas, entradas: ent, esperado: round2(fondo + base + ent - gas), socios: efectivoSocios(abiertas), valor: "" });
   };
   const exportCSV = () => {
     const rows = [["Punto de venta", "Producto", "Precio", "Unidades", "Total"]];
@@ -3652,125 +3747,49 @@ function Reports({ ev, evSales, evGastos = [], cierres = [], onRevertirZ, onVinc
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `${ev.name.replace(/\s+/g, "_")}_cierre.csv`; a.click(); flash("CSV exportado");
   };
 
-  return (
-    <>
+  // Sin actividad: una sola explicación en lugar de una pantalla de ceros
+  const pend = db.pendingCount();
+  const sinNada = !evSales.length && !evGastos.length && !cierres.length && !(res?.reservados || []).some(r => r.estado !== "libre" && r.senal > 0) && !ev.puntos.some(p => p.estado && p.estado !== "prueba");
+  const avisoCopias = pend > 0 && <Grupo><Fila ico={<Ic n="alert" s={18} />} tono="ambar" t={pend === 1 ? "1 operación sin subir" : `${pend} operaciones sin subir`} sub="Solo están en este equipo. Se suben solas al volver internet." onClick={onCopias} /></Grupo>;
+  if (sinNada) return (
     <div>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 18, flexWrap: "wrap", gap: 10 }}>
-        <h3 style={{ ...S.h3, margin: 0, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>Resumen del evento · {ev.name} <span className="livedot" style={S.liveDot} /> <span style={{ fontSize: 12, color: "var(--green)" }}>en vivo</span></h3>
-        <button onClick={exportCSV} style={{ ...S.smallBtn, padding: "8px 12px", fontSize: 13 }}>Exportar CSV</button>
-      </div>
+      <Titulo t="Informes" />
+      {avisoCopias}
+      <Vacio ico={<Ic n="reports" s={28} />} t="Aún no hay ventas" sub="Con el primer ticket se verá aquí cuánto entra, qué se vende más y cómo cerrar cada caja."><button onClick={() => onIr("pos")} style={S.btnPrimary}>Ir al TPV</button></Vacio>
+      <p style={{ fontSize: 13, color: "var(--muted)", textAlign: "center", margin: "14px 0 0" }}>Las ventas en modo prueba no cuentan.</p>
+    </div>);
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px,1fr))", gap: 14, marginBottom: 24 }}>
-        {/* Cifras en blanco; color solo cuando significa algo: verde = dinero cobrado, rojo = problema */}
-        <BigStat label="Facturación total" value={money(grandRevenue)} c="var(--green)" />
-        <BigStat label="Tickets · evento" value={grandCount} />
-        {gTotal > 0 && <BigStat label="Gastos de caja" value={"-" + money(gTotal)} />}
-        {gTotal > 0 && <BigStat label="A cuadrar (efect. + datáfono)" value={money(round2(grandRevenue - gTotal))} />}
-        <BigStat label="Anulaciones" value={totalVoids} c={totalVoids > 0 ? "var(--red)" : undefined} />
-        <BigStat label="Puntos de venta" value={ev.puntos.length} />
-        {ev.advanced && <BigStat label="Efectivo (en caja)" value={money(round2(evSales.filter(s => !s.voided && s.pago === "efectivo").reduce((t, s) => t + s.price, 0)))} c="var(--green)" />}
-        {ev.advanced && <BigStat label="Tarjeta" value={money(round2(evSales.filter(s => !s.voided && s.pago === "tarjeta").reduce((t, s) => t + s.price, 0)))} />}
-      </div>
+  const dosCol = { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 340px), 1fr))", gap: "0 24px", alignItems: "start" };
+  const q = buscar.trim().toLowerCase();
+  const hallados = tab !== "tickets" ? [] : evSales.filter(x => !x.voided && (!q || `${x.name} ${x.code || ""} ${String(x.num).padStart(4, "0")} ${barra(x.puntoId)}`.toLowerCase().includes(q))).sort((a, b) => b.ts - a.ts);
+  const ver = q ? 25 : isMobile ? 8 : 15;   // sin buscar, solo los últimos: lo de debajo tiene que quedar a mano
+  const TABS = {
+    resumen: () => <CierreNoche parte="resumen" ev={ev} evSales={evSales} evGastos={evGastos} res={res} role={role} flash={flash} onCajas={() => cambiar("cajas")} acciones={<button onClick={exportCSV} style={{ ...S.btnGhost, flex: "1 1 150px", minHeight: 50 }}>Exportar a Excel</button>} />,
 
-      {/* ===== Copias de seguridad ===== */}
-      {(() => {
-        const mins = lastBackup ? Math.round((Date.now() - new Date(lastBackup).getTime()) / 60000) : null;
-        const fresh = mins != null && mins <= 35;
-        const pend = db.pendingCount();
-        const enOrden = fresh && !pend;
-        if (enOrden && !showBkPanel) return (
-          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", fontSize: 13, color: "var(--muted)", margin: "-8px 0 20px" }}>
-            <span style={{ ...S.stDot, background: "var(--green)" }} />
-            <span>Copia en la nube: hace {mins} min · todo subido</span>
-            <button onClick={() => setShowBkPanel(true)} style={{ ...S.smallBtn, background: "transparent" }}>Opciones de copia</button>
-          </div>
-        );
-        return (
-          <div style={{ ...S.panel, marginBottom: 20, border: `1px solid ${fresh ? "var(--line)" : "var(--amber)"}` }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontWeight: 680 }}>Copias de seguridad</div>
-                <div style={{ fontSize: 13, color: fresh ? "var(--green)" : "var(--amber)", fontWeight: 640, marginTop: 2 }}>
-                  {lastBackup ? `Última copia en la nube: ${new Date(lastBackup).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })} (hace ${mins} min)` : "Aún no hay copia en la nube desde este equipo"}
-                </div>
-                <div style={{ fontSize: 12, color: pend ? "var(--amber)" : "var(--muted)", marginTop: 2 }}>{pend ? `${pend} operaciones solo en este equipo (sin subir)` : "Todo lo de este equipo está en la nube"} · automáticas cada 30 min</div>
+    cajas: () => <>
+      <p style={{ fontSize: 14.5, color: "var(--muted)", margin: "0 4px 14px", lineHeight: 1.45 }}>Al acabar, cuenta el dinero de cada caja y ciérrala.</p>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 300px), 1fr))", gap: 14, marginBottom: 24 }}>
+        {byPunto.filter(b => !b.punto.archivado || b.count > 0).map(b => { const p = b.punto, z = cierres.filter(c => c.puntoId === p.id && !c.revertidoEn).sort((x, y) => y.ts - x.ts)[0], [c, t] = estadoCaja(p, z), gas = gTurnoDe(p.id), ent = eTurnoDe(p.id);
+          const abiertasZ = evSales.some(x => x.puntoId === p.id && !x.closureId), conVenta = evSales.some(x => x.puntoId === p.id && !x.closureId && !x.voided);
+          const datos = [(ev.advanced || ev.pedirFondo !== false) && p.estado === "abierta" && ["Cambio inicial", p.fondo != null ? money(p.fondo) : "Sin declarar"], gas > 0 && ["Gastos del turno", `-${money(gas)}`], ent > 0 && ["Cambio añadido", `+${money(ent)}`]].filter(Boolean);
+          return (
+            <section key={p.id} style={{ ...S.panel, display: "flex", flexDirection: "column" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "flex-start" }}>
+                <div style={{ minWidth: 0 }}><h3 style={{ margin: 0, fontSize: 17, fontWeight: 700, overflowWrap: "anywhere" }}>{p.name}</h3><div style={{ display: "flex", alignItems: "baseline", gap: 7, fontSize: 13, color: "var(--muted)", marginTop: 3 }}><span style={{ ...S.stDot, background: c }} />{t}{db.pendingPunto(p.id) ? " Subiendo…" : ""}</div></div>
+                <div style={{ textAlign: "right", flexShrink: 0 }}><b style={{ fontSize: 20, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{money(b.revenue)}</b><div style={{ fontSize: 13, color: "var(--muted)" }}>{b.count} {b.count === 1 ? "ticket" : "tickets"}</div></div>
               </div>
-              <button onClick={onBackup} style={{ ...S.btnPrimary, width: "auto", padding: "0 16px", minHeight: 42 }}>Hacer copia ahora</button>
-            </div>
-
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
-              <button onClick={() => { const v = !showBackups; setShowBackups(v); if (v) loadBk(); }} style={{ ...S.btnGhost, flex: "1 1 160px" }}>{showBackups ? "Ocultar historial" : "Ver historial de copias"}</button>
-              <button onClick={downloadEmergency} style={{ ...S.btnGhost, flex: "1 1 160px" }}><Ic n="download" s={15} style={II} />Descargar copia de emergencia</button>
-              <button onClick={() => fileRef.current && fileRef.current.click()} style={{ ...S.btnGhost, flex: "1 1 160px" }}><Ic n="folder" s={15} style={II} />Importar copia</button>
-              <input ref={fileRef} type="file" accept=".json,application/json" style={{ display: "none" }} onChange={e => { const f = e.target.files && e.target.files[0]; if (f) importEmergency(f); e.target.value = ""; }} />
-            </div>
-            <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 8 }}>¿El equipo va a apagarse sin internet? Descarga la copia de emergencia a un USB e impórtala en el otro ordenador. Nunca se duplica ninguna venta.</div>
-
-            {showBackups && (
-              <div style={{ marginTop: 12, maxHeight: 320, overflow: "auto" }}>
-                {backups === null ? <div style={{ color: "var(--muted)", fontSize: 13 }}>Cargando…</div>
-                  : backups.length === 0 ? <div style={{ color: "var(--muted)", fontSize: 13 }}>Sin copias todavía.</div>
-                  : backups.map(b => (
-                    <div key={b.id} style={{ padding: "9px 0", borderBottom: "1px solid var(--line)", fontSize: 13 }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-                        <b>{new Date(b.tomado_en).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</b>
-                        <span style={{ color: "var(--muted)" }}>{b.dispositivo}</span>
-                      </div>
-                      <div style={{ color: "var(--muted)", marginTop: 2 }}>
-                        {b.datos?.total ? `${b.datos.total.tickets} tickets · ${money(b.datos.total.facturacion)}` : ""}
-                        {b.datos?.total && (b.datos.total.efectivo || b.datos.total.tarjeta) ? ` · ${money(b.datos.total.efectivo)} · ${money(b.datos.total.tarjeta)}` : ""}
-                      </div>
-                      {Array.isArray(b.datos?.puntos) && <div style={{ color: "var(--muted)", fontSize: 12, marginTop: 2 }}>{b.datos.puntos.map(p => `${p.nombre}: ${money(p.facturacion)}`).join(" · ")}</div>}
-                    </div>
-                  ))}
+              {datos.length > 0 && <div style={{ marginTop: 10, paddingTop: 8, borderTop: "1px solid var(--line)" }}>{datos.map(([l, v]) => <div key={l} style={{ display: "flex", justifyContent: "space-between", fontSize: 14, padding: "3px 0" }}><span style={{ color: "var(--muted)" }}>{l}</span><span style={{ fontWeight: 640, fontVariantNumeric: "tabular-nums" }}>{v}</span></div>)}</div>}
+              <div style={{ marginTop: "auto", paddingTop: 14, display: "grid", gap: 8 }}>
+                {role === "admin" && (p.estado === "abierta" || abiertasZ) && <button onClick={() => abrirZ(b)} style={S.btnPrimary}>Cerrar caja (Z)</button>}
+                {role === "admin" && onPasarPrueba && p.estado && p.estado !== "prueba" && !(p.estado === "abierta" && conVenta) && <button onClick={async () => { if (await confirmar(p.estado === "cerrada" ? `¿Reabrir «${p.name}»? Vuelve al modo prueba. Para vender, hay que pulsar «Iniciar venta» en el TPV.` : `¿Pasar «${p.name}» a modo prueba? Lo que se venda no contará hasta volver a iniciar la venta.`)) onPasarPrueba(p); }} style={{ ...S.btnGhost, minHeight: 48 }}>{p.estado === "cerrada" ? "Reabrir caja" : "Volver a modo prueba"}</button>}
               </div>
-            )}
-          </div>
-        );
-      })()}
-
-      {/* Multi-dispositivo: consolidado en vivo */}
-      <div style={{ ...S.panel, marginBottom: 16 }}>
-        <div style={{ fontWeight: 680, marginBottom: 12 }}>Consolidado en vivo (todos los puntos)</div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(160px,1fr))", gap: 10 }}>
-          {byPunto.map(b => (
-            <div key={b.punto.id} style={{ background: "var(--surface2)", border: "1px solid var(--line)", borderRadius: 12, padding: 14 }}>
-              <div style={{ fontWeight: 640, fontSize: 14 }}><Ic n="store" s={15} style={II} />{b.punto.name}</div>
-              <EstadoChip p={b.punto} />
-              <div style={{ fontSize: 22, fontWeight: 680, color: "var(--green)", marginTop: 4 }}>{money(b.revenue)}</div>
-              <div style={{ fontSize: 12, color: "var(--muted)" }}>{b.count} tickets · {b.voids} anul.</div>
-              {gTurnoDe(b.punto.id) > 0 && <div style={{ fontSize: 12, color: "var(--amber)", marginTop: 4, fontWeight: 640 }}><Ic n="cash" s={15} style={II} />Gastos del turno: -{money(gTurnoDe(b.punto.id))}</div>}
-              {eTurnoDe(b.punto.id) > 0 && <div style={{ fontSize: 12, color: "var(--green)", marginTop: 4, fontWeight: 640 }}><Ic n="plus" s={15} style={II} />Cambio añadido: +{money(eTurnoDe(b.punto.id))}</div>}
-              {(ev.advanced || ev.pedirFondo !== false) && b.punto.estado === "abierta" && <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 6 }}><Ic n="cash" s={15} style={II} />Fondo: <b style={{ color: b.punto.fondo != null ? "var(--green)" : "var(--amber)" }}>{b.punto.fondo != null ? money(b.punto.fondo) : "sin declarar"}</b>{db.pendingPunto(b.punto.id) && <span style={{ color: "var(--amber)" }}> · subiendo…</span>}</div>}
-              {role === "admin" && (b.punto.estado === "abierta" || evSales.some(x => x.puntoId === b.punto.id && !x.closureId)) && <button onClick={() => {
-                const abiertas = evSales.filter(s => s.puntoId === b.punto.id && !s.voided && !s.closureId && !isInvite(s));
-                const efe = round2(abiertas.filter(s => s.pago === "efectivo").reduce((t, s) => t + s.price, 0));
-                const fact = round2(abiertas.reduce((t, s) => t + s.price, 0));
-                const fondo = round2(b.punto.fondo || 0);
-                const gas = gTurnoDe(b.punto.id), ent = eTurnoDe(b.punto.id);
-                const base = ev.advanced ? efe : fact;
-                setCountZ({ punto: b.punto, advanced: !!ev.advanced, fondo, efectivo: base, gastos: gas, entradas: ent, esperado: round2(fondo + base + ent - gas), socios: efectivoSocios(abiertas), valor: "" });
-              }} style={{ ...S.smallBtn, marginTop: 8, width: "100%", color: "var(--accent)", borderColor: "var(--accent)" }}>Cierre Z</button>}
-              {role === "admin" && onPasarPrueba && b.punto.estado !== "prueba" && !(b.punto.estado === "abierta" && evSales.some(x => x.puntoId === b.punto.id && !x.closureId && !x.voided)) && (confirmPrueba === b.punto.id
-                ? <div style={{ display: "flex", gap: 6, marginTop: 8 }}><button onClick={() => { onPasarPrueba(b.punto); setConfirmPrueba(null); }} style={{ ...S.smallBtn, flex: 1, color: "var(--amber)", borderColor: "var(--amber)" }}>✓ Sí, a prueba</button><button onClick={() => setConfirmPrueba(null)} style={S.smallBtn}></button></div>
-                : <button onClick={() => setConfirmPrueba(b.punto.id)} style={{ ...S.smallBtn, marginTop: 8, width: "100%" }}>{b.punto.estado === "cerrada" ? "↺ Reabrir barra (vuelve a prueba)" : "Volver a modo prueba"}</button>)}
-            </div>
-          ))}
-        </div>
+            </section>); })}
       </div>
-
       <CierresZ ev={ev} cierres={cierres} role={role} onRevertir={onRevertirZ} />
-      {vinculando && previstos && <VincularGasto g={vinculando} lista={previstosParaCaja(previstos, evGastos, ev.id)} onClose={() => setVinculando(null)}
-        onElegir={async (p) => { const ok = await onVincular(vinculando, p.id, p.nombre); if (ok) { setVinculando(null); cargarPrevistos(); } }} />}
-
-      {ev.qrActivo && <InformeQR ev={ev} evSales={evSales} />}
-      {esMultipuesto(ev) && <React.Suspense fallback={null}><InformePuestos ev={ev} evSales={evSales} /></React.Suspense>}
-
-      {/* Gastos / retiradas de caja (no cambian la facturación; se restan de lo que debe haber) */}
       {evGastos.length > 0 && (
-        <div style={{ ...S.panel, marginBottom: 16 }}>
-          <div style={{ fontWeight: 680, marginBottom: 4 }}><Ic n="cash" s={15} style={II} />Movimientos de caja</div>
-          <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 12 }}>Gastos (dinero que sale) y cambio añadido (dinero que entra). La facturación no cambia; el cierre lo tiene en cuenta.</div>
+        <div style={{ ...S.panel, marginBottom: 22 }}>
+          <h3 style={{ ...S.h3, marginBottom: 4 }}>Dinero que entra y sale</h3>
+          <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 12 }}>Gastos y cambio añadido. No cambian los ingresos; el cierre los tiene en cuenta.</div>
           <div style={{ background: "var(--surface2)", borderRadius: 14, padding: 14, marginBottom: 12, fontSize: 14, maxWidth: 460 }}>
             <div style={{ display: "flex", justifyContent: "space-between" }}><span style={{ color: "var(--muted)" }}>Facturado</span><b>{money(grandRevenue)}</b></div>
             <div style={{ display: "flex", justifyContent: "space-between", marginTop: 4 }}><span style={{ color: "var(--amber)" }}>− Gastos de caja</span><b style={{ color: "var(--amber)" }}>{money(gTotal)}</b></div>
@@ -3792,37 +3811,31 @@ function Reports({ ev, evSales, evGastos = [], cierres = [], onRevertirZ, onVinc
                   ? <span style={{ display: "inline-flex", alignItems: "center", gap: 6, flexShrink: 0, fontSize: 12.5, color: "var(--green)", fontWeight: 640 }}><IcoUI n="enlace" s={16} style={ikUI} />{nombrePrevisto(g.crmGastoId)}{puedeVincular && <button onClick={() => onVincular(g, null)} style={{ ...S.smallBtn, color: "var(--muted)" }} title="Quitar el vínculo con el CRM">Desvincular</button>}</span>
                   : puedeVincular && <button onClick={() => setVinculando(g)} style={{ ...S.smallBtn, flexShrink: 0, color: "var(--accent)", borderColor: "var(--accent)" }}><IcoUI n="enlace" s={16} style={ikUI} />Vincular gasto</button>)}
                 {g.voided ? <span style={{ fontSize: 12, color: "var(--muted)", flexShrink: 0 }}>Anulado</span>
-                  : role === "admin" && !g.closureId && onVoidGasto ? (confirmGasto === g.id
-                    ? <span style={{ display: "flex", gap: 6, flexShrink: 0 }}><button onClick={() => { onVoidGasto(g); setConfirmGasto(null); }} style={{ ...S.smallBtn, color: "var(--red)", borderColor: "var(--red)" }}>✓ Sí</button><button onClick={() => setConfirmGasto(null)} style={S.smallBtn}></button></span>
-                    : <button onClick={() => setConfirmGasto(g.id)} style={{ ...S.smallBtn, flexShrink: 0 }}>Anular</button>) : null}
+                  : role === "admin" && !g.closureId && onVoidGasto ? <button onClick={async () => { if (await confirmar(`¿Anular «${g.concepto || "este movimiento"}»? Dejará de contar en la caja.`)) onVoidGasto(g); }} style={{ ...S.smallBtn, flexShrink: 0 }}>Anular</button> : null}
               </div>
             );
           })}
         </div>
       )}
+      <CierreNoche parte="socios" ev={ev} evSales={evSales} evGastos={evGastos} res={res} role={role} flash={flash} />
+    </>,
 
-      {/* Invitaciones (solo control: no suman a la facturación) */}
-      {inv.n > 0 && (
-        <div style={{ ...S.panel, marginBottom: 16 }}>
-          <div style={{ fontWeight: 680, marginBottom: 4 }}><Ic n="gift" s={15} style={II} />Invitaciones</div>
-          <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 12 }}>No suman a la facturación ni a la caja. Valor = precio normal del producto.</div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10, marginBottom: 14 }}>
-            <div style={S.statBox}><div style={S.miniLabel}>Invitaciones dadas</div><div style={{ fontSize: 22, fontWeight: 680, color: "#c084fc" }}>{inv.n}</div></div>
-            <div style={S.statBox}><div style={S.miniLabel}>Valor regalado</div><div style={{ fontSize: 22, fontWeight: 680, color: "#c084fc" }}>{money(inv.valor)}</div></div>
-          </div>
+    ventas: () => !grandCount && !inv.n ? <Vacio ico={<Ic n="reports" s={28} />} t="Aún no hay ventas" sub="Aquí saldrá lo más vendido y las horas con más tickets." /> : <>
+      <div style={dosCol}>
+        <Grupo titulo="Lo más vendido"><div style={{ padding: "6px 0" }}>{ranking.length ? ranking.map(r => <BarraCantidad key={r.name} t={r.name} detalle={`${r.qty} uds · ${money(r.total)}`} pct={r.qty / maxRank * 100} />) : <p style={{ margin: 0, padding: "10px 16px", color: "var(--muted)" }}>Aún no hay ventas.</p>}</div></Grupo>
+        <Grupo titulo="Tickets por hora"><PorHoras horas={horas} /></Grupo>
+      </div>
+      <Grupo titulo="Más detalle">
+        {byPunto.filter(b => b.count > 0).map(b => { const m = {}; evSales.filter(x => x.puntoId === b.punto.id && !x.voided && !isInvite(x)).forEach(x => { const k = m[x.name] || (m[x.name] = { name: x.name, qty: 0, total: 0, p: b.punto.products.find(y => y.id === x.productId) }); k.qty++; k.total += x.price; }); const l = Object.values(m).sort((x, y) => y.qty - x.qty); return (
+          <Plegable key={b.punto.id} ico={<Ic n="store" s={18} />} t={b.punto.name} sub={`${b.count} ${b.count === 1 ? "ticket" : "tickets"}`} valor={money(b.revenue)}><div style={{ margin: "0 -16px" }}>{l.map(x => <BarraCantidad key={x.name} t={<>{x.p && <IconoProducto v={x.p.emoji} s={16} />}{x.name}</>} detalle={`${x.qty} uds · ${money(x.total)}`} pct={x.qty / l[0].qty * 100} color={x.p?.color} />)}</div></Plegable>); })}
+        {inv.n > 0 && <Plegable ico={<Ic n="gift" s={18} />} t="Invitaciones" sub="No suman a los ingresos. Valor al precio normal." valor={`${inv.n} · ${money(inv.valor)}`}>
           {inv.list.map(g => <div key={g.name} style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 14, padding: "6px 0", borderBottom: "1px solid var(--line)" }}><span><b>{g.uds}</b> × {g.name}</span><b>{money(g.valor)}</b></div>)}
           {ev.puntos.filter(p => inv.byPunto[p.id]).length > 1 && <div style={{ marginTop: 10, fontSize: 12.5, color: "var(--muted)" }}>{ev.puntos.filter(p => inv.byPunto[p.id]).map(p => `${p.name}: ${inv.byPunto[p.id].uds} (${money(round2(inv.byPunto[p.id].valor))})`).join(" · ")}</div>}
-        </div>
-      )}
-
-      {/* Liquidación de proveedores (solo informativo: no cambia la facturación) */}
-      {liq.list.length > 0 && (
-        <div style={{ ...S.panel, marginBottom: 16 }}>
-          <div style={{ fontWeight: 680, marginBottom: 4 }}><Ic n="users" s={15} style={II} />Proveedores · Liquidación</div>
-          <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 12 }}>Ya incluido en la facturación de arriba. Esto solo separa qué es del proveedor y qué os queda.</div>
+        </Plegable>}
+        {liq.list.length > 0 && <Plegable ico={<Ic n="users" s={18} />} t="Proveedores" sub="Ya incluido en los ingresos. Separa la comisión de lo que hay que pagar." valor={money(liq.pagar)}>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10, marginBottom: 14 }}>
             <div style={S.statBox}><div style={S.miniLabel}>Vendido de proveedores</div><div style={{ fontSize: 22, fontWeight: 680 }}>{money(liq.vendido)}</div></div>
-            <div style={S.statBox}><div style={S.miniLabel}>Comisión (vuestro)</div><div style={{ fontSize: 22, fontWeight: 680, color: "var(--green)" }}>{money(liq.comision)}</div></div>
+            <div style={S.statBox}><div style={S.miniLabel}>Comisión</div><div style={{ fontSize: 22, fontWeight: 680, color: "var(--green)" }}>{money(liq.comision)}</div></div>
             <div style={S.statBox}><div style={S.miniLabel}>A pagar a proveedores</div><div style={{ fontSize: 22, fontWeight: 680, color: "var(--amber)" }}>{money(liq.pagar)}</div></div>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -3830,7 +3843,7 @@ function Reports({ ev, evSales, evGastos = [], cierres = [], onRevertirZ, onVinc
               <div key={g.proveedor} style={{ background: "var(--surface2)", border: "1px solid var(--line)", borderRadius: 12, padding: 14 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
                   <div style={{ fontWeight: 680 }}>{g.proveedor}</div>
-                  <div style={{ fontSize: 13 }}>Vendido <b>{money(g.vendido)}</b> · Vuestro <b style={{ color: "var(--green)" }}>{money(g.comision)}</b> · A pagar <b style={{ color: "var(--amber)", fontSize: 16 }}>{money(g.pagar)}</b></div>
+                  <div style={{ fontSize: 13 }}>Vendido <b>{money(g.vendido)}</b> · Comisión <b style={{ color: "var(--green)" }}>{money(g.comision)}</b> · A pagar <b style={{ color: "var(--amber)", fontSize: 16 }}>{money(g.pagar)}</b></div>
                 </div>
                 <div style={{ marginTop: 8, borderTop: "1px solid var(--line)", paddingTop: 6 }}>
                   {g.lineas.map(l => <div key={l.name + l.pct} style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 12.5, color: "var(--muted)", padding: "3px 0" }}><span>{l.uds} × {l.name} <b style={{ color: "var(--text)" }}>({l.pct}%)</b></span><span>{money(l.vendido)} → pagar {money(l.pagar)}</span></div>)}
@@ -3838,72 +3851,41 @@ function Reports({ ev, evSales, evGastos = [], cierres = [], onRevertirZ, onVinc
               </div>
             ))}
           </div>
-        </div>
-      )}
+        </Plegable>}
+        {(res?.reservados || []).length > 0 && <Plegable ico={<Ic n="vip" s={18} />} t="Reservados" sub={`${res.reservados.length} en total`}><InformeReservados plano ev={ev} res={res} sales={evSales} isMobile={isMobile} /></Plegable>}
+      </Grupo>
+      {esMultipuesto(ev) && <React.Suspense fallback={null}><InformePuestos ev={ev} evSales={evSales} /></React.Suspense>}
+    </>,
 
-      {/* curva por hora + ranking */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px,1fr))", gap: 16, marginBottom: 16 }}>
-        <div style={S.panel}>
-          <div style={{ fontWeight: 680, marginBottom: 12 }}>Actividad por hora</div>
-          {hourKeys.length === 0 ? <div style={{ color: "var(--muted)", fontSize: 13 }}>Sin datos.</div> : (
-            <div style={{ display: "flex", alignItems: "flex-end", gap: 6, height: 130 }}>
-              {hourKeys.map(h => <div key={h} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}><div style={{ width: "100%", height: `${(hours[h] / maxHour) * 100}%`, background: "var(--accent)", borderRadius: "4px 4px 0 0", minHeight: 3 }} /><span style={{ fontSize: 12, color: "var(--muted)" }}>{h}h</span></div>)}
-            </div>
-          )}
-        </div>
-        <div style={S.panel}>
-          <div style={{ fontWeight: 680, marginBottom: 12 }}>Productos más vendidos</div>
-          {ranking.map((r, i) => (
-            <div key={r.name} style={{ marginBottom: 10 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, marginBottom: 4 }}><span>{i + 1}. {r.name}</span><span style={{ color: "var(--muted)" }}>{r.qty} · {money(r.total)}</span></div>
-              <div style={{ height: 8, background: "var(--line)", borderRadius: 6, overflow: "hidden" }}><div style={{ height: "100%", width: `${(r.qty / maxRank) * 100}%`, background: "var(--green)", borderRadius: 6 }} /></div>
-            </div>
-          ))}
-        </div>
+    tickets: () => <div style={dosCol}>
+      <div>
+        <Grupo titulo="Buscar y anular un ticket" pie={hallados.length > ver ? `Se ven los ${ver} últimos de ${hallados.length}. Busca por número, producto o barra.` : null}>
+          <div style={{ padding: 12 }}><input type="search" value={buscar} onChange={e => setBuscar(e.target.value)} aria-label="Buscar un ticket" placeholder="Número, producto o barra" autoComplete="off" style={S.input} /></div>
+          {hallados.slice(0, ver).map(x => <Fila key={x.id} t={x.name} sub={`${numero(x)} · ${hhmm(x.ts)} · ${barra(x.puntoId)}`} valor={isInvite(x) ? "Invitación" : money(x.price)}><button onClick={() => anularTicket(x)} aria-label={`Anular ${x.name}, ${numero(x)}`} style={{ ...S.actBtn, padding: "0 12px", color: "var(--red)" }}>Anular</button></Fila>)}
+          {!hallados.length && <Fila t={q ? "No hay ningún ticket con esa búsqueda" : "Aún no hay tickets"} />}
+        </Grupo>
       </div>
-
-      {/* desglose por punto */}
-      {byPunto.map(b => {
-        const max = Math.max(1, ...b.punto.products.map(p => b.perProduct[p.id] || 0));
-        return (
-          <div key={b.punto.id} style={{ ...S.panel, marginBottom: 16 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 14, borderBottom: "1px solid var(--line)", paddingBottom: 10 }}><div style={{ fontWeight: 680, fontSize: 16 }}><Ic n="store" s={15} style={II} />{b.punto.name}</div><div style={{ fontSize: 13, color: "var(--muted)" }}><b style={{ color: "var(--text)" }}>{b.count}</b> tickets · <b style={{ color: "var(--green)" }}>{money(b.revenue)}</b></div></div>
-            {b.punto.products.length === 0 && <div style={{ color: "var(--muted)", fontSize: 13 }}>Sin productos.</div>}
-            {b.punto.products.map(p => { const q = b.perProduct[p.id] || 0; return (
-              <div key={p.id} style={{ marginBottom: 12 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 14, marginBottom: 5 }}><span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><IconoProducto v={p.emoji} s={16} />{p.name}</span><span style={{ color: "var(--muted)" }}><b style={{ color: "var(--text)" }}>{q}</b> uds · {money(q * p.price)}</span></div>
-                <div style={{ height: 9, background: "var(--line)", borderRadius: 6, overflow: "hidden" }}><div style={{ height: "100%", width: `${(q / max) * 100}%`, background: p.color, borderRadius: 6, transition: "width .5s" }} /></div>
-              </div>); })}
-          </div>
-        );
-      })}
-
-      {/* registro de anulaciones */}
-      <div style={S.panel}>
-        <div style={{ fontWeight: 680, marginBottom: 12 }}>Registro de anulaciones ({totalVoids})</div>
-        {voided.length === 0 ? <div style={{ color: "var(--muted)", fontSize: 13 }}>Sin anulaciones.</div> : voided.map(s => (
-          <div key={s.id} style={{ display: "flex", justifyContent: "space-between", fontSize: 13, padding: "7px 0", borderBottom: "1px solid var(--line)" }}>
-            <span>Nº {String(s.num).padStart(4, "0")} · {s.name}</span>
-            <span style={{ color: "var(--muted)" }}>{s.voidBy || "—"} · {s.voidTs ? new Date(s.voidTs).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }) : ""} · {money(s.price)}</span>
-          </div>
-        ))}
+      <div>
+        <Grupo titulo="Tickets anulados">
+          {voided.length === 0 ? <Fila t="Ninguno" sub="Los tickets anulados quedan registrados aquí" /> : <Plegable t={`${voided.length} ${voided.length === 1 ? "anulado" : "anulados"}`} sub="Quién lo anuló y a qué hora" abierto={!isMobile || voided.length <= 5}>
+            <div style={{ margin: "0 -16px -16px", maxHeight: 420, overflowY: "auto" }}>{voided.map(x => <div key={x.id} style={{ borderTop: "1px solid var(--line)" }}><Fila t={x.name} sub={`${numero(x)} · ${barra(x.puntoId)}`} valor={money(isInvite(x) ? x.inviteValue : x.price)}></Fila><div style={{ padding: "0 16px 10px", marginTop: -8, fontSize: 13, color: "var(--muted)" }}>{quienAnulo(x) || x.voidTs ? `Anulado${quienAnulo(x) ? ` por ${quienAnulo(x)}` : ""}${x.voidTs ? ` a las ${hhmm(x.voidTs)}` : ""}` : "Sin datos de quién lo anuló"}</div></div>)}</div>
+          </Plegable>}
+        </Grupo>
+        {ev.qrActivo && <InformeQR ev={ev} evSales={evSales} />}
       </div>
+    </div>,
+  };
 
-      {/* anular un ticket concreto */}
-      <div style={{ ...S.panel, marginTop: 16 }}>
-        <div style={{ fontWeight: 680, marginBottom: 12 }}>Anular un ticket concreto</div>
-        <div style={{ maxHeight: 240, overflow: "auto" }}>
-          {evSales.filter(s => !s.voided).slice(-25).reverse().map(s => (
-            <div key={s.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 13, padding: "7px 0", borderBottom: "1px solid var(--line)" }}>
-              <span>Nº {String(s.num).padStart(4, "0")} · {s.name} · {money(s.price)}</span>
-              {confirmVoid === s.id ? (
-                <span style={{ display: "flex", gap: 6 }}><button onClick={() => { onVoid(s); setConfirmVoid(null); flash("Ticket anulado", "warn"); }} style={{ ...S.smallBtn, color: "var(--red)", borderColor: "var(--red)" }}>✓ Sí</button><button onClick={() => setConfirmVoid(null)} style={S.smallBtn}></button></span>
-              ) : <button onClick={() => setConfirmVoid(s.id)} style={S.smallBtn}>Anular</button>}
-            </div>
-          ))}
-        </div>
-      </div>
+  return (
+    <>
+    <div ref={raiz}>
+      <Titulo t="Informes" />
+      <Pestanas label="Apartados de Informes" valor={tab} onCambio={cambiar} items={[["resumen", "Resumen"], ["cajas", "Cajas"], ["ventas", "Ventas"], ["tickets", "Tickets"]]} />
+      {avisoCopias}
+      <div key={tab} className="tx-vista">{(TABS[tab] || TABS.resumen)()}</div>
     </div>
+    {vinculando && previstos && <VincularGasto g={vinculando} lista={previstosParaCaja(previstos, evGastos, ev.id)} onClose={() => setVinculando(null)}
+      onElegir={async (p) => { const ok = await onVincular(vinculando, p.id, p.nombre); if (ok) { setVinculando(null); cargarPrevistos(); } }} />}
 
     {countZ && (() => {
       const contado = parseFloat(countZ.valor || "0") || 0;
@@ -3951,9 +3933,6 @@ function Reports({ ev, evSales, evGastos = [], cierres = [], onRevertirZ, onVinc
   );
 }
 
-function BigStat({ label, value, c = "var(--text)" }) {
-  return <div style={{ ...S.panel, padding: 18 }}><div style={{ fontSize: 12, color: "var(--muted)" }}>{label}</div><div style={{ fontSize: 26, fontWeight: 680, color: c, marginTop: 4 }}>{value}</div></div>;
-}
 
 
 /* ---------------------- PIN modal ---------------------- */
@@ -4263,7 +4242,7 @@ const S = {
   chip: { background: "var(--surface)", color: "var(--text)", border: "1px solid var(--line)", borderRadius: 30, padding: "0 22px", minHeight: 44, boxSizing: "border-box", fontWeight: 600 },
   chipActive: { background: "var(--accent)", color: "#fff", borderColor: "var(--accent)" },
   toggleRow: { display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 0", borderBottom: "1px solid var(--line)" },
-  switch: { width: 44, height: 26, borderRadius: 20, border: "none", position: "relative", padding: 0 },
+  switch: { flexShrink: 0, width: 44, height: 26, borderRadius: 20, border: "none", position: "relative", padding: 0 },
   knob: { position: "absolute", top: 2, left: 0, width: 22, height: 22, borderRadius: "50%", background: "#fff", transition: "transform .2s", boxShadow: "0 1px 3px rgba(0,0,0,.4)" },
   input: { width: "100%", background: "var(--surface2)", color: "var(--text)", border: "1px solid var(--line)", borderRadius: 14, padding: "11px 13px", minHeight: 44, boxSizing: "border-box", fontSize: 16, outline: "none" },
   btnPrimary: { background: "var(--accent)", color: "#fff", border: "none", borderRadius: 16, padding: "12px 20px", minHeight: 48, fontWeight: 640, fontSize: 15, width: "100%" },

@@ -4,7 +4,7 @@ import React, { useMemo, useState } from "react";
 import { confirmar } from "./confirmar";
 import { CASILLA } from "./vidrio";
 
-const eur = (n) => new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" }).format(n || 0);
+const eur = (n) => new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR", useGrouping: "always" }).format(n || 0);
 const hora = (t) => t ? new Date(t).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }) : "";
 const suma = (l) => Math.round(l.reduce((t, s) => t + s.price, 0) * 100) / 100;
 const esInv = (s) => !!(s.invite || /^invitacion/.test(s.pago || ""));
@@ -86,7 +86,7 @@ export function DetalleCaja({ ev, punto, sales, conectada, destino, setDestino, 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 8 }}>
         <button onClick={onCaja} style={{ ...CASILLA, minHeight: 72, gap: 6 }}><Ic n="cash" s={21} />Dinero en caja</button>
         <button onClick={onReimprimir} disabled={!puedeReimprimir} style={{ ...CASILLA, minHeight: 72, gap: 6, opacity: puedeReimprimir ? 1 : .45 }}><Ic n="printer" s={21} />Reimprimir</button>
-        <button onClick={() => onIr("reports")} style={{ ...CASILLA, minHeight: 72, gap: 6 }}><Ic n="reports" s={21} />Cierre Z</button>
+        <button onClick={() => onIr("reports", "cajas")} style={{ ...CASILLA, minHeight: 72, gap: 6 }}><Ic n="reports" s={21} />Cierre Z</button>
       </div>
       <div role="tablist" aria-label="Datos de la caja" style={{ display: "flex", gap: 4, padding: 4, borderRadius: 18, background: "var(--surface2)", border: "1px solid var(--line)" }}>
         {[["productos", "Productos"], ["ventas", "Ventas"], ["ajustes", "Ajustes"]].map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} style={{ flex: 1, minHeight: 44, borderRadius: 14, border: "none", font: "inherit", fontWeight: 680, cursor: "pointer", background: tab === k ? "var(--activo)" : "transparent", color: tab === k ? "var(--text)" : "var(--muted)" }}>{l}</button>)}
@@ -94,7 +94,7 @@ export function DetalleCaja({ ev, punto, sales, conectada, destino, setDestino, 
       <section key={tab} style={{ ...tarjeta, padding: "8px 16px" }}>
         {tab === "productos" && (prods.length ? prods.map((x, i) => <Fila key={x.k} primera={!i}>
           <i aria-hidden="true" style={{ width: 12, height: 12, borderRadius: 4, background: color(x.k), flexShrink: 0 }} /><span style={{ flex: 1, minWidth: 0, fontWeight: 640, ...corta }}>{x.name}</span><span style={chico}>{x.n} {x.n === 1 ? "ud" : "uds"}</span><b style={{ minWidth: 84, textAlign: "right" }}>{eur(x.total)}</b></Fila>)
-          : <p style={{ ...chico, textAlign: "center", padding: "14px 0" }}>{punto.products.length ? "Todavía no se ha vendido nada en esta caja." : "Esta caja aún no tiene productos."}{!punto.products.length && <button onClick={() => onIr("config")} style={{ ...boton, width: "100%", marginTop: 12 }}>Añadir productos</button>}</p>)}
+          : <p style={{ ...chico, textAlign: "center", padding: "14px 0" }}>{punto.products.length ? "Todavía no se ha vendido nada en esta caja." : "Esta caja aún no tiene productos."}{!punto.products.length && <button onClick={() => onIr("config", "productos")} style={{ ...boton, width: "100%", marginTop: 12 }}>Añadir productos</button>}</p>)}
         {tab === "ventas" && (mias.length ? <>{mias.slice(0, 30).map((s, i) => <Fila key={s.id} primera={!i}>
           <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", fontWeight: 640, textDecoration: s.voided ? "line-through" : "none", opacity: s.voided ? .6 : 1, ...corta }}>{s.name}</span><span style={chico}>{hora(s.ts)}{esInv(s) ? " · invitación" : s.pago === "efectivo" || s.pago === "tarjeta" ? ` · ${s.pago}` : ""}{s.voided ? " · anulado" : ""}</span></span>
           <b style={{ opacity: s.voided ? .6 : 1 }}>{eur(s.price)}</b>
@@ -105,7 +105,7 @@ export function DetalleCaja({ ev, punto, sales, conectada, destino, setDestino, 
           {onIniciar && <Ajuste primera ico="pos" t="Iniciar venta" sub="Sale del modo prueba y empieza a contar" onClick={onIniciar} />}
           <DestinoImpresion conectada={conectada} destino={destino} setDestino={setDestino} nombre={punto.name} borde={!!onIniciar} />
           <Ajuste ico="printer" t="Imprimir ticket de prueba" sub="Para comprobar por dónde sale" onClick={onPrueba} />
-          <Ajuste ico="config" t="Productos, precios y fondo" sub="Se cambian en Evento" onClick={() => onIr("config")} />
+          <Ajuste ico="config" t="Productos y precios" sub="Se cambian en Configurar" onClick={() => onIr("config", "productos")} />
         </>}
       </section>
     </div>

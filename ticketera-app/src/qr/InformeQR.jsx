@@ -67,10 +67,10 @@ export default function InformeQR({ ev, evSales }) {
   );
 
   return (
-    <div style={{ background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 16, padding: 18, marginBottom: 16 }}>
+    <div style={{ background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 22, boxShadow: "var(--sombra)", padding: 16, marginBottom: 22 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4 }}>
         <div style={{ fontWeight: 680, flex: 1 }}><IcoUI n="candado" s={16} style={ikUI} />Tickets con QR</div>
-        <button onClick={cargar} style={{ background: "var(--surface2)", color: "var(--text)", border: "1px solid var(--line)", borderRadius: 8, padding: "6px 10px", fontSize: 12, fontWeight: 640, cursor: "pointer" }}>↻ Actualizar</button>
+        <button onClick={cargar} style={{ background: "var(--surface2)", color: "var(--text)", border: "1px solid var(--line)", borderRadius: 14, minHeight: 44, padding: "0 14px", fontSize: 13, fontWeight: 640, cursor: "pointer" }}>Actualizar</button>
       </div>
       <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 12 }}>Lo vendido con QR frente a lo que ya se ha servido en barra. Cada ticket solo se canjea una vez.</div>
       {err && !datos && <div style={{ fontSize: 13, color: "var(--amber)" }}>Sin conexión: no se pueden ver los canjes ahora.</div>}
@@ -84,34 +84,19 @@ export default function InformeQR({ ev, evSales }) {
         </div>
 
         <div style={{ fontSize: 12.5, fontWeight: 680, marginBottom: 6 }}>Por barra</div>
-        <div style={{ overflowX: "auto" }}>
-          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
-            <thead><tr style={{ color: "var(--muted)", textAlign: "right" }}>
-              <th style={{ textAlign: "left", padding: "6px 4px", fontWeight: 640 }}>Barra</th>
-              <th style={{ padding: "6px 4px", fontWeight: 640 }}>Vendidos</th>
-              <th style={{ padding: "6px 4px", fontWeight: 640 }}>Servidos</th>
-              <th style={{ padding: "6px 4px", fontWeight: 640 }}>Pendientes</th>
-              <th style={{ padding: "6px 4px", fontWeight: 640 }}>Aquí</th>
-            </tr></thead>
-            <tbody>
-              {ev.puntos.filter(p => !p.archivado || vend[p.id] || r.porServido[p.id]).map(p => {
-                const v = vend[p.id] || 0, c = r.porVenta[p.id] || 0;
-                return (
-                  <tr key={p.id} style={{ borderTop: "1px solid var(--line)", textAlign: "right" }}>
-                    <td style={{ textAlign: "left", padding: "8px 4px", fontWeight: 640, whiteSpace: "nowrap" }}><IcoUI n="ubicacion" s={16} style={ikUI} />{p.name}</td>
-                    <td style={{ padding: "8px 4px" }}>{v}</td>
-                    <td style={{ padding: "8px 4px", color: "var(--green)", fontWeight: 640 }}>{c}</td>
-                    <td style={{ padding: "8px 4px", color: v - c > 0 ? "var(--amber)" : "var(--muted)" }}>{Math.max(0, v - c)}</td>
-                    <td style={{ padding: "8px 4px" }}>{r.porServido[p.id] || 0}</td>
-                  </tr>
-                );
-              })}
-              {r.pend > 0 && <tr style={{ borderTop: "1px solid var(--line)", textAlign: "right", color: "var(--muted)" }}>
-                <td style={{ textAlign: "left", padding: "8px 4px" }}>Venta aún sin subir</td><td /><td style={{ padding: "8px 4px" }}>{r.pend}</td><td /><td />
-              </tr>}
-            </tbody>
-          </table>
-        </div>
+        {/* Por barra: el nombre en su línea y las cuatro cifras debajo, para que quepan en el móvil */}
+        {ev.puntos.filter(p => !p.archivado || vend[p.id] || r.porServido[p.id]).map(p => {
+          const v = vend[p.id] || 0, c = r.porVenta[p.id] || 0, falta = Math.max(0, v - c);
+          return (
+            <div key={p.id} style={{ borderTop: "1px solid var(--line)", padding: "10px 0" }}>
+              <div style={{ fontWeight: 640, overflowWrap: "anywhere" }}>{p.name}</div>
+              <dl style={{ display: "grid", gridTemplateColumns: "repeat(4,minmax(0,1fr))", gap: 6, margin: "6px 0 0" }}>
+                {[["Vendidos", v], ["Servidos", c, "var(--green)"], ["Pendientes", falta, falta ? "var(--amber)" : "var(--muted)"], ["Aquí", r.porServido[p.id] || 0]].map(([l, n, col]) => (
+                  <div key={l} style={{ minWidth: 0 }}><dt style={{ fontSize: 12, color: "var(--muted)" }}>{l}</dt><dd style={{ margin: 0, fontSize: 16, fontWeight: 680, color: col, fontVariantNumeric: "tabular-nums" }}>{n}</dd></div>))}
+              </dl>
+            </div>);
+        })}
+        {r.pend > 0 && <div style={{ display: "flex", justifyContent: "space-between", borderTop: "1px solid var(--line)", padding: "10px 0", fontSize: 13, color: "var(--muted)" }}><span>Venta aún sin subir</span><b>{r.pend}</b></div>}
         <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 6 }}>«Servidos» y «Pendientes» son de los tickets vendidos en esa barra (se sirvan donde se sirvan). «Aquí» es lo que validó el móvil de esa barra.</div>
 
         {r.rech > 0 && (<>
