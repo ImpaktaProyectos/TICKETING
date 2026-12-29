@@ -97,6 +97,8 @@ button.aj-fila:focus-visible{outline:2px solid var(--accent);outline-offset:-2px
 .aj-chips::-webkit-scrollbar{display:none}
 @media (hover:hover) and (pointer:fine){button.aj-fila:not(:disabled):hover{filter:none;background:var(--surface2)!important}}
 @media (prefers-reduced-motion:reduce){.aj-pastilla{transition:none!important}}
+/* Personalizador del ticket: lo último que se ha cambiado se marca un momento en la vista previa */
+[data-foco="nombre"] [data-z="nombre"],[data-foco="recinto"] [data-z="recinto"],[data-foco="sub"] [data-z="sub"],[data-foco="logo"] [data-z="logo"],[data-foco="producto"] [data-z="producto"],[data-foco="precio"] [data-z="precio"],[data-foco="fecha"] [data-z="fecha"],[data-foco="hora"] [data-z="hora"],[data-foco="numero"] [data-z="numero"],[data-foco="mensaje"] [data-z="mensaje"],[data-foco="final"] [data-z="final"]{outline:3px solid #ff5a3c;outline-offset:2px;border-radius:3px}
 /* Avisos: bajan desde arriba, como en el iPhone */
 .tx-aviso{animation:txAviso 320ms var(--cajon)}
 @keyframes txAviso{from{opacity:0;transform:translate(-50%,-130%)}}

@@ -1,5 +1,5 @@
 import { confirmar } from "./confirmar";
-import { Titulo, Grupo, Fila, FilaSwitch, Interruptor, Plegable, Pestanas, ElegirBarra, PorHoras, BarraCantidad, Vacio, Opciones, Encajado, subirDesde } from "./ajustes";
+import { Titulo, Grupo, Fila, FilaSwitch, Interruptor, Plegable, Pestanas, ElegirBarra, PorHoras, BarraCantidad, Vacio, Opciones, Encajado, Respuestas, Pasos, subirDesde } from "./ajustes";
 import { VIDRIO_CSS, vidrio, NAV_FLOTANTE, HUECO_NAV, CASILLA } from "./vidrio";
 import React, { useReducer, useState, useMemo, useEffect, useRef, lazy, Suspense } from "react";
 import { createPortal } from "react-dom";
@@ -79,7 +79,7 @@ const fechaHora = (v) => { if (!v) return ""; const d = new Date(v); if (isNaN(d
 // Movimientos de caja: "gasto" = dinero que sale del cajón · "entrada" = cambio que se añade
 const isEntrada = (g) => g && g.tipo === "entrada";
 const sumMov = (arr, tipo) => round2((arr || []).filter(g => !g.voided && (tipo === "entrada" ? isEntrada(g) : !isEntrada(g))).reduce((t, g) => t + g.importe, 0));
-const APP_VERSION = "2026.12.29b";   // súbela al publicar cambios para verificar la actualización
+const APP_VERSION = "2026.12.29c";   // súbela al publicar cambios para verificar la actualización
 globalThis.TIXFAST_VERSION = APP_VERSION;
 // App instalada en iPhone: medidas junto a la versión, para ver en una captura si iOS da la pantalla entera
 // (alto real / alto que da iOS / margen de arriba-abajo)
@@ -169,6 +169,7 @@ function ThermalTicket(props) {
   const band = <div style={{ background: "#000", color: "#fff", textAlign: "center", fontFamily: "'Roboto Mono', monospace", fontWeight: 900, fontSize: 13, letterSpacing: 1, padding: "1mm 0", WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" }}>✕ PRUEBA · NO VÁLIDO ✕</div>;
   return <div style={{ width: mm + "mm", background: "#fff" }}>{band}<ThermalTicketBody {...props} />{band}</div>;
 }
+const recintoVisible = (ev, qr) => ev.style?.showVenue ?? ((ev.template === "festival" || ev.template === "clasico") && !qr);
 function ThermalTicketBody({ ev, product, time, num, qty = 1, code, folio, qr, notas }) {
   const mm = ev.paper === 58 ? 46 : 68;          // ancho del ticket con margen de seguridad (la impresora pierde ~3 mm a la derecha)
   const st = ev.style || {};
@@ -195,34 +196,37 @@ function ThermalTicketBody({ ev, product, time, num, qty = 1, code, folio, qr, n
     return Math.max(12, Math.min(size, Math.floor(innerPx / (w * 1.04))));
   };
   const Name = ({ size, align = "center" }) => { const nm = product?.name || "NOMBRE TICKET"; const sz = fitSize(nm, size, 900); return (<>
-    <div style={{ fontWeight: 900, fontSize: sz, letterSpacing: -0.3, textAlign: align, lineHeight: 1.04, color: "#000", wordBreak: "normal", overflowWrap: "anywhere" }}>{nm}</div>
+    <div data-z="producto" style={{ fontWeight: 900, fontSize: sz, letterSpacing: -0.3, textAlign: align, lineHeight: 1.04, color: "#000", wordBreak: "normal", overflowWrap: "anywhere" }}>{nm}</div>
     {product?.subtitle ? <div style={{ fontWeight: 800, fontSize: fitSize(product.subtitle, Math.max(13, Math.round(size * 0.4)), 800), textAlign: align, lineHeight: 1.15, color: "#000", marginTop: "0.6mm", wordBreak: "normal", overflowWrap: "anywhere" }}>{product.subtitle}</div> : null}
   </>); };
   const Logo = () => {
     if (!ev.logo || st.showLogo === false) return null;
     const isImg = typeof ev.logo === "string" && /^data:image\/(png|jpe?g|gif|webp|svg\+xml);/i.test(ev.logo);
     return isImg
-      ? <div style={{ textAlign: "center", marginBottom: "1mm" }}><img src={ev.logo} alt="" style={{ maxHeight: logoMax, maxWidth: "70%", filter: "grayscale(1) contrast(3) brightness(.9)" }} /></div>
-      : <div style={{ textAlign: "center", fontWeight: 900, fontSize: logoTxt, letterSpacing: 1, marginBottom: "1mm", color: "#000" }}>{ev.logo}</div>;
+      ? <div data-z="logo" style={{ textAlign: "center", marginBottom: "1mm" }}><img src={ev.logo} alt="" style={{ maxHeight: logoMax, maxWidth: "70%", filter: "grayscale(1) brightness(.9) contrast(3)" }} /></div>
+      : <div data-z="logo" style={{ textAlign: "center", fontWeight: 900, fontSize: logoTxt, letterSpacing: 1, marginBottom: "1mm", color: "#000" }}>{ev.logo}</div>;
   };
-  const Sub = () => st.subtitle ? <div style={{ textAlign: "center", fontSize: 11, fontWeight: 700, color: "#000" }}>{st.subtitle}</div> : null;
-  const priceLine = ev.showPrice && !(qty > 1) && <div style={{ textAlign: "center", fontWeight: 800, fontSize: priceSize, marginTop: "0.8mm", color: "#000" }}>{money(product?.price)}</div>;
+  const Sub = () => st.subtitle ? <div data-z="sub" style={{ textAlign: "center", fontSize: 11, fontWeight: 700, color: "#000" }}>{st.subtitle}</div> : null;
+  const priceLine = ev.showPrice && !(qty > 1) && <div data-z="precio" style={{ textAlign: "center", fontWeight: 800, fontSize: priceSize, marginTop: "0.8mm", color: "#000" }}>{money(product?.price)}</div>;
   const qtyLine = qty > 1 && <div style={{ textAlign: "center", fontWeight: 900, fontSize: 16, marginTop: "1.5mm", color: "#000" }}>{qty} × {money(product?.price)} = {money(product?.price * qty)}</div>;
+  // Recinto: si no se ha elegido, como siempre (solo en Festival y Clásico y sin QR); si se elige, manda lo elegido
+  const otraPlantilla = ev.template !== "festival" && ev.template !== "clasico";
+  const recinto = ev.venue && recintoVisible(ev, !!qr) ? <div data-z="recinto" style={{ textAlign: ev.template === "minimal" || ev.template === "vale" ? "left" : "center", fontSize: 11, color: "#000", fontWeight: 600 }}>{ev.venue}</div> : null;
   const metaStyle = { fontSize: 12, color: "#000", fontWeight: 700 };
 
   let inner;
   if (ev.template === "festival") {
     inner = (<>
       <Logo />
-      {ev.showEventName && <div style={{ textAlign: "center", fontWeight: 800, fontSize: 13, textTransform: "uppercase", color: "#000" }}>{ev.name}</div>}
+      {ev.showEventName && <div data-z="nombre" style={{ textAlign: "center", fontWeight: 800, fontSize: 13, textTransform: "uppercase", color: "#000" }}>{ev.name}</div>}
       <Sub />
-      {ev.venue && !qr && <div style={{ textAlign: "center", fontSize: 11, color: "#000", fontWeight: 600 }}>{ev.venue}</div>}
+      {recinto}
       {dashed}
       <div style={{ border: "3px solid #000", textAlign: "center", padding: "1.8mm 1.5mm", borderRadius: 2 }}><Name size={big} />{priceLine}{qtyLine}</div>
       {!qr && dashed}
-      {!qr && <div style={{ display: "flex", justifyContent: "space-between", ...metaStyle }}>{ev.showDate && <span>{dateFmt(ev.date).split(" de ")[0]}/{ev.date.slice(5, 7)}</span>}{ev.showTime && <span>{time}</span>}</div>}
-      {ref && !qr && <div style={{ ...metaStyle, marginTop: "1mm" }}>{ref}</div>}
-      {ev.footer && !qr && <div style={{ textAlign: "center", fontSize: 11, color: "#000", marginTop: qr ? 0 : "1.5mm", fontWeight: 600 }}>{ev.footer}</div>}
+      {!qr && <div style={{ display: "flex", justifyContent: "space-between", ...metaStyle }}>{ev.showDate && <span data-z="fecha">{dateFmt(ev.date).split(" de ")[0]}/{ev.date.slice(5, 7)}</span>}{ev.showTime && <span data-z="hora">{time}</span>}</div>}
+      {ref && !qr && <div data-z="numero" style={{ ...metaStyle, marginTop: "1mm" }}>{ref}</div>}
+      {ev.footer && !qr && <div data-z="final" style={{ textAlign: "center", fontSize: 11, color: "#000", marginTop: qr ? 0 : "1.5mm", fontWeight: 600 }}>{ev.footer}</div>}
     </>);
   } else if (ev.template === "bold") {
     inner = (<>
@@ -230,64 +234,65 @@ function ThermalTicketBody({ ev, product, time, num, qty = 1, code, folio, qr, n
       <div style={{ textAlign: "center", border: "3px solid #000", padding: "3mm 2mm", borderRadius: 4 }}>
         <Name size={big + 2} />{priceLine}{qtyLine}
       </div>
-      {ev.showEventName && <div style={{ textAlign: "center", fontWeight: 800, fontSize: 13, marginTop: "2mm", color: "#000" }}>{ev.name}</div>}
-      <Sub />
-      {!qr && <div style={{ textAlign: "center", ...metaStyle, marginTop: "1mm" }}>{ev.showDate && dateFmt(ev.date)}{ev.showTime && ` · ${time}`}</div>}
-      {ref && !qr && <div style={{ textAlign: "center", ...metaStyle }}>{ref}</div>}
-      {ev.footer && !qr && <div style={{ textAlign: "center", fontSize: 11, color: "#000", marginTop: "2mm", borderTop: "2px solid #000", paddingTop: "1.5mm", fontWeight: 600 }}>{ev.footer}</div>}
+      {ev.showEventName && <div data-z="nombre" style={{ textAlign: "center", fontWeight: 800, fontSize: 13, marginTop: "2mm", color: "#000" }}>{ev.name}</div>}
+      <Sub />{otraPlantilla && recinto}
+      {!qr && <div style={{ textAlign: "center", ...metaStyle, marginTop: "1mm" }}>{ev.showDate && <span data-z="fecha">{dateFmt(ev.date)}</span>}{ev.showTime && <>{ev.showDate && " · "}<span data-z="hora">{time}</span></>}</div>}
+      {ref && !qr && <div data-z="numero" style={{ textAlign: "center", ...metaStyle }}>{ref}</div>}
+      {ev.footer && !qr && <div data-z="final" style={{ textAlign: "center", fontSize: 11, color: "#000", marginTop: "2mm", borderTop: "2px solid #000", paddingTop: "1.5mm", fontWeight: 600 }}>{ev.footer}</div>}
     </>);
   } else if (ev.template === "minimal") {
     inner = (<>
       <Logo />
-      {ev.showEventName && <div style={{ fontSize: 12, color: "#000", letterSpacing: 1, textTransform: "uppercase", fontWeight: 700 }}>{ev.name}</div>}
-      {st.subtitle && <div style={{ fontSize: 11, fontWeight: 700 }}>{st.subtitle}</div>}
+      {ev.showEventName && <div data-z="nombre" style={{ fontSize: 12, color: "#000", letterSpacing: 1, textTransform: "uppercase", fontWeight: 700 }}>{ev.name}</div>}
+      {st.subtitle && <div data-z="sub" style={{ fontSize: 11, fontWeight: 700 }}>{st.subtitle}</div>}
+      {recinto}
       <div style={{ height: "2mm" }} />
       <Name size={big - 2} align="left" />
-      {ev.showPrice && !(qty > 1) && <div style={{ fontWeight: 800, fontSize: priceSize, marginTop: "1.5mm" }}>{money(product?.price)}</div>}
+      {ev.showPrice && !(qty > 1) && <div data-z="precio" style={{ fontWeight: 800, fontSize: priceSize, marginTop: "1.5mm" }}>{money(product?.price)}</div>}
       {qtyLine}
-      {!qr && <div style={{ ...metaStyle, marginTop: "2mm" }}>{ev.showDate && dateFmt(ev.date)}{ev.showTime && ` — ${time}`}{ref && ` · ${ref}`}</div>}
-      {ev.footer && !qr && <div style={{ fontSize: 11, color: "#000", marginTop: "2mm", fontWeight: 600 }}>{ev.footer}</div>}
+      {!qr && <div style={{ ...metaStyle, marginTop: "2mm" }}>{ev.showDate && <span data-z="fecha">{dateFmt(ev.date)}</span>}{ev.showTime && <>{ev.showDate && " — "}<span data-z="hora">{time}</span></>}{ref && <>{(ev.showDate || ev.showTime) && " · "}<span data-z="numero">{ref}</span></>}</div>}
+      {ev.footer && !qr && <div data-z="final" style={{ fontSize: 11, color: "#000", marginTop: "2mm", fontWeight: 600 }}>{ev.footer}</div>}
     </>);
   } else if (ev.template === "clasico") {
     inner = (<>
       <Logo />
-      {ev.showEventName && <div style={{ textAlign: "center", fontWeight: 900, fontSize: 14, textTransform: "uppercase", letterSpacing: 1, color: "#000" }}>{ev.name} </div>}
-      <Sub />
+      {ev.showEventName && <div data-z="nombre" style={{ textAlign: "center", fontWeight: 900, fontSize: 14, textTransform: "uppercase", letterSpacing: 1, color: "#000" }}>{ev.name} </div>}
+      <Sub />{qr && recinto}
       {dashed}
       <Name size={big} />
       {priceLine}{qtyLine}
       {!qr && dashed}
-      {!qr && <div style={{ display: "flex", justifyContent: "space-between", ...metaStyle }}>{ev.showDate && <span>{dateFmt(ev.date)}</span>}{ev.showTime && <span>{time}</span>}</div>}
-      {ev.venue && !qr && <div style={{ textAlign: "center", fontSize: 11, fontWeight: 600, marginTop: "1mm" }}>{ev.venue}</div>}
-      {ref && !qr && <div style={{ textAlign: "center", ...metaStyle, marginTop: "1mm" }}>{ref}</div>}
-      {ev.footer && !qr && <div style={{ textAlign: "center", fontSize: 11, color: "#000", marginTop: "1.5mm", fontWeight: 600 }}>{ev.footer}</div>}
+      {!qr && <div style={{ display: "flex", justifyContent: "space-between", ...metaStyle }}>{ev.showDate && <span data-z="fecha">{dateFmt(ev.date)}</span>}{ev.showTime && <span data-z="hora">{time}</span>}</div>}
+      {!qr && recinto}
+      {ref && !qr && <div data-z="numero" style={{ textAlign: "center", ...metaStyle, marginTop: "1mm" }}>{ref}</div>}
+      {ev.footer && !qr && <div data-z="final" style={{ textAlign: "center", fontSize: 11, color: "#000", marginTop: "1.5mm", fontWeight: 600 }}>{ev.footer}</div>}
     </>);
   } else if (ev.template === "vale") {
     inner = (<>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <div style={{ fontWeight: 900, fontSize: 12, border: "2px solid #000", borderRadius: 3, padding: "0.5mm 2mm" }}>VALE</div>
-        {ev.showEventName && <div style={{ fontSize: 11, fontWeight: 700, textAlign: "right", flex: 1, marginLeft: "2mm" }}>{ev.name}</div>}
+        {ev.showEventName && <div data-z="nombre" style={{ fontSize: 11, fontWeight: 700, textAlign: "right", flex: 1, marginLeft: "2mm" }}>{ev.name}</div>}
       </div>
       <div style={{ height: "2mm" }} />
       <Name size={big + 4} align="left" />
-      {ev.showPrice && !(qty > 1) && <div style={{ fontWeight: 800, fontSize: priceSize, marginTop: "1.5mm" }}>{money(product?.price)}</div>}
+      {ev.showPrice && !(qty > 1) && <div data-z="precio" style={{ fontWeight: 800, fontSize: priceSize, marginTop: "1.5mm" }}>{money(product?.price)}</div>}
       {qtyLine}
-      <Sub />
+      <Sub />{otraPlantilla && recinto}
       {!qr && <div style={{ borderTop: "2px dashed #000", margin: "2mm 0" }} />}
-      {!qr && <div style={{ ...metaStyle }}>{ev.showDate && dateFmt(ev.date)}{ev.showTime && ` · ${time}`}{ref && ` · ${ref}`}</div>}
-      {ev.footer && !qr && <div style={{ fontSize: 11, color: "#000", marginTop: "1mm", fontWeight: 600 }}>{ev.footer}</div>}
+      {!qr && <div style={{ ...metaStyle }}>{ev.showDate && <span data-z="fecha">{dateFmt(ev.date)}</span>}{ev.showTime && <>{ev.showDate && " · "}<span data-z="hora">{time}</span></>}{ref && <>{(ev.showDate || ev.showTime) && " · "}<span data-z="numero">{ref}</span></>}</div>}
+      {ev.footer && !qr && <div data-z="final" style={{ fontSize: 11, color: "#000", marginTop: "1mm", fontWeight: 600 }}>{ev.footer}</div>}
     </>);
   } else { // sello (con código)
     inner = (<>
       <Logo />
-      {ev.showEventName && <div style={{ textAlign: "center", fontWeight: 800, fontSize: 13, color: "#000" }}>{ev.name}</div>}
-      <Sub />
+      {ev.showEventName && <div data-z="nombre" style={{ textAlign: "center", fontWeight: 800, fontSize: 13, color: "#000" }}>{ev.name}</div>}
+      <Sub />{otraPlantilla && recinto}
       {dashed}
       <Name size={big - 2} />
       {priceLine}{qtyLine}
-      <div style={{ border: "2px solid #000", borderRadius: 3, textAlign: "center", fontSize: 16, letterSpacing: 2, fontWeight: 900, marginTop: "2mm", padding: "1.5mm 0" }}>{folio || shortCode(code || product?.id)}</div>
-      {!qr && <div style={{ textAlign: "center", ...metaStyle, marginTop: "1.5mm" }}>{ev.showDate && dateFmt(ev.date)} {ev.showTime && time}</div>}
-      {ev.footer && !qr && <div style={{ textAlign: "center", fontSize: 11, color: "#000", marginTop: "1.5mm", fontWeight: 600 }}>{ev.footer}</div>}
+      <div data-z="numero" style={{ border: "2px solid #000", borderRadius: 3, textAlign: "center", fontSize: 16, letterSpacing: 2, fontWeight: 900, marginTop: "2mm", padding: "1.5mm 0" }}>{folio || shortCode(code || product?.id)}</div>
+      {!qr && <div style={{ textAlign: "center", ...metaStyle, marginTop: "1.5mm" }}>{ev.showDate && <span data-z="fecha">{dateFmt(ev.date)}</span>} {ev.showTime && <span data-z="hora">{time}</span>}</div>}
+      {ev.footer && !qr && <div data-z="final" style={{ textAlign: "center", fontSize: 11, color: "#000", marginTop: "1.5mm", fontWeight: 600 }}>{ev.footer}</div>}
     </>);
   }
   return (
@@ -301,15 +306,15 @@ function ThermalTicketBody({ ev, product, time, num, qty = 1, code, folio, qr, n
           <QrCodigo texto={qr} modulo={ev.paper === 58 ? 0.625 : 0.75} style={{ zoom: 1 }} />
           <div style={{ flex: 1, minWidth: 0, color: "#000", lineHeight: 1.2 }}>
             {(ev.showDate || ev.showTime) && (ev.paper === 58
-              ? <div style={{ fontWeight: 800, fontSize: 11, whiteSpace: "nowrap" }}>{ev.showDate && <div>{dateFmt(ev.date).split(" de ")[0]}/{ev.date.slice(5, 7)}</div>}{ev.showTime && <div>{time}</div>}</div>
-              : <div style={{ fontWeight: 800, fontSize: 13, whiteSpace: "nowrap" }}>{ev.showDate && `${dateFmt(ev.date).split(" de ")[0]}/${ev.date.slice(5, 7)}`}{ev.showDate && ev.showTime ? " · " : ""}{ev.showTime && time}</div>)}
-            {folio && (ev.template !== "sello" || folio === "PRUEBA") && <div style={{ fontWeight: 900, fontSize: ev.paper === 58 ? 13 : 16, marginTop: "1mm", letterSpacing: .3, overflowWrap: "anywhere", lineHeight: 1.1 }}>{folio}</div>}
-            {ev.footer && <div style={{ fontSize: ev.paper === 58 ? 10 : 11, fontWeight: 600, marginTop: "1mm", overflowWrap: "anywhere" }}>{ev.footer}</div>}
+              ? <div style={{ fontWeight: 800, fontSize: 11, whiteSpace: "nowrap" }}>{ev.showDate && <div data-z="fecha">{dateFmt(ev.date).split(" de ")[0]}/{ev.date.slice(5, 7)}</div>}{ev.showTime && <div data-z="hora">{time}</div>}</div>
+              : <div style={{ fontWeight: 800, fontSize: 13, whiteSpace: "nowrap" }}>{ev.showDate && <span data-z="fecha">{dateFmt(ev.date).split(" de ")[0]}/{ev.date.slice(5, 7)}</span>}{ev.showDate && ev.showTime ? " · " : ""}{ev.showTime && <span data-z="hora">{time}</span>}</div>)}
+            {folio && (ev.template !== "sello" || folio === "PRUEBA") && <div data-z="numero" style={{ fontWeight: 900, fontSize: ev.paper === 58 ? 13 : 16, marginTop: "1mm", letterSpacing: .3, overflowWrap: "anywhere", lineHeight: 1.1 }}>{folio}</div>}
+            {ev.footer && <div data-z="final" style={{ fontSize: ev.paper === 58 ? 10 : 11, fontWeight: 600, marginTop: "1mm", overflowWrap: "anywhere" }}>{ev.footer}</div>}
           </div>
         </div>
       )}
       {notas?.length ? <div style={{ marginTop: "1.5mm", borderTop: "2px dashed #000", paddingTop: "1mm", textAlign: "center", color: "#000" }}>{notas.map((n, i) => <div key={i} style={{ fontSize: n.b ? 14 : 11.5, fontWeight: n.b ? 900 : 700, lineHeight: 1.25 }}>{n.t}</div>)}</div> : null}
-      {st.message && <div style={{ marginTop: "2mm", textAlign: "center", fontWeight: 900, fontSize: 13, border: "2px solid #000", borderRadius: 3, padding: "1.5mm 2mm", textTransform: "uppercase" }}>{st.message}</div>}
+      {st.message && <div data-z="mensaje" style={{ marginTop: "2mm", textAlign: "center", fontWeight: 900, fontSize: 13, border: "2px solid #000", borderRadius: 3, padding: "1.5mm 2mm", textTransform: "uppercase" }}>{st.message}</div>}
     </div>
   );
 }
@@ -1323,7 +1328,7 @@ export default function App() {
             {vista === "vender" && <CabeceraCaja Ic={Ic} nombre={punto.name} detalle={`${totals.count} tickets en este turno`} onVolver={() => setVerCaja("detalle")} volverA="Volver a la caja" />}
             {vista === "vender" && <POS aviso={porDonde} punto={punto} totals={totals} rankCounts={rankCounts} onReorder={reorderProducts} onSetSortMode={setPuntoSortMode} onSell={sell} onInvite={sellInvite} onComboInvite={sellComboInvite} onSellMany={sellMany} onVoid={() => voidLast(role)} onReprint={reprint} canReprint={!!printJob} onRecibo={reciboCliente} canRecibo={!!ultimaVenta} onCombo={sellCombo} extra={lineaRes} testMode={testMode} closed={ev.closed} advanced={!!ev.advanced} canArrange={isPriv} onGasto={() => { if (testMode) { flash("Inicia la venta para usar la caja", "warn"); return; } setShowGasto(true); }} onIniciar={pedirIniciar} gastoTotal={sumMov(turnoMovs, "gasto")} entradaTotal={sumMov(turnoMovs, "entrada")} fondo={punto.fondo} />}
             {safeView === "reservados" && vistaRes({ onCerrar: () => setView("pos"), enBarra: true })}
-            {safeView === "template" && <TemplateDesigner ev={ev} punto={punto} dispatch={dispatch} flash={flash} onPrueba={testPrint} />}
+            {safeView === "template" && <TemplateDesigner ev={ev} punto={punto} dispatch={dispatch} flash={flash} onPrueba={testPrint} onVender={() => goNav("pos")} />}
             {safeView === "config" && <EventConfig sec={cfgSec} setSec={setCfgSec} onIr={goNav} state={state} ev={ev} punto={punto} evSales={evSales} role={role} onReset={resetStats} onBorrar={borrarEvento} onRestaurar={restaurarEvento} onEliminar={eliminarEvento} dispatch={dispatch} flash={flash} />}
             {safeView === "history" && <Historico state={state} flash={flash} onOpenEvent={(id) => { dispatch({ type: "SELECT_EVENT", id }); setView("pos"); }} />}
             {safeView === "reports" && <Informes key={ev.id} tab={infTab} setTab={setInfTab} onIr={goNav} onCopias={() => setVerCopias(true)} res={res} ev={ev} evSales={evSales} evGastos={evGastos} cierres={state.closures.filter(c => c.eventId === ev.id)} onRevertirZ={revertirZ} onVincular={vincularGasto} onVoidGasto={anularGasto} onPasarPrueba={pasarPrueba} role={role} onVoid={(sale) => voidOne(sale, role)} onCierreZ={cierreZ} flash={flash} />}
@@ -1372,7 +1377,7 @@ export default function App() {
               {avisoPin}
               {safeView === "pos" && <POS punto={punto} totals={totals} rankCounts={rankCounts} onReorder={reorderProducts} onSetSortMode={setPuntoSortMode} onSell={sell} onInvite={sellInvite} onComboInvite={sellComboInvite} onSellMany={sellMany} onVoid={() => voidLast(role)} onReprint={reprint} canReprint={!!printJob} onRecibo={reciboCliente} canRecibo={!!ultimaVenta} onCombo={sellCombo} extra={lineaRes} testMode={testMode} closed={ev.closed} advanced={!!ev.advanced} canArrange={isPriv} onGasto={() => { if (testMode) { flash("Inicia la venta para usar la caja", "warn"); return; } setShowGasto(true); }} onIniciar={pedirIniciar} gastoTotal={sumMov(turnoMovs, "gasto")} entradaTotal={sumMov(turnoMovs, "entrada")} fondo={punto.fondo} />}
               {safeView === "reservados" && vistaRes({ onCerrar: () => setView("pos") })}
-            {safeView === "template" && <TemplateDesigner ev={ev} punto={punto} dispatch={dispatch} flash={flash} onPrueba={testPrint} />}
+            {safeView === "template" && <TemplateDesigner ev={ev} punto={punto} dispatch={dispatch} flash={flash} onPrueba={testPrint} onVender={() => goNav("pos")} />}
               {safeView === "config" && <EventConfig sec={cfgSec} setSec={setCfgSec} onIr={goNav} state={state} ev={ev} punto={punto} evSales={evSales} role={role} onReset={resetStats} onBorrar={borrarEvento} onRestaurar={restaurarEvento} onEliminar={eliminarEvento} dispatch={dispatch} flash={flash} />}
               {safeView === "history" && <Historico state={state} flash={flash} onOpenEvent={(id) => { dispatch({ type: "SELECT_EVENT", id }); setView("pos"); }} />}
             {safeView === "reports" && <Informes key={ev.id} tab={infTab} setTab={setInfTab} onIr={goNav} onCopias={() => setVerCopias(true)} res={res} ev={ev} evSales={evSales} evGastos={evGastos} cierres={state.closures.filter(c => c.eventId === ev.id)} onRevertirZ={revertirZ} onVincular={vincularGasto} onVoidGasto={anularGasto} onPasarPrueba={pasarPrueba} role={role} onVoid={(sale) => voidOne(sale, role)} onCierreZ={cierreZ} flash={flash} />}
@@ -2734,16 +2739,34 @@ function POS({ punto, totals, rankCounts, onReorder, onSetSortMode, onSell, onIn
 /* ============================================================
    TEMPLATE DESIGNER
    ============================================================ */
-const MODELOS = [["festival", "Festival"], ["bold", "Bold"], ["minimal", "Minimal"], ["clasico", "Clásico"], ["vale", "Vale"], ["sello", "Sello"]];
-// Diseño del ticket: el ticket siempre a la vista y los ajustes en pestañas cortas. Cada cambio se guarda al momento.
-function TemplateDesigner({ ev, punto, dispatch, flash, onPrueba }) {
+const MODELOS = [
+  { k: "festival", t: "Festival", sub: "Producto en un marco" }, { k: "bold", t: "Bold", sub: "Lo más grande posible" }, { k: "minimal", t: "Minimal", sub: "Limpio, a la izquierda" },
+  { k: "clasico", t: "Clásico", sub: "Centrado, con líneas" }, { k: "vale", t: "Vale", sub: "Como un resguardo" }, { k: "sello", t: "Sello", sub: "Con el número en grande" },
+];
+const PASOS_TICKET = ["Plantilla", "Papel", "Logo", "Datos", "Estilo", "Textos"];
+const TEXTOS_TICKET = [
+  { z: "sub", t: "Frase de arriba", sub: "Sale debajo del nombre del evento", max: 40, ideas: ["Edición especial", "Entrada general", "Zona VIP"] },
+  { z: "mensaje", t: "Aviso destacado", sub: "Sale en un recuadro", max: 40, ideas: ["Válido solo hoy", "Un ticket, una consumición", "Conserva este ticket"] },
+  { z: "final", t: "Pie del ticket", sub: "La última línea", max: 120, ideas: ["Gracias por venir", "No se admiten devoluciones", "Prohibida la venta a menores"] },
+];
+// Personalizador del ticket: una sola vista previa y una pregunta en cada paso. Cada cambio se guarda al momento.
+function TemplateDesigner({ ev, punto, dispatch, flash, onPrueba, onVender }) {
   const isMobile = useIsMobile();
-  const [tab, setTab] = useState("modelo");
-  const raiz = useRef(null);
-  const cambiar = (t) => { setTab(t); subirDesde(raiz.current); };
-  const set = (patch) => dispatch({ type: "UPDATE_EVENT", id: ev.id, patch });
+  const [paso, setPaso] = useState(0);                 // el último (PASOS_TICKET.length) es «Listo»
+  const [vistos, setVistos] = useState(0);
+  const [foco, setFoco] = useState({ z: "", n: 0 });   // parte del ticket que se acaba de cambiar
+  const [abiertos, setAbiertos] = useState({});        // textos encendidos que aún están vacíos
+  const inicio = useRef(null), guardados = useRef({});
+  useEffect(() => { if (!foco.z) return; const t = setTimeout(() => setFoco({ z: "", n: 0 }), 1600); return () => clearTimeout(t); }, [foco]);
+  const marcar = (z) => setFoco(f => ({ z, n: f.n + 1 }));
+  const ir = (i) => {
+    setPaso(i); setVistos(v => Math.max(v, i));
+    const c = inicio.current?.closest("[data-scroll]");
+    if (c) { const y = inicio.current.getBoundingClientRect().top - c.getBoundingClientRect().top + c.scrollTop; if (c.scrollTop > y || i > 0) c.scrollTop = y; }
+  };
   const st = ev.style || {};
-  const setStyle = (k, v) => set({ style: { ...st, [k]: v } });
+  const set = (patch, z) => { dispatch({ type: "UPDATE_EVENT", id: ev.id, patch }); if (z) marcar(z); };
+  const setStyle = (k, v, z) => set({ style: { ...st, [k]: v } }, z);
   const demo = punto?.products?.[0] || ev.puntos.flatMap(p => p.products)[0] || { name: "NOMBRE TICKET", price: 10, id: "abc123" };
   const hora = useMemo(() => timeNow(), []);
   // Con QR activado, la vista previa lleva un QR real de muestra (marcado como prueba: nunca se canjea)
@@ -2752,90 +2775,96 @@ function TemplateDesigner({ ev, punto, dispatch, flash, onPrueba }) {
     try { return crearToken({ clave: ev.qrClave, ventaUuid: "00000000-0000-4000-8000-000000000000", idx: 0, productoId: demo.id, prueba: true }); } catch { return null; }
   }, [ev.qrActivo, ev.qrClave, demo.id, demo.qr]);
   const folio = `${prefijoDePunto(punto || ev.puntos[0] || {})}-0042`;
-  const imagen = typeof ev.logo === "string" && /^data:image\//i.test(ev.logo);
   const conLogo = !!ev.logo && st.showLogo !== false;
-  const sinHueco = ev.template === "vale";   // el modelo Vale no lleva logo
   const subirLogo = (e) => {
     const f = e.target.files?.[0]; e.target.value = ""; if (!f) return;
     if (f.size > 1500000) { flash("La imagen pesa demasiado. El máximo es 1,5 MB.", "warn"); return; }
     if (!/^image\/(png|jpe?g|gif|webp)$/i.test(f.type)) { flash("Formato no válido: usa PNG o JPG", "warn"); return; }
     const reader = new FileReader();
-    reader.onload = () => { set({ logo: reader.result, style: { ...st, showLogo: true } }); flash("Logo añadido"); };
+    reader.onload = () => set({ logo: reader.result, style: { ...st, showLogo: true } }, "logo");
     reader.readAsDataURL(f);
   };
-  const quitarLogo = async () => { if (await confirmar("¿Quitar el logo? Los tickets saldrán sin él.")) { set({ logo: "" }); flash("Logo quitado"); } };
-  const botonLogo = (t, estilo) => <label style={{ ...estilo, display: "flex", alignItems: "center", justifyContent: "center", position: "relative", cursor: "pointer", boxSizing: "border-box" }}>{t}<input type="file" aria-label={t} accept="image/png,image/jpeg,image/gif,image/webp" onChange={subirLogo} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", opacity: 0, cursor: "pointer", fontSize: 16 }} /></label>;
-
-  const TABS = {
-    modelo: () => <>
-      <div role="group" aria-label="Modelo de ticket" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(46%, 170px), 1fr))", gap: 12, marginBottom: 22 }}>
-        {MODELOS.map(([k, t]) => { const on = ev.template === k; return (
-          <button key={k} aria-pressed={on} aria-label={`Modelo ${t}`} onClick={() => set({ template: k })} style={{ ...S.tplCard, minWidth: 0, padding: 8, ...(on ? S.tplActive : {}) }}>
-            <div aria-hidden="true" style={{ background: "#e9e9e9", borderRadius: 12, padding: 8, pointerEvents: "none" }}><Encajado alto={96}><ThermalTicket ev={{ ...ev, template: k }} product={demo} time={hora} num={42} folio={folio} /></Encajado></div>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", minHeight: 30, padding: "6px 6px 0", fontWeight: on ? 700 : 640, fontSize: 15 }}>{t}{on && <span style={{ color: "var(--accent)", display: "flex" }}><Ic n="check" s={17} w={2.6} /></span>}</div>
-          </button>); })}
-      </div>
-      <Grupo>
-        <Opciones t="Tamaño del producto" valor={st.nameSize || "md"} onCambio={v => setStyle("nameSize", v)} items={[["md", "Normal"], ["lg", "Grande"], ["xl", "Enorme"]]} />
-        <FilaSwitch t="Marco alrededor" on={!!st.border} onChange={v => setStyle("border", v)} />
-      </Grupo>
-    </>,
-    textos: () => <>
-      <Grupo titulo="Qué sale en el ticket">
-        <FilaSwitch t="Nombre del evento" on={ev.showEventName} onChange={v => set({ showEventName: v })} />
-        <FilaSwitch t="Precio" on={ev.showPrice} onChange={v => set({ showPrice: v })} />
-        <FilaSwitch t="Fecha del evento" on={ev.showDate} onChange={v => set({ showDate: v })} />
-        <FilaSwitch t="Hora de impresión" on={ev.showTime} onChange={v => set({ showTime: v })} />
-        {ev.qrActivo || ev.template === "sello"
-          ? <Fila t="Número de ticket" sub={ev.qrActivo ? "Con QR sale siempre, por si no se puede leer" : "En el modelo Sello sale siempre"} />
-          : <FilaSwitch t="Número de ticket" on={st.showFolio !== false} onChange={v => setStyle("showFolio", v)} />}
-      </Grupo>
-      <Grupo titulo="Textos propios" pie="Lo que se deje vacío no se imprime."><div style={{ padding: "14px 16px 4px" }}>
-        <Field label="Debajo del nombre del evento"><input value={st.subtitle || ""} onChange={e => setStyle("subtitle", e.target.value)} style={S.input} placeholder="Ej. 3ª edición" maxLength={40} /></Field>
-        <Field label="Mensaje destacado"><input value={st.message || ""} onChange={e => setStyle("message", e.target.value)} style={S.input} placeholder="Ej. Válido solo hoy" maxLength={40} /></Field>
-        <Field label="Texto del final"><input value={ev.footer || ""} onChange={e => set({ footer: e.target.value })} style={S.input} placeholder="Ej. No se admiten devoluciones" maxLength={120} /></Field>
-      </div></Grupo>
-    </>,
-    logo: () => <>
-      {!ev.logo
-        ? <div style={{ marginBottom: 22 }}><Vacio ico={<Ic n="plus" s={26} />} t="Añade un logo" sub="En PNG o JPG, de hasta 1,5 MB. Se imprime en blanco y negro: los logos oscuros sobre fondo claro son los que mejor salen.">{botonLogo("Elegir imagen", S.btnPrimary)}</Vacio></div>
-        : <Grupo pie={sinHueco ? "El modelo Vale no lleva logo. Para que salga, elige otro modelo." : null}>
-          <div style={{ display: "flex", alignItems: "center", gap: 14, padding: 16, flexWrap: "wrap" }}>
-            <div style={{ background: "#fff", color: "#000", borderRadius: 14, padding: 10, minWidth: 70, textAlign: "center", fontWeight: 700 }}>{imagen ? <img src={ev.logo} alt="Logo del ticket" style={{ maxHeight: 54, maxWidth: 120, display: "block", margin: "0 auto" }} /> : ev.logo}</div>
-            <div style={{ display: "flex", gap: 8, flex: "1 1 190px" }}>{botonLogo("Cambiar", { ...S.btnGhost, flex: 1, minHeight: 46, fontSize: 15 })}<button onClick={quitarLogo} style={{ ...S.btnGhost, flex: 1, minHeight: 46, fontSize: 15, color: "var(--red)" }}>Quitar</button></div>
-          </div>
-          <FilaSwitch t="Imprimir el logo" on={conLogo} onChange={v => setStyle("showLogo", v)} />
-          {conLogo && !sinHueco && <Opciones t="Tamaño" valor={st.logoSize || "md"} onCambio={v => setStyle("logoSize", v)} items={[["sm", "Pequeño"], ["md", "Normal"], ["lg", "Grande"]]} />}
-        </Grupo>}
-    </>,
-    papel: () => <>
-      <Grupo pie="Es el ancho del rollo. Suele venir en la caja del papel o en la propia impresora.">
-        <Opciones t="Ancho del papel" valor={ev.paper === 58 ? 58 : 80} onCambio={v => set({ paper: v })} items={[[58, "58 mm"], [80, "80 mm"]]} />
-      </Grupo>
-      <Grupo pie="Sale marcado como prueba: no cuenta como venta ni se puede canjear.">
-        <Fila ico={<Ic n="printer" s={18} />} t="Imprimir un ticket de prueba" sub="Para comprobar que todo cabe y se lee bien" onClick={onPrueba} sinFlecha />
-      </Grupo>
-    </>,
+  const texto = { sub: st.subtitle || "", mensaje: st.message || "", final: ev.footer || "" };
+  const setTexto = (z, v) => z === "final" ? set({ footer: v }, v && z) : setStyle(z === "sub" ? "subtitle" : "message", v, v && z);
+  const encender = (z, on) => {
+    setAbiertos(a => ({ ...a, [z]: on }));
+    if (!on) { guardados.current[z] = texto[z]; if (texto[z]) setTexto(z, ""); }
+    else if (guardados.current[z]) setTexto(z, guardados.current[z]);   // al volver a encenderlo, recupera lo escrito
   };
-  const pestanas = <Pestanas label="Ajustes del ticket" valor={tab} onCambio={cambiar} items={[["modelo", "Modelo"], ["textos", "Textos"], ["logo", "Logo"], ["papel", "Papel"]]} style={isMobile ? { position: "relative", top: 0, margin: 0, maxWidth: "none", boxShadow: "none", border: "none", background: "transparent", backdropFilter: "none", WebkitBackdropFilter: "none" } : undefined} />;
+  const siempre = ev.qrActivo ? "Con QR sale siempre, por si no se puede leer" : ev.template === "sello" ? "En la plantilla Sello sale siempre" : "";
+
+  const PANTALLAS = [
+    ["Elige la plantilla", "Toca una y mira cómo queda el ticket.", () => <Respuestas label="Plantilla" columnas={isMobile ? 3 : 2} items={isMobile ? MODELOS.map(({ k, t }) => ({ k, t })) : MODELOS} compacto={isMobile} valor={ev.template} onElegir={k => set({ template: k })} />],
+    ["¿Qué ancho tiene el papel?", "Es el ancho del rollo. Suele venir escrito en su caja.", () => <Respuestas label="Ancho del papel" items={[{ k: 58, t: "58 mm", sub: "Rollo estrecho" }, { k: 80, t: "80 mm", sub: "Rollo ancho, el más habitual en barras" }]} valor={ev.paper === 58 ? 58 : 80} onElegir={k => set({ paper: k })} />],
+    ["¿Quieres poner un logo?", "Se imprime en blanco y negro. Queda mejor un logo oscuro sobre fondo claro.", () => ev.template === "vale"
+      ? <Grupo><Fila ico={<Ic n="alert" s={18} />} tono="ambar" t="La plantilla Vale no lleva logo" sub="Toca para elegir otra plantilla" onClick={() => ir(0)} /></Grupo>
+      : <>
+        <Respuestas label="Logo" items={[{ k: "si", t: "Sí, con logo", sub: ev.logo ? "Sale arriba del todo" : "Elige una imagen PNG o JPG", archivo: ev.logo ? null : subirLogo }, { k: "no", t: "No, sin logo" }]} valor={conLogo ? "si" : "no"} onElegir={k => setStyle("showLogo", k === "si", k === "si" && "logo")} />
+        {conLogo && <Grupo>
+          <Opciones t="Tamaño del logo" valor={st.logoSize || "md"} onCambio={v => setStyle("logoSize", v, "logo")} items={[["sm", "Pequeño"], ["md", "Normal"], ["lg", "Grande"]]} />
+          <label className="aj-fila" style={{ position: "relative", display: "flex", alignItems: "center", minHeight: 54, padding: "0 16px", fontWeight: 640, fontSize: 15.5, color: "var(--accent)", cursor: "pointer" }}>Cambiar la imagen<input type="file" aria-label="Cambiar la imagen" accept="image/png,image/jpeg,image/gif,image/webp" onChange={subirLogo} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", opacity: 0, cursor: "pointer", fontSize: 16 }} /></label>
+        </Grupo>}
+      </>],
+    ["¿Qué quieres que salga?", "Enciende o apaga cada dato.", () => <Grupo>
+      <FilaSwitch t="Nombre del evento" on={ev.showEventName} onChange={v => set({ showEventName: v }, v && "nombre")} />
+      {ev.venue && <FilaSwitch t="Recinto" on={recintoVisible(ev, !!qr)} onChange={v => setStyle("showVenue", v, v && "recinto")} />}
+      <FilaSwitch t="Fecha del evento" on={ev.showDate} onChange={v => set({ showDate: v }, v && "fecha")} />
+      <FilaSwitch t="Hora de impresión" on={ev.showTime} onChange={v => set({ showTime: v }, v && "hora")} />
+      <FilaSwitch t="Precio" on={ev.showPrice} onChange={v => set({ showPrice: v }, v && "precio")} />
+      {siempre ? <Fila t="Número de ticket" sub={siempre} /> : <FilaSwitch t="Número de ticket" on={st.showFolio !== false} onChange={v => setStyle("showFolio", v, v && "numero")} />}
+    </Grupo>],
+    ["Dale tu estilo", "Lo importante es que en la barra se lea de un vistazo.", () => <Grupo>
+      <Opciones t="Tamaño del producto" valor={st.nameSize || "md"} onCambio={v => setStyle("nameSize", v, "producto")} items={[["md", "Normal"], ["lg", "Grande"], ["xl", "Enorme"]]} />
+      <FilaSwitch t="Marco alrededor del ticket" on={!!st.border} onChange={v => setStyle("border", v)} />
+    </Grupo>],
+    ["¿Quieres añadir algún texto?", "Es opcional. Enciende el que quieras y escribe o toca una idea.", () => <Grupo>
+      {TEXTOS_TICKET.map(({ z, t, sub, max, ideas }) => { const on = !!texto[z] || !!abiertos[z]; return (
+        <div key={z}>
+          <FilaSwitch t={t} sub={sub} on={on} onChange={v => encender(z, v)} />
+          {on && <div className="tx-vista" style={{ padding: "2px 16px 14px" }}>
+            <input aria-label={t} value={texto[z]} onChange={e => { setAbiertos(a => ({ ...a, [z]: true })); setTexto(z, e.target.value); }} style={S.input} placeholder="Escribe el texto" maxLength={max} />
+            <div className="aj-chips" style={{ margin: "8px -16px 0", padding: "2px 16px" }}>{ideas.map(i => <button key={i} type="button" onClick={() => setTexto(z, i)} style={{ flexShrink: 0, minHeight: 44, padding: "0 14px", borderRadius: 22, border: "1px solid var(--line)", background: "var(--surface2)", color: "var(--text)", fontWeight: 600, fontSize: 13.5, whiteSpace: "nowrap" }}>{i}</button>)}</div>
+          </div>}
+        </div>); })}
+    </Grupo>],
+    ["Ticket listo", "Todo está guardado. Antes del evento, imprime uno de prueba para ver que se lee bien.", () => <Grupo pie="El de prueba no cuenta como venta ni se puede canjear.">
+      <Fila ico={<Ic n="printer" s={18} />} t="Imprimir un ticket de prueba" onClick={onPrueba} sinFlecha />
+      <Fila ico={<Ic n="edit" s={17} />} t="Volver a repasarlo" sub="Desde el primer paso" onClick={() => ir(0)} />
+    </Grupo>],
+  ];
+  const fin = PASOS_TICKET.length, [t, sub, pinta] = PANTALLAS[paso];
   const papel = (alto) => (
-    <div role="img" aria-label="Así saldrá el ticket" style={{ background: "#e9e9e9", borderRadius: 18, padding: 12, boxShadow: "inset 0 0 24px rgba(0,0,0,.18)" }}>
-      <Encajado alto={alto} max={isMobile ? 1 : 1.1}><ThermalTicket ev={ev} product={demo} time={hora} num={42} folio={folio} qr={qr} /></Encajado>
+    <div role="img" aria-label="Así saldrá el ticket" data-foco={foco.z || undefined} style={{ background: "#e9e9e9", borderRadius: 20, padding: 12, boxShadow: "inset 0 0 24px rgba(0,0,0,.18)" }}>
+      <Encajado alto={alto} max={isMobile ? 1 : 1.2}><div style={{ padding: 4 }}><ThermalTicket ev={ev} product={demo} time={hora} num={42} folio={folio} qr={qr} /></div></Encajado>
     </div>);
-  const avisoQr = ev.qrActivo && !qr && demo.qr !== false && <p style={{ fontSize: 13, color: "var(--muted)", margin: "8px 4px 0" }}>El QR se verá aquí cuando el evento tenga su clave. Necesita internet una vez.</p>;
-  const titulo = <Titulo t="Diseño del ticket" sub="Lo que cambies se guarda solo." />;
+  const avisoQr = ev.qrActivo && !qr && demo.qr !== false && <p style={{ fontSize: 13, color: "var(--muted)", margin: "0 4px 14px" }}>El QR se verá aquí cuando el evento tenga su clave. Necesita internet una vez.</p>;
+  const pasos = <Pasos nombres={PASOS_TICKET} paso={paso} vistos={vistos} onIr={ir} />;
+  const cuerpo = (
+    <div key={paso} className="tx-vista" style={isMobile ? { minHeight: "calc(100dvh - 510px)" } : undefined}>
+      <h3 style={{ margin: "0 4px", fontSize: 21, fontWeight: 720, letterSpacing: "-.025em", lineHeight: 1.25 }}>{t}</h3>
+      <p style={{ margin: "3px 4px 14px", fontSize: 14, lineHeight: 1.45, color: "var(--muted)" }}>{sub}</p>
+      {pinta()}
+    </div>);
+  const botones = (
+    <div style={{ display: "flex", gap: 8, ...(isMobile ? { position: "sticky", bottom: 8, zIndex: 11, padding: 6, borderRadius: 24, background: "var(--solido)", border: "1px solid var(--line)", boxShadow: "var(--sombra-alta)" } : { marginTop: 6 }) }}>
+      {paso > 0 && <button onClick={() => ir(paso - 1)} style={{ ...S.btnGhost, flex: "1 1 0", minHeight: 50 }}>Atrás</button>}
+      <button onClick={() => paso === fin ? onVender() : ir(paso + 1)} style={{ ...S.btnPrimary, flex: "2 1 0", width: "auto", minHeight: 50 }}>{paso === fin ? "Ir al TPV" : paso === fin - 1 ? "Terminar" : "Siguiente"}</button>
+    </div>);
+  const titulo = <Titulo t="Personaliza el ticket" sub="Seis pasos cortos. Todo se guarda solo." />;
   if (isMobile) return (
-    <div ref={raiz}>
+    <div>
       {titulo}
-      {/* El ticket y las pestañas se quedan arriba al bajar: se ve el resultado mientras se cambia */}
-      <div style={{ position: "sticky", top: 4, zIndex: 12, background: "var(--solido)", border: "1px solid var(--line)", borderRadius: 26, padding: 6, marginBottom: 18, boxShadow: "var(--sombra-alta)" }}>{papel(166)}{pestanas}</div>
-      {avisoQr && <div style={{ margin: "-10px 0 16px" }}>{avisoQr}</div>}
-      <div key={tab} className="tx-vista">{TABS[tab]()}</div>
+      <div ref={inicio} style={{ scrollMarginTop: 0 }} />
+      {/* El ticket se queda arriba al bajar: se ve el resultado mientras se cambia */}
+      <div style={{ position: "sticky", top: 0, zIndex: 12, background: "var(--solido)", border: "1px solid var(--line)", borderRadius: 26, padding: 6, marginBottom: 16, boxShadow: "var(--sombra-alta)" }}>{papel(190)}<div style={{ marginTop: 4 }}>{pasos}</div></div>
+      {avisoQr}
+      {cuerpo}
+      {botones}
     </div>);
   return (
-    <div ref={raiz} style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(300px, 380px)", gap: 32, alignItems: "start" }}>
-      <div style={{ minWidth: 0 }}>{titulo}{pestanas}<div key={tab} className="tx-vista" style={{ maxWidth: 720 }}>{TABS[tab]()}</div></div>
-      <div style={{ position: "sticky", top: 0 }}><h3 style={{ margin: "8px 4px 10px", fontSize: 13.5, fontWeight: 640, color: "var(--muted)" }}>Así saldrá el ticket</h3>{papel(420)}{avisoQr}</div>
+    <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(320px, 420px)", gap: 36, alignItems: "start" }}>
+      <div ref={inicio} style={{ minWidth: 0, maxWidth: 640 }}>{titulo}<div style={{ ...S.panel, padding: 6, marginBottom: 22 }}>{pasos}</div>{cuerpo}{botones}</div>
+      <div style={{ position: "sticky", top: 0 }}><h3 style={{ margin: "8px 4px 10px", fontSize: 13.5, fontWeight: 640, color: "var(--muted)" }}>Así saldrá el ticket</h3>{papel(470)}<div style={{ marginTop: 10 }}>{avisoQr}</div></div>
     </div>);
 }
 
@@ -4237,8 +4266,6 @@ const S = {
   liveDot: { width: 8, height: 8, borderRadius: "50%", background: "var(--green)", display: "inline-block" },
   h3: { fontSize: 16.5, letterSpacing: "-.01em", color: "var(--text)", marginBottom: 12, fontWeight: 700 },
   panel: { background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 22, padding: 18, boxShadow: "var(--sombra)" },
-  tplCard: { textAlign: "left", background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 18, padding: 14, color: "var(--text)", boxShadow: "var(--sombra)" },
-  tplActive: { borderColor: "var(--accent)", boxShadow: "0 0 0 2px var(--accent) inset" },
   chip: { background: "var(--surface)", color: "var(--text)", border: "1px solid var(--line)", borderRadius: 30, padding: "0 22px", minHeight: 44, boxSizing: "border-box", fontWeight: 600 },
   chipActive: { background: "var(--accent)", color: "#fff", borderColor: "var(--accent)" },
   toggleRow: { display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 0", borderBottom: "1px solid var(--line)" },

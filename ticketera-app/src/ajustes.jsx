@@ -81,11 +81,11 @@ export function Plegable({ ico, t, sub, valor, children, abierto = false }) {
 }
 
 // Barra de pestañas de vidrio: se queda arriba al bajar y la pastilla se desliza hasta la elegida
-export function Pestanas({ items, valor, onCambio, label, style }) {
+export function Pestanas({ items, valor, onCambio, label }) {
   const i = Math.max(0, items.findIndex(x => x[0] === valor));
   const teclas = (e) => { const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (!d) return; e.preventDefault(); const n = (i + d + items.length) % items.length; onCambio(items[n][0]); e.currentTarget.children[n + 1]?.focus(); };
   return (
-    <div role="tablist" aria-label={label} onKeyDown={teclas} style={{ ...PESTANAS, gridTemplateColumns: `repeat(${items.length}, minmax(0,1fr))`, ...style }}>
+    <div role="tablist" aria-label={label} onKeyDown={teclas} style={{ ...PESTANAS, gridTemplateColumns: `repeat(${items.length}, minmax(0,1fr))` }}>
       <span aria-hidden="true" className="aj-pastilla" style={{ ...PESTANA_ACTIVA, width: `calc((100% - 8px) / ${items.length})`, transform: `translateX(${i * 100}%)` }} />
       {items.map(([k, t]) => { const on = k === items[i][0]; return <button key={k} type="button" role="tab" aria-selected={on} tabIndex={on ? 0 : -1} onClick={() => onCambio(k)} className="aj-pestana" style={{ position: "relative", minHeight: 44, padding: "0 4px", border: "none", background: "transparent", borderRadius: 18, fontWeight: on ? 680 : 600, fontSize: 14.5, color: on ? "var(--text)" : "var(--muted)", ...corta }}>{t}</button>; })}
     </div>
@@ -112,6 +112,35 @@ export function Opciones({ t, sub, valor, onCambio, items, disabled }) {
         {items.map(([k, l]) => { const on = k === valor; return <button key={k} type="button" disabled={disabled} aria-pressed={on} onClick={() => onCambio(k)} style={{ minHeight: 44, padding: "0 4px", border: "none", borderRadius: 14, background: on ? "var(--activo)" : "transparent", boxShadow: on ? "var(--sombra)" : "none", color: on ? "var(--text)" : "var(--muted)", fontWeight: on ? 680 : 600, fontSize: 14.5 }}>{l}</button>; })}
       </div>
     </div>
+  );
+}
+
+// Una pregunta con respuestas grandes: se toca una y queda marcada. Con «archivo», la respuesta abre el selector de imágenes.
+export function Respuestas({ label, items, valor, onElegir, columnas = 1, compacto }) {
+  return (
+    <div role="group" aria-label={label} style={{ display: "grid", gridTemplateColumns: `repeat(${columnas}, minmax(0,1fr))`, gap: 10, marginBottom: 16 }}>
+      {items.map(({ k, t, sub, archivo }) => { const on = k === valor; const El = archivo ? "label" : "button"; return (
+        <El key={k} {...(archivo ? {} : { type: "button", "aria-pressed": on, onClick: () => onElegir(k) })}
+          style={{ position: "relative", display: "flex", alignItems: "center", gap: 10, minHeight: 60, padding: compacto ? "8px 4px" : "10px 14px", boxSizing: "border-box", borderRadius: 18, border: "1px solid var(--line)", background: on ? "color-mix(in srgb, var(--accent) 14%, var(--surface))" : "var(--surface)", boxShadow: on ? "0 0 0 2px var(--accent) inset" : "var(--sombra)", color: "var(--text)", textAlign: compacto ? "center" : "left", cursor: "pointer" }}>
+          <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", fontWeight: 680, fontSize: 15.5 }}>{t}</span>{sub && <span style={{ ...chico, display: "block", marginTop: 1 }}>{sub}</span>}</span>
+          {!compacto && <span aria-hidden="true" style={{ flexShrink: 0, width: 22, height: 22, boxSizing: "border-box", borderRadius: 22, display: "grid", placeItems: "center", border: on ? "none" : "2px solid var(--line)", background: on ? "var(--accent)" : "transparent", color: "#fff" }}>{on && <Marca />}</span>}
+          {archivo && <input type="file" aria-label={t} accept="image/png,image/jpeg,image/gif,image/webp" onChange={archivo} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", opacity: 0, cursor: "pointer", fontSize: 16 }} />}
+        </El>); })}
+    </div>
+  );
+}
+const Marca = () => <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>;
+
+// Números de los pasos: el actual en naranja, los ya vistos con su marca. Se puede tocar cualquiera.
+export function Pasos({ nombres, paso, vistos, onIr }) {
+  return (
+    <nav aria-label="Pasos" style={{ display: "grid", gridTemplateColumns: `repeat(${nombres.length}, minmax(0,1fr))` }}>
+      {nombres.map((n, i) => { const on = i === paso, hecho = !on && i < vistos; return (
+        <button key={n} type="button" aria-current={on ? "step" : undefined} aria-label={`Paso ${i + 1}: ${n}`} onClick={() => onIr(i)} style={{ minHeight: 50, minWidth: 0, padding: 0, background: "transparent", border: "none", display: "grid", justifyItems: "center", alignContent: "center", gap: 3, color: on ? "var(--text)" : "var(--muted)" }}>
+          <span style={{ width: 24, height: 24, borderRadius: 24, display: "grid", placeItems: "center", fontSize: 13, fontWeight: 700, background: on ? "var(--accent)" : "var(--surface2)", color: on ? "#fff" : hecho ? "var(--green)" : "var(--muted)" }}>{hecho ? <Marca /> : i + 1}</span>
+          <span style={{ fontSize: 12, fontWeight: on ? 680 : 600, maxWidth: "100%", ...corta }}>{n}</span>
+        </button>); })}
+    </nav>
   );
 }
 
