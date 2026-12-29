@@ -68,7 +68,7 @@ export default function InformePuestos({ ev, evSales, onPuestos }) {
       <div style={{ marginTop: 14, paddingTop: 8, borderTop: "1px solid var(--line)" }}>
         {[["Valor de lo entregado", eur(tot.valor)], ["Comisión de la organización", eur(tot.comision), "var(--green)"]].map(([t, v, c]) => <div key={t} style={{ display: "flex", justifyContent: "space-between", gap: 12, fontSize: 15, padding: "4px 0" }}><span style={{ color: "var(--muted)" }}>{t}</span><b style={{ fontWeight: 680, fontVariantNumeric: "tabular-nums", color: c }}>{v}</b></div>)}
       </div>
-      <div style={{ ...K.nota, marginTop: 8, color: err ? "var(--amber)" : "var(--muted)" }}>{err ? "Sin conexión: son los últimos datos recibidos." : "Se actualiza sola mientras los puestos entregan."}</div>
+      <div style={{ ...K.nota, marginTop: 8, color: err ? "var(--amber)" : "var(--muted)" }}>{err ? "Sin conexión: son los últimos datos recibidos." : "Se actualiza sola mientras los puestos entregan. Antes de pagar, comprueba que en ningún móvil quedan entregas por subir."}</div>
     </section>
 
     <Grupo titulo="A cada puesto">
@@ -95,10 +95,10 @@ function Registro({ puesto, ev, onCerrar }) {
   useEffect(() => { supabase.rpc("puestos_registro", { p_puesto: puesto.id, p_limite: 20000 }).then(({ data, error }) => setD(error ? false : data), () => setD(false)); }, [puesto.id]);
   const exportar = () => descargar(`registro-${archivo(puesto.nombre)}-${archivo(ev.name)}.csv`, csv([
     ["Puesto", puesto.nombre], ["Evento", ev.name], [],
-    ["Fecha y hora", "Producto", "Unidades", "Valor (€)", "Comisión (€)", "A pagar (€)", "Caja de venta", "Dispositivo"],
-    ...(d?.canjes || []).map(c => [horaExacta(c.t), String(c.nombre || "").trim(), c.unidades, Number(c.valor), Number(c.comision), round(Number(c.valor) * c.unidades - Number(c.comision)), c.caja || "", c.dispositivo || ""]),
-    [], ["Rechazos"], ["Fecha y hora", "Motivo", "Producto"],
-    ...(d?.rechazos || []).map(r => [horaExacta(r.t), MOTIVO[r.motivo] || r.motivo, r.nombre || ""]),
+    ["Fecha y hora", "Producto", "Unidades", "Valor (€)", "Comisión (€)", "A pagar (€)", "Caja de venta", "Dispositivo", "Sin internet"],
+    ...(d?.canjes || []).map(c => [horaExacta(c.t), String(c.nombre || "").trim(), c.unidades, Number(c.valor), Number(c.comision), round(Number(c.valor) * c.unidades - Number(c.comision)), c.caja || "", c.dispositivo || "", c.sin_conexion ? "Sí" : ""]),
+    [], ["Rechazos"], ["Fecha y hora", "Motivo", "Producto", "Entregado sin internet"],
+    ...(d?.rechazos || []).map(r => [horaExacta(r.t), MOTIVO[r.motivo] || r.motivo, r.nombre || "", r.sin_conexion ? "Sí" : ""]),
   ]));
   const l = d ? d[ver] || [] : [];
   return (<Hoja title={puesto.nombre} sub="Hora exacta de cada canje y de cada rechazo" ancho={620} onClose={onCerrar} footer={<button onClick={exportar} disabled={!d} style={{ ...K.btn, opacity: d ? 1 : .5 }}>Descargar el registro (Excel)</button>}>
@@ -109,9 +109,9 @@ function Registro({ puesto, ev, onCerrar }) {
       {d && !l.length && <div style={{ color: "var(--muted)" }}>{ver === "canjes" ? "Aún no ha entregado nada." : "Ningún rechazo."}</div>}
       {l.map((c, i) => <div key={i} style={K.linea}>
         <span style={{ color: "var(--muted)", fontVariantNumeric: "tabular-nums", flexShrink: 0 }}>{horaExacta(c.t)}</span>
-        {ver === "canjes" ? <><span style={{ flex: 1, minWidth: 0 }}><b style={{ fontWeight: 640 }}>{String(c.nombre || "").trim()}</b>{c.unidades > 1 ? ` ×${c.unidades}` : ""}<span style={{ ...K.nota, display: "block" }}>{[c.caja && `Vendido en ${c.caja}`, c.dispositivo].filter(Boolean).join(", ")}</span></span>
+        {ver === "canjes" ? <><span style={{ flex: 1, minWidth: 0 }}><b style={{ fontWeight: 640 }}>{String(c.nombre || "").trim()}</b>{c.unidades > 1 ? ` ×${c.unidades}` : ""}<span style={{ ...K.nota, display: "block" }}>{[c.caja && `Vendido en ${c.caja}`, c.dispositivo, c.sin_conexion && "sin internet"].filter(Boolean).join(", ")}</span></span>
           <b style={{ fontWeight: 680, flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>{eur(Number(c.valor) * c.unidades - Number(c.comision))}</b></>
-          : <span style={{ flex: 1, minWidth: 0 }}><b style={{ fontWeight: 640, color: "var(--red)" }}>{MOTIVO[c.motivo] || c.motivo}</b>{c.nombre && <span style={{ ...K.nota, display: "block" }}>{String(c.nombre).trim()}</span>}</span>}
+          : <span style={{ flex: 1, minWidth: 0 }}><b style={{ fontWeight: 640, color: "var(--red)" }}>{MOTIVO[c.motivo] || c.motivo}</b>{(c.nombre || c.sin_conexion) && <span style={{ ...K.nota, display: "block" }}>{[String(c.nombre || "").trim(), c.sin_conexion && "entregado sin internet, no se paga"].filter(Boolean).join(", ")}</span>}</span>}
       </div>)}
     </div>
   </Hoja>);
