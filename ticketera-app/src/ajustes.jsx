@@ -1,7 +1,7 @@
 // ===================== PIEZAS DE «CONFIGURAR» E «INFORMES» =====================
 // Listas agrupadas, interruptores y pestañas, para que las pantallas de ajustes y de informes se lean igual.
 // El aspecto (vidrio, sombras, respuesta al dedo) está en vidrio.js.
-import React, { useState } from "react";
+import React, { useLayoutEffect, useRef, useState } from "react";
 import { PESTANAS, PESTANA_ACTIVA } from "./vidrio";
 
 const corta = { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" };
@@ -81,11 +81,11 @@ export function Plegable({ ico, t, sub, valor, children, abierto = false }) {
 }
 
 // Barra de pestañas de vidrio: se queda arriba al bajar y la pastilla se desliza hasta la elegida
-export function Pestanas({ items, valor, onCambio, label }) {
+export function Pestanas({ items, valor, onCambio, label, style }) {
   const i = Math.max(0, items.findIndex(x => x[0] === valor));
   const teclas = (e) => { const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (!d) return; e.preventDefault(); const n = (i + d + items.length) % items.length; onCambio(items[n][0]); e.currentTarget.children[n + 1]?.focus(); };
   return (
-    <div role="tablist" aria-label={label} onKeyDown={teclas} style={{ ...PESTANAS, gridTemplateColumns: `repeat(${items.length}, minmax(0,1fr))` }}>
+    <div role="tablist" aria-label={label} onKeyDown={teclas} style={{ ...PESTANAS, gridTemplateColumns: `repeat(${items.length}, minmax(0,1fr))`, ...style }}>
       <span aria-hidden="true" className="aj-pastilla" style={{ ...PESTANA_ACTIVA, width: `calc((100% - 8px) / ${items.length})`, transform: `translateX(${i * 100}%)` }} />
       {items.map(([k, t]) => { const on = k === items[i][0]; return <button key={k} type="button" role="tab" aria-selected={on} tabIndex={on ? 0 : -1} onClick={() => onCambio(k)} className="aj-pestana" style={{ position: "relative", minHeight: 44, padding: "0 4px", border: "none", background: "transparent", borderRadius: 18, fontWeight: on ? 680 : 600, fontSize: 14.5, color: on ? "var(--text)" : "var(--muted)", ...corta }}>{t}</button>; })}
     </div>
@@ -98,6 +98,41 @@ export function ElegirBarra({ barras, valor, onElegir, children }) {
     <div className="aj-chips" role="group" aria-label="Barra">
       {barras.map(b => { const on = b.id === valor; return <button key={b.id} type="button" aria-pressed={on} onClick={() => onElegir(b.id)} style={{ flexShrink: 0, minHeight: 44, padding: "0 18px", borderRadius: 22, border: "1px solid var(--line)", background: on ? "var(--text)" : "var(--surface2)", color: on ? "var(--bg)" : "var(--text)", fontWeight: 640, fontSize: 14.5, maxWidth: 220, ...corta }}>{b.name}</button>; })}
       {children}
+    </div>
+  );
+}
+
+// Pocas opciones, una elegida (tamaños, ancho del papel)
+export function Opciones({ t, sub, valor, onCambio, items, disabled }) {
+  return (
+    <div style={{ padding: "12px 16px 14px", opacity: disabled ? .5 : 1 }}>
+      <div style={{ fontWeight: 640, fontSize: 15.5 }}>{t}</div>
+      {sub && <div style={{ ...chico, marginTop: 1 }}>{sub}</div>}
+      <div role="group" aria-label={t} style={{ display: "grid", gridTemplateColumns: `repeat(${items.length}, minmax(0,1fr))`, gap: 4, padding: 4, marginTop: 10, borderRadius: 18, background: "var(--surface2)", border: "1px solid var(--line)" }}>
+        {items.map(([k, l]) => { const on = k === valor; return <button key={k} type="button" disabled={disabled} aria-pressed={on} onClick={() => onCambio(k)} style={{ minHeight: 44, padding: "0 4px", border: "none", borderRadius: 14, background: on ? "var(--activo)" : "transparent", boxShadow: on ? "var(--sombra)" : "none", color: on ? "var(--text)" : "var(--muted)", fontWeight: on ? 680 : 600, fontSize: 14.5 }}>{l}</button>; })}
+      </div>
+    </div>
+  );
+}
+
+// Enseña algo de tamaño fijo (un ticket) reducido para que quepa entero en el hueco, sin agrandarlo nunca más de «max»
+export function Encajado({ alto, max = 1, children }) {
+  const caja = useRef(null), dentro = useRef(null);
+  const [m, setM] = useState({ e: max, w: 0, h: 0 });
+  useLayoutEffect(() => {
+    const medir = () => {
+      const w = dentro.current?.offsetWidth, h = dentro.current?.offsetHeight, W = caja.current?.clientWidth;
+      if (!w || !h || !W) return;
+      const e = Math.min(max, W / w, alto / h);
+      setM(a => Math.abs(a.e - e) < .002 && a.w === w && a.h === h ? a : { e, w, h });
+    };
+    medir();
+    const o = new ResizeObserver(medir); o.observe(caja.current); o.observe(dentro.current);
+    return () => o.disconnect();
+  }, [alto, max]);
+  return (
+    <div ref={caja} style={{ width: "100%", height: alto, display: "grid", placeItems: "center", overflow: "hidden" }}>
+      <div style={{ width: m.w * m.e, height: m.h * m.e, overflow: "hidden" }}><div ref={dentro} style={{ width: "max-content", transform: `scale(${m.e})`, transformOrigin: "0 0" }}>{children}</div></div>
     </div>
   );
 }

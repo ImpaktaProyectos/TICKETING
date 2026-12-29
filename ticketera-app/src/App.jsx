@@ -1,5 +1,5 @@
 import { confirmar } from "./confirmar";
-import { Titulo, Grupo, Fila, FilaSwitch, Interruptor, Plegable, Pestanas, ElegirBarra, PorHoras, BarraCantidad, Vacio, subirDesde } from "./ajustes";
+import { Titulo, Grupo, Fila, FilaSwitch, Interruptor, Plegable, Pestanas, ElegirBarra, PorHoras, BarraCantidad, Vacio, Opciones, Encajado, subirDesde } from "./ajustes";
 import { VIDRIO_CSS, vidrio, NAV_FLOTANTE, HUECO_NAV, CASILLA } from "./vidrio";
 import React, { useReducer, useState, useMemo, useEffect, useRef, lazy, Suspense } from "react";
 import { createPortal } from "react-dom";
@@ -79,7 +79,7 @@ const fechaHora = (v) => { if (!v) return ""; const d = new Date(v); if (isNaN(d
 // Movimientos de caja: "gasto" = dinero que sale del cajón · "entrada" = cambio que se añade
 const isEntrada = (g) => g && g.tipo === "entrada";
 const sumMov = (arr, tipo) => round2((arr || []).filter(g => !g.voided && (tipo === "entrada" ? isEntrada(g) : !isEntrada(g))).reduce((t, g) => t + g.importe, 0));
-const APP_VERSION = "2026.12.29a";   // súbela al publicar cambios para verificar la actualización
+const APP_VERSION = "2026.12.29b";   // súbela al publicar cambios para verificar la actualización
 globalThis.TIXFAST_VERSION = APP_VERSION;
 // App instalada en iPhone: medidas junto a la versión, para ver en una captura si iOS da la pantalla entera
 // (alto real / alto que da iOS / margen de arriba-abajo)
@@ -1323,7 +1323,7 @@ export default function App() {
             {vista === "vender" && <CabeceraCaja Ic={Ic} nombre={punto.name} detalle={`${totals.count} tickets en este turno`} onVolver={() => setVerCaja("detalle")} volverA="Volver a la caja" />}
             {vista === "vender" && <POS aviso={porDonde} punto={punto} totals={totals} rankCounts={rankCounts} onReorder={reorderProducts} onSetSortMode={setPuntoSortMode} onSell={sell} onInvite={sellInvite} onComboInvite={sellComboInvite} onSellMany={sellMany} onVoid={() => voidLast(role)} onReprint={reprint} canReprint={!!printJob} onRecibo={reciboCliente} canRecibo={!!ultimaVenta} onCombo={sellCombo} extra={lineaRes} testMode={testMode} closed={ev.closed} advanced={!!ev.advanced} canArrange={isPriv} onGasto={() => { if (testMode) { flash("Inicia la venta para usar la caja", "warn"); return; } setShowGasto(true); }} onIniciar={pedirIniciar} gastoTotal={sumMov(turnoMovs, "gasto")} entradaTotal={sumMov(turnoMovs, "entrada")} fondo={punto.fondo} />}
             {safeView === "reservados" && vistaRes({ onCerrar: () => setView("pos"), enBarra: true })}
-            {safeView === "template" && <TemplateDesigner ev={ev} dispatch={dispatch} flash={flash} />}
+            {safeView === "template" && <TemplateDesigner ev={ev} punto={punto} dispatch={dispatch} flash={flash} onPrueba={testPrint} />}
             {safeView === "config" && <EventConfig sec={cfgSec} setSec={setCfgSec} onIr={goNav} state={state} ev={ev} punto={punto} evSales={evSales} role={role} onReset={resetStats} onBorrar={borrarEvento} onRestaurar={restaurarEvento} onEliminar={eliminarEvento} dispatch={dispatch} flash={flash} />}
             {safeView === "history" && <Historico state={state} flash={flash} onOpenEvent={(id) => { dispatch({ type: "SELECT_EVENT", id }); setView("pos"); }} />}
             {safeView === "reports" && <Informes key={ev.id} tab={infTab} setTab={setInfTab} onIr={goNav} onCopias={() => setVerCopias(true)} res={res} ev={ev} evSales={evSales} evGastos={evGastos} cierres={state.closures.filter(c => c.eventId === ev.id)} onRevertirZ={revertirZ} onVincular={vincularGasto} onVoidGasto={anularGasto} onPasarPrueba={pasarPrueba} role={role} onVoid={(sale) => voidOne(sale, role)} onCierreZ={cierreZ} flash={flash} />}
@@ -1372,7 +1372,7 @@ export default function App() {
               {avisoPin}
               {safeView === "pos" && <POS punto={punto} totals={totals} rankCounts={rankCounts} onReorder={reorderProducts} onSetSortMode={setPuntoSortMode} onSell={sell} onInvite={sellInvite} onComboInvite={sellComboInvite} onSellMany={sellMany} onVoid={() => voidLast(role)} onReprint={reprint} canReprint={!!printJob} onRecibo={reciboCliente} canRecibo={!!ultimaVenta} onCombo={sellCombo} extra={lineaRes} testMode={testMode} closed={ev.closed} advanced={!!ev.advanced} canArrange={isPriv} onGasto={() => { if (testMode) { flash("Inicia la venta para usar la caja", "warn"); return; } setShowGasto(true); }} onIniciar={pedirIniciar} gastoTotal={sumMov(turnoMovs, "gasto")} entradaTotal={sumMov(turnoMovs, "entrada")} fondo={punto.fondo} />}
               {safeView === "reservados" && vistaRes({ onCerrar: () => setView("pos") })}
-            {safeView === "template" && <TemplateDesigner ev={ev} dispatch={dispatch} flash={flash} />}
+            {safeView === "template" && <TemplateDesigner ev={ev} punto={punto} dispatch={dispatch} flash={flash} onPrueba={testPrint} />}
               {safeView === "config" && <EventConfig sec={cfgSec} setSec={setCfgSec} onIr={goNav} state={state} ev={ev} punto={punto} evSales={evSales} role={role} onReset={resetStats} onBorrar={borrarEvento} onRestaurar={restaurarEvento} onEliminar={eliminarEvento} dispatch={dispatch} flash={flash} />}
               {safeView === "history" && <Historico state={state} flash={flash} onOpenEvent={(id) => { dispatch({ type: "SELECT_EVENT", id }); setView("pos"); }} />}
             {safeView === "reports" && <Informes key={ev.id} tab={infTab} setTab={setInfTab} onIr={goNav} onCopias={() => setVerCopias(true)} res={res} ev={ev} evSales={evSales} evGastos={evGastos} cierres={state.closures.filter(c => c.eventId === ev.id)} onRevertirZ={revertirZ} onVincular={vincularGasto} onVoidGasto={anularGasto} onPasarPrueba={pasarPrueba} role={role} onVoid={(sale) => voidOne(sale, role)} onCierreZ={cierreZ} flash={flash} />}
@@ -2734,109 +2734,109 @@ function POS({ punto, totals, rankCounts, onReorder, onSetSortMode, onSell, onIn
 /* ============================================================
    TEMPLATE DESIGNER
    ============================================================ */
-function TemplateDesigner({ ev, dispatch, flash }) {
+const MODELOS = [["festival", "Festival"], ["bold", "Bold"], ["minimal", "Minimal"], ["clasico", "Clásico"], ["vale", "Vale"], ["sello", "Sello"]];
+// Diseño del ticket: el ticket siempre a la vista y los ajustes en pestañas cortas. Cada cambio se guarda al momento.
+function TemplateDesigner({ ev, punto, dispatch, flash, onPrueba }) {
   const isMobile = useIsMobile();
+  const [tab, setTab] = useState("modelo");
+  const raiz = useRef(null);
+  const cambiar = (t) => { setTab(t); subirDesde(raiz.current); };
   const set = (patch) => dispatch({ type: "UPDATE_EVENT", id: ev.id, patch });
   const st = ev.style || {};
   const setStyle = (k, v) => set({ style: { ...st, [k]: v } });
-  const templates = [
-    { k: "festival", l: "Festival", d: "Banner con marco" },
-    { k: "bold", l: "Bold", d: "Recuadro grande" },
-    { k: "minimal", l: "Minimal", d: "Limpio, a la izquierda" },
-    { k: "clasico", l: "Clásico", d: "Centrado con estrellas" },
-    { k: "vale", l: "Vale", d: "Estilo resguardo" },
-    { k: "sello", l: "Sello", d: "Con código grande" },
-  ];
-  const demo = ev.puntos.flatMap(p => p.products)[0] || { name: "NOMBRE TICKET", price: 10, id: "abc123" };
-  const [previewPrueba, setPreviewPrueba] = useState(false);
+  const demo = punto?.products?.[0] || ev.puntos.flatMap(p => p.products)[0] || { name: "NOMBRE TICKET", price: 10, id: "abc123" };
+  const hora = useMemo(() => timeNow(), []);
   // Con QR activado, la vista previa lleva un QR real de muestra (marcado como prueba: nunca se canjea)
-  const previewQr = useMemo(() => {
+  const qr = useMemo(() => {
     if (!ev.qrActivo || !ev.qrClave || demo.qr === false) return null;
     try { return crearToken({ clave: ev.qrClave, ventaUuid: "00000000-0000-4000-8000-000000000000", idx: 0, productoId: demo.id, prueba: true }); } catch { return null; }
   }, [ev.qrActivo, ev.qrClave, demo.id, demo.qr]);
-  const Toggle = ({ k, label }) => (
-    <label style={S.toggleRow}><span>{label}</span><button onClick={() => set({ [k]: !ev[k] })} style={{ ...S.switch, background: ev[k] ? "var(--green)" : "var(--line)" }}><span style={{ ...S.knob, transform: ev[k] ? "translateX(20px)" : "translateX(2px)" }} /></button></label>
-  );
-  const StyleToggle = ({ k, label, def = true }) => { const on = st[k] !== false && (st[k] !== undefined ? st[k] : def); return (
-    <label style={S.toggleRow}><span>{label}</span><button onClick={() => setStyle(k, !on)} style={{ ...S.switch, background: on ? "var(--green)" : "var(--line)" }}><span style={{ ...S.knob, transform: on ? "translateX(20px)" : "translateX(2px)" }} /></button></label>
-  ); };
-  const Seg = ({ k, label, opts }) => (
-    <div style={{ marginBottom: 12 }}>
-      <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 6 }}>{label}</div>
-      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{opts.map(o => <button key={o.v} onClick={() => setStyle(k, o.v)} style={{ ...S.chip, ...((st[k] || opts[0].v) === o.v ? S.chipActive : {}) }}>{o.l}</button>)}</div>
-    </div>
-  );
-  return (
-    <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 330px", gap: 24, alignItems: "start" }}>
-      <div>
-        <h3 style={S.h3}>Plantilla de impresión</h3>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 22 }}>{templates.map(t => <button key={t.k} onClick={() => set({ template: t.k })} style={{ ...S.tplCard, ...(ev.template === t.k ? S.tplActive : {}) }}><div style={{ fontWeight: 680 }}>{t.l}</div><div style={{ fontSize: 12, color: "var(--muted)" }}>{t.d}</div></button>)}</div>
-        <h3 style={S.h3}>Ancho de papel</h3>
-        <div style={{ display: "flex", gap: 10, marginBottom: 22 }}>{[58, 80].map(w => <button key={w} onClick={() => set({ paper: w })} style={{ ...S.chip, ...(ev.paper === w ? S.chipActive : {}) }}>{w} mm</button>)}</div>
-        <h3 style={S.h3}>Logo del ticket</h3>
-        <div style={S.panel}>
-          {ev.logo && typeof ev.logo === "string" && /^data:image\//i.test(ev.logo) ? (
-            <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-              <div style={{ background: "#fff", borderRadius: 8, padding: 8 }}><img src={ev.logo} alt="logo" style={{ maxHeight: 50, maxWidth: 120, display: "block" }} /></div>
-              <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 13, marginBottom: 8 }}>Logo cargado ✓</div>
-                <button onClick={() => set({ logo: "" })} style={S.smallBtn}>Quitar logo</button>
-              </div>
-            </div>
-          ) : (
-            <>
-              <label style={{ ...S.btnGhost, display: "inline-block", textAlign: "center", cursor: "pointer", width: "100%" }}>
-                Subir imagen de logo
-                <input type="file" accept="image/*" style={{ display: "none" }} onChange={(e) => {
-                  const f = e.target.files?.[0]; if (!f) return;
-                  if (f.size > 1500000) { flash("Imagen muy grande (máx 1,5 MB)", "warn"); return; }
-                  if (!/^image\/(png|jpe?g|gif|webp)$/i.test(f.type)) { flash("Formato no válido: usa PNG o JPG", "warn"); return; }
-                  const reader = new FileReader();
-                  reader.onload = () => { set({ logo: reader.result }); flash("Logo cargado"); };
-                  reader.readAsDataURL(f);
-                }} />
-              </label>
-              <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 8 }}>PNG o JPG. Se imprime en blanco y negro; un logo de alto contraste sale mejor en térmica.</div>
-              {ev.logo && <div style={{ fontSize: 12, marginTop: 8 }}>Texto actual: <b>{ev.logo}</b> · <button onClick={() => set({ logo: "" })} style={{ ...S.smallBtn, marginLeft: 4 }}>Quitar</button></div>}
-            </>
-          )}
-        </div>
-        <h3 style={{ ...S.h3, marginTop: 22 }}>Qué se imprime</h3>
-        <div style={S.panel}><Toggle k="showEventName" label="Nombre del evento" /><Toggle k="showDate" label="Fecha del evento" /><Toggle k="showTime" label="Hora de impresión" /><Toggle k="showPrice" label="Precio" /></div>
+  const folio = `${prefijoDePunto(punto || ev.puntos[0] || {})}-0042`;
+  const imagen = typeof ev.logo === "string" && /^data:image\//i.test(ev.logo);
+  const conLogo = !!ev.logo && st.showLogo !== false;
+  const sinHueco = ev.template === "vale";   // el modelo Vale no lleva logo
+  const subirLogo = (e) => {
+    const f = e.target.files?.[0]; e.target.value = ""; if (!f) return;
+    if (f.size > 1500000) { flash("La imagen pesa demasiado. El máximo es 1,5 MB.", "warn"); return; }
+    if (!/^image\/(png|jpe?g|gif|webp)$/i.test(f.type)) { flash("Formato no válido: usa PNG o JPG", "warn"); return; }
+    const reader = new FileReader();
+    reader.onload = () => { set({ logo: reader.result, style: { ...st, showLogo: true } }); flash("Logo añadido"); };
+    reader.readAsDataURL(f);
+  };
+  const quitarLogo = async () => { if (await confirmar("¿Quitar el logo? Los tickets saldrán sin él.")) { set({ logo: "" }); flash("Logo quitado"); } };
+  const botonLogo = (t, estilo) => <label style={{ ...estilo, display: "flex", alignItems: "center", justifyContent: "center", position: "relative", cursor: "pointer", boxSizing: "border-box" }}>{t}<input type="file" aria-label={t} accept="image/png,image/jpeg,image/gif,image/webp" onChange={subirLogo} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", opacity: 0, cursor: "pointer", fontSize: 16 }} /></label>;
 
-        <h3 style={{ ...S.h3, marginTop: 22 }}>Personalización</h3>
-        <div style={S.panel}>
-          <Seg k="nameSize" label="Tamaño del nombre del producto" opts={[{ v: "md", l: "Normal" }, { v: "lg", l: "Grande" }, { v: "xl", l: "Enorme" }]} />
-          <Seg k="logoSize" label="Tamaño del logo" opts={[{ v: "md", l: "Normal" }, { v: "sm", l: "Pequeño" }, { v: "lg", l: "Grande" }]} />
-          <StyleToggle k="showLogo" label="Mostrar logo" />
-          <StyleToggle k="showFolio" label="Mostrar folio (nº de ticket)" />
-          <StyleToggle k="border" label="Marco alrededor del ticket" def={false} />
-        </div>
-
-        <h3 style={{ ...S.h3, marginTop: 22 }}>Textos extra</h3>
-        <div style={S.panel}>
-          <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 6 }}>Subtítulo (bajo el nombre del evento)</div>
-          <input value={st.subtitle || ""} onChange={e => setStyle("subtitle", e.target.value)} style={S.input} placeholder="Ej. 3ª edición" maxLength={40} />
-          <div style={{ fontSize: 12, color: "var(--muted)", margin: "12px 0 6px" }}>Mensaje destacado (recuadro al final)</div>
-          <input value={st.message || ""} onChange={e => setStyle("message", e.target.value)} style={S.input} placeholder="Ej. VÁLIDO SOLO HOY" maxLength={40} />
-        </div>
-        <h3 style={S.h3}>Pie de ticket</h3>
-        <input value={ev.footer} onChange={e => set({ footer: e.target.value })} style={S.input} placeholder="Texto de pie" />
-        <button onClick={() => flash("Plantilla guardada")} style={{ ...S.btnPrimary, marginTop: 16, width: "auto", padding: "12px 26px" }}>Guardar plantilla</button>
+  const TABS = {
+    modelo: () => <>
+      <div role="group" aria-label="Modelo de ticket" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(46%, 170px), 1fr))", gap: 12, marginBottom: 22 }}>
+        {MODELOS.map(([k, t]) => { const on = ev.template === k; return (
+          <button key={k} aria-pressed={on} aria-label={`Modelo ${t}`} onClick={() => set({ template: k })} style={{ ...S.tplCard, minWidth: 0, padding: 8, ...(on ? S.tplActive : {}) }}>
+            <div aria-hidden="true" style={{ background: "#e9e9e9", borderRadius: 12, padding: 8, pointerEvents: "none" }}><Encajado alto={96}><ThermalTicket ev={{ ...ev, template: k }} product={demo} time={hora} num={42} folio={folio} /></Encajado></div>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", minHeight: 30, padding: "6px 6px 0", fontWeight: on ? 700 : 640, fontSize: 15 }}>{t}{on && <span style={{ color: "var(--accent)", display: "flex" }}><Ic n="check" s={17} w={2.6} /></span>}</div>
+          </button>); })}
       </div>
-      <div style={{ position: "sticky", top: 0 }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 8 }}>
-          <div style={{ fontSize: 12, color: "var(--muted)" }}>Vista previa · igual que se imprime</div>
-          <div style={S.miniSeg} role="radiogroup" aria-label="Tipo de ticket en la vista previa">
-            <button role="radio" aria-checked={!previewPrueba} onClick={() => setPreviewPrueba(false)} style={{ ...S.miniSegBtn, ...(!previewPrueba ? S.miniSegOn : {}) }}>Venta</button>
-            <button role="radio" aria-checked={previewPrueba} onClick={() => setPreviewPrueba(true)} style={{ ...S.miniSegBtn, ...(previewPrueba ? S.miniSegOn : {}) }}>Prueba</button>
+      <Grupo>
+        <Opciones t="Tamaño del producto" valor={st.nameSize || "md"} onCambio={v => setStyle("nameSize", v)} items={[["md", "Normal"], ["lg", "Grande"], ["xl", "Enorme"]]} />
+        <FilaSwitch t="Marco alrededor" on={!!st.border} onChange={v => setStyle("border", v)} />
+      </Grupo>
+    </>,
+    textos: () => <>
+      <Grupo titulo="Qué sale en el ticket">
+        <FilaSwitch t="Nombre del evento" on={ev.showEventName} onChange={v => set({ showEventName: v })} />
+        <FilaSwitch t="Precio" on={ev.showPrice} onChange={v => set({ showPrice: v })} />
+        <FilaSwitch t="Fecha del evento" on={ev.showDate} onChange={v => set({ showDate: v })} />
+        <FilaSwitch t="Hora de impresión" on={ev.showTime} onChange={v => set({ showTime: v })} />
+        {ev.qrActivo || ev.template === "sello"
+          ? <Fila t="Número de ticket" sub={ev.qrActivo ? "Con QR sale siempre, por si no se puede leer" : "En el modelo Sello sale siempre"} />
+          : <FilaSwitch t="Número de ticket" on={st.showFolio !== false} onChange={v => setStyle("showFolio", v)} />}
+      </Grupo>
+      <Grupo titulo="Textos propios" pie="Lo que se deje vacío no se imprime."><div style={{ padding: "14px 16px 4px" }}>
+        <Field label="Debajo del nombre del evento"><input value={st.subtitle || ""} onChange={e => setStyle("subtitle", e.target.value)} style={S.input} placeholder="Ej. 3ª edición" maxLength={40} /></Field>
+        <Field label="Mensaje destacado"><input value={st.message || ""} onChange={e => setStyle("message", e.target.value)} style={S.input} placeholder="Ej. Válido solo hoy" maxLength={40} /></Field>
+        <Field label="Texto del final"><input value={ev.footer || ""} onChange={e => set({ footer: e.target.value })} style={S.input} placeholder="Ej. No se admiten devoluciones" maxLength={120} /></Field>
+      </div></Grupo>
+    </>,
+    logo: () => <>
+      {!ev.logo
+        ? <div style={{ marginBottom: 22 }}><Vacio ico={<Ic n="plus" s={26} />} t="Añade un logo" sub="En PNG o JPG, de hasta 1,5 MB. Se imprime en blanco y negro: los logos oscuros sobre fondo claro son los que mejor salen.">{botonLogo("Elegir imagen", S.btnPrimary)}</Vacio></div>
+        : <Grupo pie={sinHueco ? "El modelo Vale no lleva logo. Para que salga, elige otro modelo." : null}>
+          <div style={{ display: "flex", alignItems: "center", gap: 14, padding: 16, flexWrap: "wrap" }}>
+            <div style={{ background: "#fff", color: "#000", borderRadius: 14, padding: 10, minWidth: 70, textAlign: "center", fontWeight: 700 }}>{imagen ? <img src={ev.logo} alt="Logo del ticket" style={{ maxHeight: 54, maxWidth: 120, display: "block", margin: "0 auto" }} /> : ev.logo}</div>
+            <div style={{ display: "flex", gap: 8, flex: "1 1 190px" }}>{botonLogo("Cambiar", { ...S.btnGhost, flex: 1, minHeight: 46, fontSize: 15 })}<button onClick={quitarLogo} style={{ ...S.btnGhost, flex: 1, minHeight: 46, fontSize: 15, color: "var(--red)" }}>Quitar</button></div>
           </div>
-        </div>
-        <div style={S.paperWrap}><ThermalTicket ev={ev} product={demo} time={timeNow()} num={42} folio={previewPrueba ? "PRUEBA" : `${prefijoDePunto(ev.puntos[0] || {})}-0042`} qr={previewQr} /></div>
-        {ev.qrActivo && !previewQr && <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 8 }}>El QR aparecerá cuando el evento tenga su clave (necesita internet una vez).</div>}
-      </div>
-    </div>
-  );
+          <FilaSwitch t="Imprimir el logo" on={conLogo} onChange={v => setStyle("showLogo", v)} />
+          {conLogo && !sinHueco && <Opciones t="Tamaño" valor={st.logoSize || "md"} onCambio={v => setStyle("logoSize", v)} items={[["sm", "Pequeño"], ["md", "Normal"], ["lg", "Grande"]]} />}
+        </Grupo>}
+    </>,
+    papel: () => <>
+      <Grupo pie="Es el ancho del rollo. Suele venir en la caja del papel o en la propia impresora.">
+        <Opciones t="Ancho del papel" valor={ev.paper === 58 ? 58 : 80} onCambio={v => set({ paper: v })} items={[[58, "58 mm"], [80, "80 mm"]]} />
+      </Grupo>
+      <Grupo pie="Sale marcado como prueba: no cuenta como venta ni se puede canjear.">
+        <Fila ico={<Ic n="printer" s={18} />} t="Imprimir un ticket de prueba" sub="Para comprobar que todo cabe y se lee bien" onClick={onPrueba} sinFlecha />
+      </Grupo>
+    </>,
+  };
+  const pestanas = <Pestanas label="Ajustes del ticket" valor={tab} onCambio={cambiar} items={[["modelo", "Modelo"], ["textos", "Textos"], ["logo", "Logo"], ["papel", "Papel"]]} style={isMobile ? { position: "relative", top: 0, margin: 0, maxWidth: "none", boxShadow: "none", border: "none", background: "transparent", backdropFilter: "none", WebkitBackdropFilter: "none" } : undefined} />;
+  const papel = (alto) => (
+    <div role="img" aria-label="Así saldrá el ticket" style={{ background: "#e9e9e9", borderRadius: 18, padding: 12, boxShadow: "inset 0 0 24px rgba(0,0,0,.18)" }}>
+      <Encajado alto={alto} max={isMobile ? 1 : 1.1}><ThermalTicket ev={ev} product={demo} time={hora} num={42} folio={folio} qr={qr} /></Encajado>
+    </div>);
+  const avisoQr = ev.qrActivo && !qr && demo.qr !== false && <p style={{ fontSize: 13, color: "var(--muted)", margin: "8px 4px 0" }}>El QR se verá aquí cuando el evento tenga su clave. Necesita internet una vez.</p>;
+  const titulo = <Titulo t="Diseño del ticket" sub="Lo que cambies se guarda solo." />;
+  if (isMobile) return (
+    <div ref={raiz}>
+      {titulo}
+      {/* El ticket y las pestañas se quedan arriba al bajar: se ve el resultado mientras se cambia */}
+      <div style={{ position: "sticky", top: 4, zIndex: 12, background: "var(--solido)", border: "1px solid var(--line)", borderRadius: 26, padding: 6, marginBottom: 18, boxShadow: "var(--sombra-alta)" }}>{papel(166)}{pestanas}</div>
+      {avisoQr && <div style={{ margin: "-10px 0 16px" }}>{avisoQr}</div>}
+      <div key={tab} className="tx-vista">{TABS[tab]()}</div>
+    </div>);
+  return (
+    <div ref={raiz} style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(300px, 380px)", gap: 32, alignItems: "start" }}>
+      <div style={{ minWidth: 0 }}>{titulo}{pestanas}<div key={tab} className="tx-vista" style={{ maxWidth: 720 }}>{TABS[tab]()}</div></div>
+      <div style={{ position: "sticky", top: 0 }}><h3 style={{ margin: "8px 4px 10px", fontSize: 13.5, fontWeight: 640, color: "var(--muted)" }}>Así saldrá el ticket</h3>{papel(420)}{avisoQr}</div>
+    </div>);
 }
 
 /* ============================================================
@@ -4248,7 +4248,6 @@ const S = {
   btnPrimary: { background: "var(--accent)", color: "#fff", border: "none", borderRadius: 16, padding: "12px 20px", minHeight: 48, fontWeight: 640, fontSize: 15, width: "100%" },
   btnGhost: { background: "var(--surface2)", color: "var(--text)", border: "1px solid var(--line)", borderRadius: 16, padding: "12px 20px", fontWeight: 640 },
   smallBtn: { display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 44, background: "var(--surface2)", color: "var(--text)", border: "1px solid var(--line)", borderRadius: 12, padding: "6px 10px", fontSize: 12, fontWeight: 640 },
-  paperWrap: { background: "#e9e9e9", padding: 20, borderRadius: 14, display: "flex", justifyContent: "center", boxShadow: "inset 0 0 30px rgba(0,0,0,.2)" },
   prodRow: { display: "flex", alignItems: "center", gap: 12, background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 18, padding: 10, transition: "box-shadow .15s, border-color .15s", boxShadow: "var(--sombra)" },
   prodRowDrag: { borderColor: "var(--accent)", boxShadow: "0 12px 30px rgba(0,0,0,.45), 0 0 0 1px var(--accent)", background: "var(--solido)" },
   grip: { display: "grid", placeItems: "center", width: 30, height: 40, margin: "-4px -4px -4px -2px", borderRadius: 8, touchAction: "none", userSelect: "none", WebkitUserSelect: "none", flexShrink: 0 },
