@@ -12,10 +12,11 @@ function formulario(obj: Record<string, unknown>, prefijo = "", out = new URLSea
   }
   return out;
 }
-export async function stripe(metodo: "GET" | "POST" | "DELETE", ruta: string, params: Record<string, unknown> = {}, clave?: string) {
+export async function stripe(metodo: "GET" | "POST" | "DELETE", ruta: string, params: Record<string, unknown> = {}, clave?: string, version?: string) {
   const cuerpo = formulario(params).toString();
   const headers: Record<string, string> = { Authorization: `Bearer ${SK}`, "Content-Type": "application/x-www-form-urlencoded" };
   if (clave) headers["Idempotency-Key"] = clave;
+  if (version) headers["Stripe-Version"] = version;
   const r = await fetch(`https://api.stripe.com/v1/${ruta}${metodo === "GET" && cuerpo ? `?${cuerpo}` : ""}`, { method: metodo, headers, body: metodo === "GET" ? undefined : cuerpo });
   const d = await r.json();
   if (!r.ok) { const e = new Error(d?.error?.message || `Stripe ${r.status}`); (e as any).status = r.status; throw e; }
@@ -30,6 +31,40 @@ export async function cupon(pct: number, meses: number) {
   catch (e) { if ((e as any).status !== 404) throw e; }
   const c = await stripe("POST", "coupons", { id, percent_off: pct, duration: "repeating", duration_in_months: meses, name: `${pct} % durante ${meses} ${meses === 1 ? "mes" : "meses"}` }, `tixfast-cupon-${id}`);
   return c.id as string;
+}
+// ---------- Códigos de descuento que el cliente escribe al suscribirse ----------
+// Cada código es un cupón de Stripe con su «promotion code». La página de pago de la suscripción ya los admite.
+// La versión va fija porque Stripe cambió la forma de estos datos (promotion.coupon) en 2025-09-30.
+const V_CODIGOS = "2025-09-30.clover";
+const aCodigo = (p: any) => {
+  const c = p.promotion?.coupon ?? {};
+  return { id: p.id, codigo: p.code, activo: !!p.active && c.valid !== false, usos: p.times_redeemed ?? 0, max: p.max_redemptions ?? null,
+    caduca: p.expires_at ? new Date(p.expires_at * 1000).toISOString() : null, nuevos: !!p.restrictions?.first_time_transaction,
+    pct: c.percent_off ?? null, euros: c.amount_off != null ? c.amount_off / 100 : null, meses: c.duration === "forever" ? 0 : c.duration_in_months ?? 1,
+    plan: c.metadata?.tixfast_plan || null, creado: new Date(p.created * 1000).toISOString() };
+};
+export async function listarCodigos() {
+  const r = await stripe("GET", "promotion_codes", { limit: 100, expand: ["data.promotion.coupon"] }, undefined, V_CODIGOS);
+  return (r.data || []).map(aCodigo);
+}
+export async function existeCodigo(codigo: string) {
+  return (await stripe("GET", "promotion_codes", { code: codigo, active: "true", limit: 1 }, undefined, V_CODIGOS)).data?.length > 0;
+}
+// producto: solo vale para ese plan (sin él, para todos). meses 0 = para siempre
+export async function crearCodigo(x: { codigo: string; pct: number | null; euros: number | null; meses: number; plan: string | null; producto: string | null; max: number | null; caduca: number | null; nuevos: boolean }) {
+  const c = await stripe("POST", "coupons", {
+    ...(x.pct ? { percent_off: x.pct } : { amount_off: Math.round(Number(x.euros) * 100), currency: "eur" }),
+    ...(x.meses ? { duration: "repeating", duration_in_months: x.meses } : { duration: "forever" }),
+    ...(x.producto ? { applies_to: { products: [x.producto] } } : {}),
+    name: `Código ${x.codigo}`, metadata: { tixfast: "codigo", tixfast_plan: x.plan },
+  }, undefined, V_CODIGOS);
+  try {
+    return aCodigo(await stripe("POST", "promotion_codes", { promotion: { type: "coupon", coupon: c.id }, code: x.codigo, max_redemptions: x.max, expires_at: x.caduca,
+      ...(x.nuevos ? { restrictions: { first_time_transaction: "true" } } : {}), expand: ["promotion.coupon"] }, undefined, V_CODIGOS));
+  } catch (e) { try { await stripe("DELETE", `coupons/${c.id}`); } catch { /* queda sin usar */ } throw e; }
+}
+export async function activarCodigo(id: string, activo: boolean) {
+  return aCodigo(await stripe("POST", `promotion_codes/${id}`, { active: activo ? "true" : "false", expand: ["promotion.coupon"] }, undefined, V_CODIGOS));
 }
 // Aplica un descuento a una suscripción y anula la cancelación si la había pedido
 export async function aplicarDescuento(sub: string, pct: number, meses: number) {

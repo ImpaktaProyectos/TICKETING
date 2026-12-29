@@ -7,13 +7,15 @@
 //   campana        { segmento, asunto, texto, boton, prueba } → correo a un grupo (o solo a ti, de prueba)
 //   plan_stripe    { plan }                       → crea o actualiza en Stripe el producto y el precio del plan
 //   estado_stripe                                 → ¿hay Stripe conectado? ¿en pruebas o real?
+//   codigos                                       → códigos de descuento de las suscripciones (viven en Stripe)
+//   codigo_crear  { codigo, pct | euros, meses, plan, max, caduca, nuevos } · codigo_estado { id, activo }
 //   comisiones { desde }                          → comisión pactada, datos fiscales de TIXFAST, informe (comisión frente a Stripe) y facturas
 //   comisiones_guardar { ajustes }                → guarda la comisión general, el mínimo, la calculadora de Stripe y los datos fiscales
 //   comision_cuenta { cuenta, pct, min }          → pacto distinto con un organizador (vacío = el general)
 // Solo para administradores de TIXFAST (tabla ticket_superadmins). Todo queda en ticket_admin_registro.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { plantilla, enviar, sitio, bajaUrl } from "../_shared/correos.ts";
-import { aplicarDescuento, stripe as stripeApi, sincronizarPlan } from "../_shared/stripe.ts";
+import { aplicarDescuento, stripe as stripeApi, sincronizarPlan, listarCodigos, existeCodigo, crearCodigo, activarCodigo } from "../_shared/stripe.ts";
 
 const SK = Deno.env.get("STRIPE_SECRET_KEY") ?? "";
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -50,6 +52,34 @@ Deno.serve(async (req) => {
       const r = await sincronizarPlan(admin, plan);
       await admin.from("ticket_admin_registro").insert({ admin_id: u.user.id, accion: "plan_stripe", detalle: { plan, ...r } });
       return json({ ok: true, ...r });
+    }
+    // Códigos de descuento
+    if (b.accion === "codigos" || b.accion === "codigo_crear" || b.accion === "codigo_estado") {
+      if (!SK) return json({ ok: false, motivo: "sin_pasarela" });
+      if (b.accion === "codigos") return json({ ok: true, codigos: await listarCodigos() });
+      const apuntar = (accion: string, detalle: Record<string, unknown>) => admin.from("ticket_admin_registro").insert({ admin_id: u.user.id, accion, detalle });
+      if (b.accion === "codigo_estado") {
+        if (!/^promo_[A-Za-z0-9]{6,60}$/.test(String(b.id || ""))) return json({ ok: false, motivo: "valores" });
+        const c = await activarCodigo(b.id, !!b.activo);
+        await apuntar(b.activo ? "codigo_activar" : "codigo_desactivar", { codigo: c.codigo });
+        return json({ ok: true, codigo: c });
+      }
+      const codigo = String(b.codigo || "").toUpperCase(), meses = Number(b.meses);
+      const pct = b.pct == null ? null : Number(b.pct), euros = b.euros == null ? null : Number(b.euros), max = b.max == null ? null : Number(b.max);
+      const caduca = b.caduca ? Math.floor(new Date(b.caduca).getTime() / 1000) : null;
+      if (!/^[A-Z0-9]{3,20}$/.test(codigo) || ![0, 1, 3, 6, 12].includes(meses) || (pct == null) === (euros == null)
+        || (pct != null && !(pct >= 1 && pct <= 100)) || (euros != null && !(euros > 0 && euros <= 10000))
+        || (max != null && !(Number.isInteger(max) && max >= 1 && max <= 100000)) || (caduca != null && !(caduca > Date.now() / 1000))) return json({ ok: false, motivo: "valores" });
+      if (await existeCodigo(codigo)) return json({ ok: false, motivo: "codigo_existe" });
+      let producto: string | null = null;
+      if (b.plan) {
+        const { data: p } = await admin.from("ticket_planes").select("id, sistema, stripe_product_id").eq("id", String(b.plan)).maybeSingle();
+        if (!p || p.sistema) return json({ ok: false, motivo: "plan" });
+        producto = p.stripe_product_id || (await sincronizarPlan(admin, p.id)).producto;
+      }
+      const c = await crearCodigo({ codigo, pct: pct == null ? null : Math.round(pct * 100) / 100, euros, meses, plan: b.plan || null, producto, max, caduca, nuevos: !!b.nuevos });
+      await apuntar("codigo_crear", { codigo, pct, euros, meses, plan: b.plan || null, max, caduca: b.caduca || null });
+      return json({ ok: true, codigo: c });
     }
     // Campaña: no va a una cuenta concreta
     if (b.accion === "campana") {

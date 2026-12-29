@@ -48,6 +48,8 @@ export const VIDRIO_CSS = `
 :root{${vars(VIDRIO_OSCURO)};--accent:#ff5a3c;--green:#22d3a6;--amber:#ffb400;--red:#ff4d4d;--sale:cubic-bezier(.23,1,.32,1);--cajon:cubic-bezier(.32,.72,0,1);color-scheme:dark}
 /* Dentro de una ventana las superficies son más densas: siempre se lee, haya lo que haya detrás */
 .tx-capa{--surface:var(--hoja)}
+/* …menos en una pantalla completa con su propio fondo (Panel TIXFAST) */
+.tx-capa .tx-pantalla{--surface:${VIDRIO_OSCURO["--surface"]}}
 option,optgroup{background:var(--solido);color:var(--text)}
 
 /* Tarjetas: brillo en el borde de arriba y sombra suave, también en las que cada pantalla dibuja a mano */
@@ -111,7 +113,7 @@ button.aj-fila:focus-visible{outline:2px solid var(--accent);outline-offset:-2px
 
 /* Si el equipo pide menos transparencia, todo pasa a colores lisos */
 @media (prefers-reduced-transparency:reduce){
-  :root,.crm-raiz{--surface:var(--solido)!important;--hoja:var(--solido)!important;--barra:var(--solido)!important;--fondo:var(--bg)!important}
+  :root,.crm-raiz,.tx-capa .tx-pantalla{--surface:var(--solido)!important;--hoja:var(--solido)!important;--barra:var(--solido)!important;--fondo:var(--bg)!important}
   *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 }
 @media (prefers-reduced-motion:reduce){button:not(:disabled):active,.tile:not(:disabled):active{transform:none}}
