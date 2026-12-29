@@ -4,6 +4,8 @@
    Si la red no contesta en 3 s (wifi «conectado» sin internet), se abre la copia para poder vender.
    Nunca intercepta Supabase (login, datos, tiempo real). */
 const CACHE = "ticketera-v6";
+// Cada archivo tiene una sola versión: si el servidor manda «Vary: Origin», la copia guardada debe valer igual
+const IGUAL = { ignoreVary: true };
 
 // Al instalar se guarda YA todo lo necesario para abrir sin internet (no hace falta una segunda visita)
 self.addEventListener("install", (e) => {
@@ -33,7 +35,15 @@ self.addEventListener("activate", (e) => {
 });
 
 // Permite forzar la actualización desde la app
-self.addEventListener("message", (e) => { if (e.data === "SKIP_WAITING") self.skipWaiting(); });
+self.addEventListener("message", (e) => {
+  if (e.data === "SKIP_WAITING") self.skipWaiting();
+  // Pantalla del puesto: guarda las partes que cargó antes de que existiera esta copia (si no, no abriría sin internet)
+  if (e.data?.tipo === "guardar") e.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    const urls = [...new Set(e.data.urls || [])].filter(u => { try { return esFijo(new URL(u)); } catch { return false; } });
+    await Promise.all(urls.map(async u => { if (!await cache.match(u, IGUAL)) await cache.add(u).catch(() => {}); }));
+  })());
+});
 
 // Archivos de la app con huella en el nombre (/assets/app-AbC123.js): nunca cambian, cada versión
 // tiene nombres nuevos. Se sirven desde la copia del equipo (al momento, también con wifi sin internet).
@@ -52,13 +62,13 @@ self.addEventListener("fetch", (e) => {
     const guardar = (net) => {
       if (net && net.status === 200) {
         const sameOrigin = url.origin === self.location.origin;
-        if (sameOrigin) cache.put(req, net.clone()).catch(() => {});
+        if (sameOrigin && url.pathname !== "/p/activar") cache.put(req, net.clone()).catch(() => {});
       }
       return net;
     };
     // 1) Archivos fijos: copia del equipo primero; si no está, de internet (y se guarda)
     if (esFijo(url)) {
-      const hit = await cache.match(req);
+      const hit = await cache.match(req, IGUAL);
       if (hit) return hit;
       return guardar(await fetch(req));
     }
@@ -67,9 +77,9 @@ self.addEventListener("fetch", (e) => {
     //    la respuesta de la red, si llega, se guarda para la próxima vez.
     const red = fetch(req).then(guardar);
     const copia = async () => {
-      const hit = await cache.match(req);
+      const hit = await cache.match(req, IGUAL);
       if (hit) return hit;
-      if (esPagina(req)) { const home = await cache.match("/"); if (home) return home; }
+      if (esPagina(req)) { const home = await cache.match("/", IGUAL); if (home) return home; }
       return null;
     };
     try {

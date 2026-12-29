@@ -9,6 +9,8 @@
 //   [18]     unidades (siempre 1: un ticket = un producto)
 //   [19..24] primeros 6 bytes del id del producto (para mostrarlo aunque la venta aún no haya subido)
 //   [25..32] firma (8 primeros bytes del HMAC-SHA256 de los bytes 0..24)
+//   [33..35] SOLO en eventos Multipuesto: segunda firma corta, para que el móvil de un puesto pueda
+//            comprobar el ticket sin internet (ver claveSinConexion). El servidor no la usa.
 // Texto del QR: "TX" + base32 (A-Z 2-7) → cabe en un QR pequeño en modo alfanumérico.
 
 export const QR_PREFIJO = "TX";
@@ -85,18 +87,34 @@ export function unbase32(txt) {
 }
 export const prodCorto = (productoId) => uuidHex(productoId).slice(0, 12).padEnd(12, "0");
 
+/* ---------- firma para comprobar sin internet en los puestos ----------
+   La clave del evento NUNCA sale de la organización: con ella un puesto podría fabricar tickets y cobrarlos.
+   A los puestos se les da otra clave, derivada de la primera (de una no se puede sacar la otra). Con ella su
+   móvil reconoce los tickets sin internet; al subir la entrega, el servidor comprueba siempre la firma
+   principal, así que un ticket fabricado con la clave del puesto no se paga nunca.
+   Es la misma cuenta que hace public.puesto_sin_conexion en la base de datos. */
+const LARGO = 33, LARGO_PUESTOS = 36;
+export const claveSinConexion = (clave) => bytesToHex(hmacSha256(hexToBytes(clave), new TextEncoder().encode("tixfast-puestos-v1")));
+// true = firma correcta · false = manipulado · null = el ticket no lleva esta firma (no se puede saber sin internet)
+export function comprobarSinConexion(tk, claveSC) {
+  if (!tk?.extra || !claveSC) return null;
+  return igual(hmacSha256(hexToBytes(claveSC), tk.bytes.subarray(0, 25)).subarray(0, 3), tk.extra);
+}
+
 /* ---------- crear y leer el código ---------- */
 // clave: hex de 64 caracteres (la del evento). Devuelve el texto que va dentro del QR.
-export function crearToken({ clave, ventaUuid, idx = 0, productoId, prueba = false }) {
+// puestos: añade la segunda firma (evento Multipuesto). El QR no crece: sigue siendo de 29×29.
+export function crearToken({ clave, ventaUuid, idx = 0, productoId, prueba = false, puestos = false }) {
   const key = hexToBytes(clave);
   if (key.length < 16) return null;
-  const b = new Uint8Array(33);
+  const b = new Uint8Array(puestos ? LARGO_PUESTOS : LARGO);
   b[0] = prueba ? VER_PRUEBA : VER_REAL;
   b.set(hexToBytes(uuidHex(ventaUuid)).subarray(0, 16), 1);
   b[17] = Math.max(0, Math.min(255, idx | 0));
   b[18] = 1;
   b.set(hexToBytes(prodCorto(productoId)), 19);
   b.set(hmacSha256(key, b.subarray(0, 25)).subarray(0, 8), 25);
+  if (puestos) b.set(hmacSha256(hexToBytes(claveSinConexion(clave)), b.subarray(0, 25)).subarray(0, 3), 33);
   return QR_PREFIJO + base32(b);
 }
 
@@ -104,11 +122,12 @@ export function crearToken({ clave, ventaUuid, idx = 0, productoId, prueba = fal
 export function leerToken(texto) {
   const t = String(texto || "").trim().toUpperCase();
   if (!t.startsWith(QR_PREFIJO)) return null;
-  const b = unbase32(t.slice(QR_PREFIJO.length));
-  if (!b || b.length !== 33) return null;
+  const todo = unbase32(t.slice(QR_PREFIJO.length));
+  if (!todo || (todo.length !== LARGO && todo.length !== LARGO_PUESTOS)) return null;
+  const b = todo.subarray(0, LARGO);   // lo que conoce el servidor
   const h = bytesToHex(b);
   return {
-    texto: t, bytes: b, hex: h,
+    texto: t, bytes: b, hex: h, extra: todo.length > LARGO ? todo.subarray(LARGO) : null,
     ver: b[0], prueba: b[0] === VER_PRUEBA || b[0] === VER_WEB_PRUEBA, web: b[0] === VER_WEB || b[0] === VER_WEB_PRUEBA,
     ventaUuid: hexToUuid(h.slice(2, 34)), idx: b[17], unidades: b[18] || 1, prod: h.slice(38, 50),
     clave: `${hexToUuid(h.slice(2, 34))}:${b[17]}`,   // identifica el ticket (lo que solo se canjea una vez)

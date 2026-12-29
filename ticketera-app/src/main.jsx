@@ -55,6 +55,19 @@ ReactDOM.createRoot(document.getElementById("root")).render(
 // Errores sueltos de red/promesas: se registran, nunca tumban la app
 window.addEventListener("unhandledrejection", (e) => { console.warn("Promesa no controlada:", e.reason); e.preventDefault(); });
 
+// El móvil de un puesto (/p/…) también tiene que abrirse sin internet: se instala lo mismo que en la app y se
+// guardan las partes de esta pantalla que ya se han descargado (la página, la cámara y el lector de QR).
+if (/^\/p\//.test(window.location.pathname) && "serviceWorker" in navigator) {
+  window.addEventListener("load", async () => {
+    try {
+      await navigator.serviceWorker.register("/sw.js");
+      const reg = await navigator.serviceWorker.ready;
+      const guardarPartes = () => reg.active?.postMessage({ tipo: "guardar", urls: performance.getEntriesByType("resource").map(r => r.name) });
+      [0, 5000, 20000].forEach(ms => setTimeout(guardarPartes, ms));
+    } catch {}
+  });
+}
+
 // PWA: la app abre sin wifi, pero SIEMPRE se actualiza si hay versión nueva
 if (!PUBLICA && "serviceWorker" in navigator) {   // la página pública no instala la app
   window.addEventListener("load", async () => {

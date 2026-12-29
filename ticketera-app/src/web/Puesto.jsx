@@ -10,8 +10,9 @@
 //   · ver lo que ha entregado y lo que factura (ya con la comisión de la organización quitada).
 // MODO MOSTRADOR: el móvil mira a la cola (cámara delantera) y solo dice CORRECTO / NO VÁLIDO.
 // No enseña facturación, historial ni pedidos; para salir hace falta el PIN del puesto.
-// Cada canje lo decide SIEMPRE el servidor. Sin internet no se da nada por bueno: el ticket queda
-// «pendiente de comprobar», se comprueba solo al volver la red y hasta entonces NO se entrega.
+// Con internet, cada canje lo decide el servidor. SIN internet (o si tarda) lo decide el móvil con lo que tiene
+// descargado (../multipuesto/sinConexion.js): reconoce el ticket, lo entrega, lo guarda y lo sube solo al volver
+// la red. Solo queda «pendiente de comprobar» lo que no se puede reconocer (por ejemplo, un ticket sin la segunda firma).
 // Un ticket de un producto que este puesto no sirve sale «NO VÁLIDO AQUÍ» y sigue valiendo en su sitio.
 // Rápido en cola: la cámara no se apaga, varios tickets seguidos se suman en un «pedido» y
 // funciona con pistola lectora USB/Bluetooth.
@@ -21,6 +22,7 @@ import { leerToken } from "../qr/token";
 import { useSonido, useCamaraQR, useLectorTeclado } from "../qr/lector";
 import { Capa, FUENTE_APP } from "../Capa";
 import { confirmar } from "../confirmar";
+import { decidirSinConexion, unirDatos, sumarPorSubir, repartirSubida, claveUsado, guardarHuellaPin, probarPin } from "../multipuesto/sinConexion";
 import { Icono } from "../iconos";
 import { VIDRIO_CSS, vidrio } from "../vidrio";
 
@@ -33,17 +35,18 @@ const nuevoId = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-
 const dispositivo = () => { const u = navigator.userAgent || ""; return /iPad/.test(u) ? "iPad" : /iPhone/.test(u) ? "iPhone" : /Android/.test(u) ? (/Mobile/.test(u) ? "Android" : "Tablet Android") : "Navegador"; };
 const conTiempo = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error("timeout"), { red: true })), ms))]);
 const leer = (k, def) => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v ?? def; } catch { return def; } };
-const guardar = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const guardar = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };   // false = no cabe
 
 // Lo que ve el puesto en cada caso (corto y claro)
 function explicar(r) {
   switch (r.motivo) {
     case "no_aqui": return { t: "Ticket no válido aquí", d: `Es de ${limpio(r.nombre) || "otro producto"} y aquí no se sirve. El ticket sigue valiendo${r.aceptan?.length ? `: que lo canjee en ${r.aceptan.join(", ")}` : " en su puesto"}.` };
-    case "ya_canjeado": return { t: "Ya canjeado", d: `Se entregó a las ${hora(r.canjeado_en)}${r.barra ? ` en ${r.barra}` : ""}. Es una copia: no entregues.` };
+    case "ya_canjeado": return { t: "Ya canjeado", d: `${r.canjeado_en ? `Se entregó a las ${hora(r.canjeado_en)}${r.barra ? ` en ${r.barra}` : ""}. ` : ""}Es una copia: no entregues.` };
     case "anulado": return { t: "Ticket anulado", d: "Esa venta se anuló en caja. No entregues." };
     case "caducado": return { t: "Evento terminado", d: "Los tickets de este evento ya no valen." };
     case "prueba": return { t: "Ticket de prueba", d: "Se imprimió en modo prueba. No vale." };
     case "falso": return { t: "Ticket no válido", d: "No es un ticket de este evento o está manipulado. No entregues." };
+    case "memoria": return { t: "No se puede guardar", d: "Este móvil no tiene espacio. Usa otro móvil del puesto o espera a tener internet. No entregues." };
     case "error": return { t: "No se ha podido comprobar", d: "Vuelve a escanearlo. Si sigue fallando, avisa a la organización." };
     default: return { t: "No es un ticket", d: "Ese código no es un ticket de TIXFAST. Prueba otra vez." };
   }
@@ -57,6 +60,41 @@ function explicarCliente(r) {
 
 // Este móvil recuerda su vínculo con el puesto (un puesto por móvil). Lo pendiente y el historial van con él.
 const K_SES = "tixfast_puesto_ses", K_PEND = "tixfast_puesto_pend", K_HIST = "tixfast_puesto_hist", K_MOST = "tixfast_puesto_mostrador";
+// Para trabajar sin internet: lo descargado, los tickets ya usados, las copias detectadas al subir, la huella del PIN y el último panel
+const K_DATOS = "tixfast_puesto_datos", K_USADOS = "tixfast_puesto_usados", K_COPIAS = "tixfast_puesto_copias", K_PIN = "tixfast_puesto_pin", K_PANEL = "tixfast_puesto_panel";
+const SUBIDO = "tixfast-puesto-subido";
+const NO_VINCULADO = "Este móvil ya no está vinculado al puesto. Pide a la organización un código de activación.";
+const entregasPorSubir = () => leer(K_PEND, []).filter(x => x.entregado).length;
+// Al cambiar de puesto se borra lo suyo, menos las entregas sin subir: esas se conservan hasta que suban
+const limpiarPuesto = () => { guardar(K_PEND, leer(K_PEND, []).filter(x => x.entregado)); [K_HIST, K_MOST, K_DATOS, K_USADOS, K_COPIAS, K_PIN, K_PANEL].forEach(k => guardar(k, null)); };
+
+// Sube las entregas hechas sin internet, en cualquier pantalla del móvil (también si está pidiendo el PIN)
+let subiendoEntregas = false;
+async function subirEntregas() {
+  if (subiendoEntregas || !navigator.onLine) return;
+  subiendoEntregas = true;
+  try {
+    for (const ses of [...new Set(leer(K_PEND, []).filter(x => x.entregado).map(x => x.ses))]) {
+      for (;;) {
+        const lote = leer(K_PEND, []).filter(x => x.entregado && x.ses === ses).slice(0, 50);
+        if (!lote.length) break;
+        const { data, error } = await conTiempo(supabase.rpc("puesto_subir", { p_sesion: ses, p_lista: lote.map(x => ({ id: x.id, hex: x.hex, t: x.t })) }), 15000);
+        if (error) return;                                  // se queda todo en el móvil y se vuelve a intentar
+        if (!data?.ok) {   // vínculo anterior caducado: si el móvil se ha vuelto a activar en el MISMO puesto, sube con el nuevo
+          const ahora = leer(K_SES, null)?.sesion, id = leer(K_DATOS, null)?.id;
+          if (data?.motivo === "sesion" && ahora && ahora !== ses && id) guardar(K_PEND, leer(K_PEND, []).map(x => x.entregado && x.ses === ses && x.de === id ? { ...x, ses: ahora } : x));
+          break;
+        }
+        const { quedan, rechazadas } = repartirSubida(lote, data.resultados);
+        const fuera = new Set(lote.filter(x => !quedan.includes(x)).map(x => x.id));
+        if (rechazadas.length) guardar(K_COPIAS, [...rechazadas, ...leer(K_COPIAS, [])].slice(0, 200));
+        guardar(K_PEND, leer(K_PEND, []).filter(x => !fuera.has(x.id)));
+        window.dispatchEvent(new Event(SUBIDO));
+        if (quedan.length) break;
+      }
+    }
+  } catch {} finally { subiendoEntregas = false; }
+}
 const sesionGuardada = () => { const x = leer(K_SES, null); return x?.sesion && new Date(x.caduca_en) > new Date() ? x : null; };
 
 export default function PaginaPuesto({ token }) {
@@ -67,13 +105,21 @@ function Puesto({ token }) {
   const [ses, setSes] = useState(() => activar ? null : sesionGuardada());
   const [fase, setFase] = useState(activar ? "activando" : sesionGuardada() ? "cargando" : "sin");   // activando · cargando · crear_pin · pin · dentro · sin
   const [aviso, setAviso] = useState(null);
+  const [porSubir, setPorSubir] = useState(entregasPorSubir);
+  useEffect(() => {
+    subirEntregas();
+    const t = setInterval(subirEntregas, 6000), ver = () => setPorSubir(entregasPorSubir());
+    window.addEventListener("online", subirEntregas); window.addEventListener(SUBIDO, ver);
+    try { navigator.storage?.persist?.().catch(() => {}); } catch {}   // que el navegador no borre lo guardado
+    return () => { clearInterval(t); window.removeEventListener("online", subirEntregas); window.removeEventListener(SUBIDO, ver); };
+  }, []);
   const vincular = (r) => {   // móvil recién activado
     const x = { sesion: r.sesion, caduca_en: r.caduca_en, desbloqueado_hasta: r.desbloqueado_hasta, puesto: r.puesto, color: r.color, evento: r.evento };
-    guardar(K_PEND, null); guardar(K_HIST, null); guardar(K_MOST, null);   // nada de un puesto anterior
+    limpiarPuesto();   // nada de un puesto anterior
     guardar(K_SES, x); setSes(x); setAviso(null);
     setFase(r.necesita_pin ? "crear_pin" : "dentro");
   };
-  const salir = (msg) => { guardar(K_SES, null); guardar(K_PEND, null); guardar(K_MOST, null); setSes(null); setFase("sin"); setAviso(msg || null); };
+  const salir = (msg) => { guardar(K_SES, null); limpiarPuesto(); setPorSubir(entregasPorSubir()); setSes(null); setFase("sin"); setAviso(msg || null); };
   const desbloqueado = (hasta) => { const x = { ...leer(K_SES, {}), desbloqueado_hasta: hasta }; guardar(K_SES, x); setSes(x); setFase("dentro"); };
   // Activar con el código de la organización
   useEffect(() => {
@@ -94,13 +140,13 @@ function Puesto({ token }) {
     if (fase !== "cargando" || !ses) return;
     (async () => {
       try {
-        const { data, error } = await conTiempo(supabase.rpc("puesto_estado", { p_sesion: ses.sesion }), 8000);
+        const { data, error } = await conTiempo(supabase.rpc("puesto_estado", { p_sesion: ses.sesion }), 5000);
         if (error) throw error;
-        if (!data?.ok) return salir("Este móvil ya no está vinculado al puesto. Pide a la organización un código de activación.");
+        if (!data?.ok) return salir(NO_VINCULADO);
         const x = { ...ses, puesto: data.puesto, color: data.color, evento: data.evento, desbloqueado_hasta: data.desbloqueado_hasta };
         guardar(K_SES, x); setSes(x);
         setFase(data.necesita_pin ? "crear_pin" : data.desbloqueado ? "dentro" : "pin");
-      } catch {   // sin conexión: se abre si seguía desbloqueado (el servidor decide igualmente cada canje)
+      } catch {   // sin conexión: se abre si seguía desbloqueado
         setFase(ses.desbloqueado_hasta && new Date(ses.desbloqueado_hasta) > new Date() ? "dentro" : "pin");
       }
     })();
@@ -111,20 +157,35 @@ function Puesto({ token }) {
   if (fase === "pin" && ses) return <Pantalla><Cabecera info={ses} /><PinPad titulo="Escribe el PIN del puesto" sub="Por seguridad, cada 12 horas" onPin={(pin) => desbloquearConPin(ses.sesion, pin, desbloqueado, salir)} /></Pantalla>;
   if (fase === "activando" || fase === "cargando") return <Pantalla><div style={{ fontWeight: 680, fontSize: 18 }}>{fase === "activando" ? "Activando este móvil…" : "Abriendo…"}</div></Pantalla>;
   return <Pantalla><Medalla n="movil" /><div style={{ fontWeight: 740, fontSize: 20, marginTop: 8 }}>{aviso ? "No se ha podido entrar" : "Este móvil no está activado"}</div>
-    <div style={{ color: "var(--muted)", marginTop: 8, maxWidth: 330, lineHeight: 1.45 }}>{aviso || "Escanea el QR de activación que te enseña la organización, o abre el enlace de activación que te han enviado."}</div></Pantalla>;
+    <div style={{ color: "var(--muted)", marginTop: 8, maxWidth: 330, lineHeight: 1.45 }}>{aviso || "Escanea el QR de activación que te enseña la organización, o abre el enlace de activación que te han enviado."}</div>
+    {porSubir > 0 && <div role="status" style={{ ...V.avisoCaja, marginTop: 18, maxWidth: 330 }}>{porSubir === 1 ? "Queda 1 entrega" : `Quedan ${porSubir} entregas`} por subir. Deja esta pantalla abierta con internet. Si no suben, pide a la organización que vuelva a activar este mismo puesto en este móvil.</div>}</Pantalla>;
 }
 
+// Sin internet se comprueba con la huella que guardó el móvil la última vez que se escribió bien. Devuelve
+async function pinSinConexion(pin, alOk) {
+  const { r, quedan, hasta, guardado } = await probarPin(leer(K_PIN, null), pin);
+  if (r === "sin_datos") return "Sin conexión: en este móvil todavía no se ha escrito el PIN, y la primera vez hace falta internet.";
+  guardar(K_PIN, guardado);
+  if (r === "bloqueado") return `Demasiados intentos. Espera hasta las ${hora(hasta)}.`;
+  if (r === "pin") return `PIN incorrecto. ${quedan === 1 ? "Queda 1 intento" : `Quedan ${quedan} intentos`}.`;
+  const tope = leer(K_SES, {}).caduca_en, en12 = Date.now() + 12 * 3600000;
+  alOk(new Date(Math.min(en12, tope ? new Date(tope).getTime() : en12)).toISOString());
+  return null;
+}
 // PIN del puesto → desbloquea 12 h. Devuelve el mensaje de error (o null si ha ido bien)
 async function desbloquearConPin(sesion, pin, alOk, salir) {
   try {
     const { data, error } = await conTiempo(supabase.rpc("puesto_desbloquear", { p_sesion: sesion, p_pin: pin }), 10000);
     if (error) throw error;
-    if (data?.ok) { alOk(data.desbloqueado_hasta); return null; }
-    if (data?.motivo === "sesion") { salir("Este móvil ya no está vinculado al puesto. Pide a la organización un código de activación."); return null; }
+    if (data?.ok) { guardarHuellaPin(pin).then(h => guardar(K_PIN, h)).catch(() => {}); alOk(data.desbloqueado_hasta); return null; }
+    if (data?.motivo === "sesion") { salir(NO_VINCULADO); return null; }
     return data?.motivo === "pin" ? `PIN incorrecto. Te quedan ${data.quedan} ${data.quedan === 1 ? "intento" : "intentos"}.`
       : data?.motivo === "bloqueado" ? `Demasiados intentos. Espera 15 minutos${data.hasta ? ` (hasta las ${hora(data.hasta)})` : ""} o pide ayuda a la organización.`
       : "No se ha podido comprobar el PIN.";
-  } catch { return navigator.onLine ? "No se ha podido comprobar. Inténtalo otra vez." : "Sin conexión: el PIN se comprueba con internet."; }
+  } catch (e) {
+    if (e?.code) return "No se ha podido comprobar. Inténtalo otra vez.";
+    return pinSinConexion(pin, alOk).catch(() => "No se ha podido comprobar. Inténtalo otra vez.");
+  }
 }
 
 /* ---------- Crear el PIN del puesto (la primera vez) ---------- */
@@ -141,6 +202,7 @@ function CrearPin({ info, onHecho, onSalir }) {
           try {
             const { data, error } = await conTiempo(supabase.rpc("puesto_crear_pin", { p_sesion: info.sesion, p_pin: p }), 10000);
             if (error) throw error;
+            if (data?.ok) guardarHuellaPin(p).then(h => guardar(K_PIN, h)).catch(() => {});
             if (data?.ok || data?.motivo === "ya_tiene") { onHecho(); return null; }
             if (data?.motivo === "sesion") { onSalir("Este móvil ya no está vinculado al puesto."); return null; }
             setPrimero(null); return data?.motivo === "pin_debil" ? "Ese PIN es muy fácil. Elige otro." : "No se ha podido guardar el PIN. Empieza otra vez.";
@@ -195,12 +257,32 @@ function Escaner({ sesion, info, onSalir, onBloqueada }) {
   const procesarRef = useRef(null);
   const cam = useCamaraQR((t) => procesarRef.current?.(t), { alArrancar: () => snd.activar(), mantenerEncendida: true, claveCamara: "tixfast_puesto_camara" });
   useLectorTeclado((t) => procesarRef.current?.(t));   // pistola lectora USB/Bluetooth
-  const [panel, setPanel] = useState(null);         // lo que dice el servidor de este puesto
+  const [panelSrv, setPanel] = useState(() => leer(K_PANEL, null));   // lo último que dijo el servidor de este puesto
   const [res, setRes] = useState(null);
   const [comprobando, setComprobando] = useState(false);
   const [online, setOnline] = useState(navigator.onLine);
   const [pend, setPend] = useState(() => leer(kPend, []));
   const [hist, setHist] = useState(() => leer(kHist, []));
+  const [datos, setDatos] = useState(() => leer(K_DATOS, null));   // lo descargado para trabajar sin internet
+  const [copias, setCopias] = useState(() => leer(K_COPIAS, []));
+  const datosRef = useRef(datos), usados = useRef(null), sinRed = useRef(0);
+  if (!usados.current) usados.current = new Map(leer(K_USADOS, []));
+  const usarTicket = (tk, t = Date.now()) => { usados.current.set(claveUsado(tk), t); return guardar(K_USADOS, [...usados.current]); };
+  const descargar = async () => {
+    if (!navigator.onLine) return;
+    try {
+      const previo = datosRef.current;
+      const { data, error } = await conTiempo(supabase.rpc("puesto_sin_conexion", { p_sesion: sesion, p_desde: previo?.ahora || null }), 15000);
+      if (error || !data?.ok) return;
+      if (previo && previo.id !== data.id) usados.current.clear();
+      let nuevos = 0;
+      (data.usados || []).forEach(k => { if (!usados.current.has(k)) { usados.current.set(k, 0); nuevos++; } });
+      const cabe = !nuevos || guardar(K_USADOS, [...usados.current]);
+      const d = unirDatos(previo, data);
+      if (!cabe) d.ahora = previo?.ahora || null;   // no se ha podido guardar la lista: la próxima vez se vuelve a pedir
+      guardar(K_DATOS, d); datosRef.current = d; setDatos(d);
+    } catch {}
+  };
   const [verVentas, setVerVentas] = useState(false);
   // Modo mostrador: de cara al público. Solo «correcto / no válido»; para salir, el PIN del puesto
   const [mostrador, setMostrador] = useState(() => !!leer(K_MOST, false));
@@ -230,9 +312,9 @@ function Escaner({ sesion, info, onSalir, onBloqueada }) {
     try {
       const { data, error } = await conTiempo(supabase.rpc("puesto_panel", { p_sesion: sesion, p_limite: 500 }), 10000);
       if (error) return;
-      if (data && !data.ok && data.motivo === "sesion") return onSalir("Este móvil ya no está vinculado al puesto. Pide a la organización un código de activación.");
+      if (data && !data.ok && data.motivo === "sesion") return onSalir(NO_VINCULADO);
       if (data && !data.ok && data.motivo === "bloqueada") return onBloqueada();   // pasaron las 12 h: pide el PIN
-      if (data?.ok) setPanel(data);
+      if (data?.ok) { sinRed.current = 0; setOnline(true); setPanel(data); guardar(K_PANEL, { ...data, historial: (data.historial || []).slice(0, 60) }); }
     } catch {}
   };
   // Tras un canje, el panel (resumen y facturación) se actualiza como mucho una vez cada 8 s:
@@ -246,11 +328,14 @@ function Escaner({ sesion, info, onSalir, onBloqueada }) {
   };
   useEffect(() => () => clearTimeout(panelTimer.current), []);
   useEffect(() => {
-    cargarPanel();
-    const on = () => setOnline(true), off = () => setOnline(false);
+    cargarPanel(); descargar();
+    const on = () => { sinRed.current = 0; setOnline(true); descargar(); }, off = () => setOnline(false);
+    const subido = () => { setPend(leer(kPend, [])); setCopias(leer(K_COPIAS, [])); cargarPanel(); };
+    window.addEventListener(SUBIDO, subido);
+    const td = setInterval(descargar, 45000);
     window.addEventListener("online", on); window.addEventListener("offline", off);
     const t = setInterval(() => { if (document.visibilityState === "visible") cargarPanel(); }, 20000);
-    return () => { clearInterval(t); window.removeEventListener("online", on); window.removeEventListener("offline", off);};
+    return () => { clearInterval(t); clearInterval(td); window.removeEventListener(SUBIDO, subido); window.removeEventListener("online", on); window.removeEventListener("offline", off); };
   }, []);
 
   const apuntar = (r) => { const h = [{ tipo: r.tipo, t: Date.now(), titulo: r.tipo === "ok" ? limpio(r.nombre) || "Entregado" : r.tipo === "pend" ? "Pendiente de comprobar" : explicar(r).t }, ...leer(kHist, [])].slice(0, 60); guardar(kHist, h); setHist(h); };
@@ -260,18 +345,18 @@ function Escaner({ sesion, info, onSalir, onBloqueada }) {
     clearTimeout(timerRes.current);
     timerRes.current = setTimeout(() => setRes(null), r.tipo === "ok" ? 900 : r.tipo === "pend" ? 4000 : 3500);   // verde breve: se sigue con el siguiente
   };
-  const ponerPend = (q) => { guardar(kPend, q); setPend(q); };
+  const ponerPend = (q) => { const ok = guardar(kPend, q); if (ok) setPend(q); return ok; };
 
   // Pregunta al servidor. Devuelve el resultado, o null si no hay conexión (queda pendiente)
-  const preguntar = async (hex, id) => {
+  const preguntar = async (hex, id, ms = 6000) => {
     try {
-      const { data, error } = await conTiempo(supabase.rpc("puesto_canjear", { p_sesion: sesion, p_datos: hex, p_canje_id: id }), 6000);
+      const { data, error } = await conTiempo(supabase.rpc("puesto_canjear", { p_sesion: sesion, p_datos: hex, p_canje_id: id }), ms);
       if (error) { if (!error.code || /fetch|network/i.test(error.message || "")) return null; return { ok: false, motivo: "error" }; }
       return data;
     } catch { return null; }
   };
   const tratar = (r) => {
-    if (r?.motivo === "sesion") { onSalir("Este móvil ya no está vinculado al puesto. Pide a la organización un código de activación."); return null; }
+    if (r?.motivo === "sesion") { onSalir(NO_VINCULADO); return null; }
     if (r?.motivo === "bloqueada") { onBloqueada(); return null; }
     if (r?.ok) { if (!r.repetido) sumarPedido(r.nombre, r.unidades || 1); panelPronto(); return { ...r, tipo: "ok" }; }
     return { ...r, tipo: "mal" };
@@ -285,12 +370,26 @@ function Escaner({ sesion, info, onSalir, onBloqueada }) {
     const visto = recientes.current[clave]; recientes.current[clave] = ahora;
     if (visto && ahora - visto < 2500) return;   // el mismo ticket sigue delante de la cámara
     if (!tk) { mostrar({ tipo: "mal", motivo: "ilegible" }); return; }
-    if (pend.some(p => p.clave === tk.clave)) { mostrar({ tipo: "pend", repetido: true }); return; }
+    if (leer(kPend, []).some(p => !p.entregado && p.clave === tk.clave)) { mostrar({ tipo: "pend", repetido: true }); return; }
     ocupado.current = true;
     const lento = setTimeout(() => setComprobando(true), 250);
     try {
       const id = nuevoId();
-      const r = navigator.onLine ? await preguntar(tk.hex, id) : null;
+      const local = decidirSinConexion({ tk, datos: datosRef.current, usados: usados.current });
+      // Con internet manda el servidor. Si tarda más de 2,5 s y el móvil puede decidir, decide él; y durante
+      // 20 s ya no se espera a una red que no contesta (wifi «conectado» sin internet).
+      const probar = navigator.onLine && (!local || Date.now() > sinRed.current);
+      const r = probar ? await preguntar(tk.hex, id, local ? 2500 : 6000) : null;
+      if (probar) { sinRed.current = r === null ? Date.now() + 20000 : 0; setOnline(r !== null); }
+      if (r === null && local) {
+        if (!local.ok) { mostrar({ ...local, tipo: "mal" }); return; }
+        // Primero se guarda la entrega y solo entonces se da por buena: así no se pierde aunque se cierre el móvil
+        if (ponerPend([...leer(kPend, []), { id, hex: tk.hex, clave: tk.clave, t: Date.now(), entregado: true, ses: sesion, de: datosRef.current.id, nombre: local.nombre, unidades: local.unidades, neto: local.neto, valor: local.valor }])) {
+          usarTicket(tk); sumarPedido(local.nombre, local.unidades); mostrar({ ...local, tipo: "ok" });
+        } else mostrar({ tipo: "mal", motivo: "memoria" });
+        return;
+      }
+      if (r?.ok) usarTicket(tk); else if (r?.motivo === "ya_canjeado") usarTicket(tk, r.canjeado_en ? new Date(r.canjeado_en).getTime() : 0);
       if (r === null || r?.motivo === "bloqueada") {   // sin respuesta (o falta el PIN): NO se entrega; se comprueba solo después
         ponerPend([...leer(kPend, []), { id, hex: tk.hex, clave: tk.clave, t: Date.now() }]);
         if (r?.motivo === "bloqueada") { onBloqueada(); return; }
@@ -306,7 +405,7 @@ function Escaner({ sesion, info, onSalir, onBloqueada }) {
   useEffect(() => {
     const ciclo = async () => {
       if (subiendo.current || !navigator.onLine) return;
-      const q = leer(kPend, []); if (!q.length) return;
+      const q = leer(kPend, []).filter(x => !x.entregado); if (!q.length) return;
       subiendo.current = true;
       try {
         for (const it of q) {
@@ -326,6 +425,9 @@ function Escaner({ sesion, info, onSalir, onBloqueada }) {
     return () => { clearInterval(t); window.removeEventListener("online", ciclo); };
   }, []);
 
+  const porComprobar = pend.filter(p => !p.entregado), porSubir = pend.length - porComprobar.length;
+  const panel = sumarPorSubir(panelSrv, pend);
+  const preparado = !!datos?.clave;
   const totalUds = (panel?.resumen || []).reduce((a, x) => a + (x.unidades || 0), 0);
   const totalNeto = (panel?.resumen || []).reduce((a, x) => a + Number(x.neto || 0), 0);
   const color = panel?.puesto?.color || portada?.color || "var(--accent)";
@@ -339,22 +441,22 @@ function Escaner({ sesion, info, onSalir, onBloqueada }) {
           <div style={{ fontWeight: 740, fontSize: 18, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{panel?.puesto?.nombre || portada?.puesto || "Puesto"}</div>
           <div style={{ fontSize: 12.5, color: "var(--muted)" }}>Acerca tu ticket a la pantalla</div>
         </div>
-        {!online && <span style={{ ...V.pill, background: "rgba(255,77,77,.2)", color: "var(--red)" }}>Sin conexión</span>}
+        {!online && <span style={{ ...V.pill, background: "rgba(255,180,0,.2)", color: "var(--amber)" }}>Sin conexión</span>}
         <button onClick={() => setSalirMostrador(true)} aria-label="Salir del modo mostrador (pide el PIN)" style={{ ...V.btnTop, display: "flex", alignItems: "center", gap: 6, padding: "0 14px", fontSize: 14.5 }}><Icono n="candado" s={16} />Salir</button>
       </header> : <header style={{ ...V.top, borderTop: `4px solid ${color}` }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontWeight: 740, fontSize: 16, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{panel?.puesto?.nombre || portada?.puesto || "Puesto"}</div>
           <div style={{ fontSize: 12, color: "var(--muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{panel?.evento?.nombre || portada?.evento || ""}</div>
         </div>
-        <span style={{ ...V.pill, background: online ? (pend.length ? "rgba(255,180,0,.2)" : "rgba(34,211,166,.16)") : "rgba(255,77,77,.2)", color: online && !pend.length ? "var(--green)" : online ? "var(--amber)" : "var(--red)" }}>
-          <span style={{ width: 8, height: 8, borderRadius: 8, background: online && !pend.length ? "var(--green)" : online ? "var(--amber)" : "var(--red)" }} />
-          {online ? (pend.length ? `${pend.length} por comprobar` : "En línea") : "Sin conexión"}
-        </span>
+        {(() => { const c = online && !pend.length ? "var(--green)" : online || preparado ? "var(--amber)" : "var(--red)";
+          return <span role="status" style={{ ...V.pill, background: `color-mix(in srgb, ${c} 17%, transparent)`, color: c }}><span style={{ width: 8, height: 8, borderRadius: 8, background: c }} />
+            {!online ? `Sin conexión${porSubir ? `, ${porSubir}` : ""}` : porComprobar.length ? `${porComprobar.length} por comprobar` : porSubir ? `Subiendo ${porSubir}` : "En línea"}</span>; })()}
         <button onClick={() => { snd.activar(); snd.alternarMudo(); }} aria-pressed={snd.mudo} aria-label={snd.mudo ? "Activar el sonido" : "Silenciar"} style={{ ...V.btnTop, ...(snd.mudo ? { color: "var(--red)", borderColor: "rgba(255,77,77,.6)" } : {}) }}><span style={{ position: "relative", display: "grid", placeItems: "center" }}><Icono n="altavoz" s={20} />{snd.mudo && <span style={{ position: "absolute", width: 26, height: 2.5, borderRadius: 2, background: "currentColor", transform: "rotate(-45deg)" }} />}</span></button>
       </header>}
       {!mostrador && !snd.mudo && !snd.listo && <button onClick={snd.probar} style={V.avisoSonido}><Icono n="altavoz" s={17} />Toca para activar el sonido</button>}
 
-      {!mostrador && pend.length > 0 && <div role="alert" style={V.bandaPend}>{pend.length === 1 ? "1 ticket pendiente" : `${pend.length} tickets pendientes`} de comprobar: <b>no los entregues todavía</b>. Se comprueban solos al volver internet.</div>}
+      {!mostrador && !online && preparado && cam.empezado && <div role="status" style={V.bandaSin}><b>Sin internet, sigue entregando.</b> Quédate con cada ticket{porSubir ? `. Guardadas en este móvil: ${porSubir}` : ""}.</div>}
+      {!mostrador && porComprobar.length > 0 && <div role="alert" style={V.bandaPend}>{porComprobar.length === 1 ? "1 ticket pendiente" : `${porComprobar.length} tickets pendientes`} de comprobar: <b>{porComprobar.length === 1 ? "no lo entregues" : "no los entregues"} todavía</b>. {porComprobar.length === 1 ? "Se comprueba solo" : "Se comprueban solos"} al volver internet.</div>}
 
       <div style={V.cam}>
         <video ref={cam.video} muted playsInline style={{ ...V.video, transform: cam.camara === "user" ? "scaleX(-1)" : "none" }} />
@@ -363,9 +465,10 @@ function Escaner({ sesion, info, onSalir, onBloqueada }) {
           <div style={{ fontWeight: 680, fontSize: 20, marginBottom: 6 }}>Escanea el QR de cada ticket</div>
           {mostrador ? <div style={{ height: 14 }} /> : <>
             <div style={{ width: "100%", maxWidth: 320, display: "grid", gap: 9, margin: "12px auto 18px", textAlign: "left" }}>
-              {[["var(--green)", "Verde", "entrega el producto"], ["var(--red)", "Rojo", "no entregues"], ["#60a5fa", "Azul", "sin conexión, espera"]].map(([c, t, d]) => <div key={t} style={{ display: "flex", alignItems: "center", gap: 11, fontSize: 15 }}><span aria-hidden="true" style={{ width: 20, height: 20, borderRadius: 7, background: c, flexShrink: 0 }} /><span><b style={{ fontWeight: 680 }}>{t}</b>: {d}</span></div>)}
+              {[["var(--green)", "Verde", "entrega el producto"], ["var(--red)", "Rojo", "no entregues"], ["#60a5fa", "Azul", "espera, falta comprobarlo"]].map(([c, t, d]) => <div key={t} style={{ display: "flex", alignItems: "center", gap: 11, fontSize: 15 }}><span aria-hidden="true" style={{ width: 20, height: 20, borderRadius: 7, background: c, flexShrink: 0 }} /><span><b style={{ fontWeight: 680 }}>{t}</b>: {d}</span></div>)}
             </div>
-            {panel?.acepta?.length ? <div style={{ fontSize: 14.5, color: "var(--muted)", maxWidth: 320, marginBottom: 20, lineHeight: 1.45 }}>Este puesto entrega <b style={{ color: "var(--text)", fontWeight: 640 }}>{panel.acepta.map(cap).join(", ")}</b></div> : null}</>}
+            {panel?.acepta?.length ? <div style={{ fontSize: 14.5, color: "var(--muted)", maxWidth: 320, marginBottom: 20, lineHeight: 1.45 }}>Este puesto entrega <b style={{ color: "var(--text)", fontWeight: 640 }}>{panel.acepta.map(cap).join(", ")}</b></div> : null}
+            <Preparado si={preparado} style={{ marginBottom: 18 }} /></>}
           <button onClick={cam.arrancar} style={{ ...V.btnGrande, width: "100%", maxWidth: 320 }}>Empezar a escanear</button>
           {!mostrador && <button onClick={entrarMostrador} style={{ ...V.btn, width: "100%", maxWidth: 320, marginTop: 10 }}>Modo mostrador</button>}
         </div>}
@@ -391,6 +494,7 @@ function Escaner({ sesion, info, onSalir, onBloqueada }) {
             <div style={{ fontSize: mostrador ? 30 : 20, fontWeight: 740, marginTop: 8 }}>{mostrador ? "Correcto" : "Entrega"}</div>
             <div style={{ fontSize: (n => n <= 7 ? 60 : n <= 10 ? 48 : n <= 14 ? 40 : 32)(limpio(res.nombre).length), fontWeight: 740, lineHeight: 1.05, margin: "8px 0", overflowWrap: "break-word", maxWidth: "100%" }}>{limpio(res.nombre) || "1 unidad"}</div>
             {res.unidades > 1 && <div style={{ fontSize: 30, fontWeight: 740 }}>× {res.unidades}</div>}
+            {!mostrador && res.sinConexion && <div style={{ ...V.etq, marginBottom: 6 }}>Sin internet: quédate con el ticket</div>}
             {!mostrador && pedido?.total > 1 && <div style={V.etq}>Pedido: {pedido.total} en total</div>}
           </>}
           {res.tipo === "pend" && <>
@@ -399,8 +503,8 @@ function Escaner({ sesion, info, onSalir, onBloqueada }) {
               <div style={{ fontSize: 30, fontWeight: 740, lineHeight: 1.1, margin: "8px 0" }}>Un momento</div>
               <div style={{ fontSize: 17, fontWeight: 600, maxWidth: 420, lineHeight: 1.4 }}>Estamos comprobando tu ticket. Espera un momento, por favor.</div>
             </> : <>
-              <div style={{ fontSize: 30, fontWeight: 740, lineHeight: 1.1, margin: "8px 0" }}>Sin conexión.<br />No entregues todavía</div>
-              <div style={{ fontSize: 17, fontWeight: 600, maxWidth: 420, lineHeight: 1.4 }}>{res.repetido ? "Este ticket ya está esperando a comprobarse." : "Lo comprobamos solo en cuanto vuelva internet. Pide al cliente que espere un momento."}</div>
+              <div style={{ fontSize: 30, fontWeight: 740, lineHeight: 1.1, margin: "8px 0" }}>No entregues todavía</div>
+              <div style={{ fontSize: 17, fontWeight: 600, maxWidth: 420, lineHeight: 1.4 }}>{res.repetido ? "Este ticket ya está esperando a comprobarse." : "Este ticket no se puede comprobar sin internet. Se comprobará solo al volver la red. Pide al cliente que espere."}</div>
             </>}
           </>}
           {res.tipo === "mal" && <>
@@ -430,7 +534,8 @@ function Escaner({ sesion, info, onSalir, onBloqueada }) {
         </div>
       </div>}
 
-      {!mostrador && verVentas && <Ventas panel={panel} onCerrar={() => setVerVentas(false)} onSalir={async () => {
+      {!mostrador && verVentas && <Ventas panel={panel} preparado={preparado} porSubir={porSubir} copias={copias} onCerrar={() => setVerVentas(false)} onSalir={async () => {
+        if (entregasPorSubir()) { subirEntregas(); await preguntarSi("¿Seguir escaneando? Todavía hay entregas por subir. Este móvil se podrá desvincular cuando suban. Hace falta internet."); return; }
         if (!await preguntarSi("¿Desvincular este móvil del puesto? Para volver a usarlo hará falta un código de activación de la organización.")) return;
         try { await supabase.rpc("puesto_salir", { p_sesion: sesion }); } catch {}
         onSalir(null);
@@ -439,7 +544,9 @@ function Escaner({ sesion, info, onSalir, onBloqueada }) {
   );
 }
 
-function Ventas({ panel, onCerrar, onSalir }) {
+const Preparado = ({ si, style }) => <div role="status" style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14, fontWeight: 600, color: si ? "var(--green)" : "var(--amber)", ...style }}><Icono n={si ? "check" : "reloj"} s={17} />{si ? "Preparado para funcionar sin internet" : "Preparando el modo sin internet…"}</div>;
+
+function Ventas({ panel, preparado, porSubir = 0, copias = [], onCerrar, onSalir }) {
   const res = panel?.resumen || [];
   const neto = res.reduce((a, x) => a + Number(x.neto || 0), 0), valor = res.reduce((a, x) => a + Number(x.valor || 0), 0);
   return (<Capa><div style={V.hojaWrap} onClick={onCerrar}>
@@ -455,6 +562,10 @@ function Ventas({ panel, onCerrar, onSalir }) {
             <div style={V.tile}><div style={V.tileT}>Entregadas</div><b style={{ fontSize: 26 }}>{res.reduce((a, x) => a + x.unidades, 0)}</b></div>
             <div style={V.tile}><div style={V.tileT}>Tu facturación</div><b style={{ fontSize: 26, color: "var(--green)" }}>{eur(neto)}</b><div style={{ fontSize: 11.5, color: "var(--muted)" }}>de {eur(valor)} entregados</div></div>
           </div>
+          <Preparado si={preparado} style={{ marginTop: 12 }} />
+          {porSubir > 0 && <div role="status" style={{ ...V.avisoCaja, marginTop: 10 }}>{porSubir === 1 ? "1 entrega" : `${porSubir} entregas`} sin subir todavía. Ya {porSubir === 1 ? "está sumada" : "están sumadas"} aquí. No borres los datos del navegador hasta que {porSubir === 1 ? "suba" : "suban"}.</div>}
+          {copias.length > 0 && <div style={{ ...V.avisoCaja, marginTop: 10 }}><b style={{ color: "var(--text)" }}>{copias.length === 1 ? "1 entrega sin internet no cuenta" : `${copias.length} entregas sin internet no cuentan`}</b>
+            {copias.slice(0, 5).map(c => <span key={c.id} style={{ display: "block", marginTop: 4 }}>{hora(c.t)} {limpio(c.nombre)}: {c.motivo === "ya_canjeado" ? "ya se había canjeado" : explicar(c).t.toLowerCase()}</span>)}</div>}
           <div style={{ fontWeight: 680, margin: "16px 0 6px" }}>Por producto</div>
           {!res.length && <div style={{ color: "var(--muted)", fontSize: 14 }}>Aún no has entregado nada.</div>}
           {res.map((x, i) => <div key={i} style={{ display: "flex", gap: 10, padding: "10px 0", borderBottom: "1px solid var(--line)" }}>
@@ -463,7 +574,7 @@ function Ventas({ panel, onCerrar, onSalir }) {
           <div style={{ fontWeight: 680, margin: "16px 0 6px" }}>Historial</div>
           {(panel.historial || []).map((h, i) => <div key={i} style={{ display: "flex", gap: 10, padding: "8px 0", borderBottom: "1px solid var(--line)", fontSize: 14 }}>
             <span style={{ color: "var(--muted)", fontVariantNumeric: "tabular-nums" }}>{horaExacta(h.t)}</span>
-            <span style={{ flex: 1, minWidth: 0 }}>{limpio(h.nombre)}{h.unidades > 1 ? ` ×${h.unidades}` : ""}</span>
+            <span style={{ flex: 1, minWidth: 0 }}>{limpio(h.nombre)}{h.unidades > 1 ? ` ×${h.unidades}` : ""}{h.porSubir && <span style={{ color: "var(--amber)" }}> por subir</span>}</span>
             <span style={{ fontWeight: 680 }}>{eur(h.neto)}</span></div>)}
           {panel.rechazos > 0 && <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 10 }}>{panel.rechazos} {panel.rechazos === 1 ? "ticket rechazado" : "tickets rechazados"} (no cuentan).</div>}
         </>}
@@ -483,6 +594,8 @@ const V = {
   btnTop: { minWidth: 44, minHeight: 44, display: "grid", placeItems: "center", background: "var(--surface2)", color: "var(--text)", border: "1px solid var(--line)", borderRadius: 15, fontWeight: 640, fontSize: 16, cursor: "pointer", flexShrink: 0, fontFamily: "inherit" },
   avisoSonido: { display: "flex", alignItems: "center", justifyContent: "center", gap: 8, width: "100%", minHeight: 46, border: 0, borderBottom: "1px solid var(--line)", background: "color-mix(in srgb, var(--amber) 16%, transparent)", color: "var(--amber)", padding: "8px 12px", fontSize: 14.5, fontWeight: 640, fontFamily: "inherit", cursor: "pointer" },
   bandaPend: { background: "var(--amber)", color: "#1a1300", padding: "10px 14px", fontSize: 14, fontWeight: 600, lineHeight: 1.35 },
+  bandaSin: { background: "color-mix(in srgb, var(--amber) 16%, transparent)", color: "var(--amber)", borderBottom: "1px solid var(--line)", padding: "9px 14px", fontSize: 13.5, fontWeight: 500, lineHeight: 1.4 },
+  avisoCaja: { background: "color-mix(in srgb, var(--amber) 13%, transparent)", color: "var(--amber)", borderRadius: 18, padding: "12px 14px", fontSize: 13.5, lineHeight: 1.45 },
   cam: { position: "relative", flex: 1, overflow: "hidden", background: "#000" },
   video: { position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" },
   centro: { position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "safe center", overflowY: "auto", textAlign: "center", padding: 20, background: "var(--fondo)" },

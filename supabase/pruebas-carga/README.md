@@ -39,3 +39,8 @@ escáneres, canjes de puestos y su panel). `canje.sql` sale de la migración de 
 | Escaneo de un ticket del TPV (puesto) | 2,9 ms | 1 ms |
 | Avisos en directo por una Z de 2.300 ventas | 2.300 por equipo | 1 por equipo |
 | Subir 100 ventas pendientes al volver internet | 100 peticiones | 1 petición (0,1 s) |
+
+## Puestos sin internet
+`sin_conexion.sql` comprueba `puesto_sin_conexion` y `puesto_subir` (y lo deshace todo al acabar). Necesita las
+variables `k`, `h1`, `h2`, `h3`, `hz` y `hf`, generadas con `ticketera-app/src/qr/token.js`: así se comprueba
+que la app y el servidor hacen la misma cuenta con las firmas.
